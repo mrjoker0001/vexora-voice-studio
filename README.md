@@ -17,6 +17,7 @@ Private, offline-first Android voice utility for personal use.
 - Offline warmth and brightness tone filters for saved mono PCM16 WAV clips; processed audio is saved as a separate file and never overwrites the source.
 - Voice pitch, speech speed, warmth, and brightness slider values are saved locally and restored automatically on the next launch.
 - Offline voice profile selector lists voices reported by the installed Android TTS engine that do not require a network connection; the selected voice name is saved and restored when it remains installed.
+- Shortcuts open Android Text-to-speech settings for installing/managing voice data and refresh the available offline voice list.
 - Voice selection prioritizes an installed Urdu (Pakistan) offline voice, then other Urdu voices, then other available offline voices.
 - Permissions panel shows VEXORA microphone permission status and opens Android's VEXORA app-permission settings page.
 - The newest saved clip is selected as the default playback/export target after reopening the app.
