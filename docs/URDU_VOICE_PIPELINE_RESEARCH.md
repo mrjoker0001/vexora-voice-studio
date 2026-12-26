@@ -254,3 +254,42 @@ The immediate path is to build the reproducible dataset-preparation/training spe
 - The repository's new `tools/vox_dataset_audit.py` is a local, standard-library-only WAV metadata/signal audit. It is a preparation utility, not an AI model and not a substitute for manual listening or speaker consent.
 
 This review confirms the software framework is a plausible open-source starting point, but does not establish that a trained Pakistani Urdu model exists or that the Galaxy A17 can run it in real time.
+
+
+## Zero-shot reference-voice TTS research (27 December 2026)
+
+### New lead: Zyphra ZONOS3-Mini
+
+Official model card: https://huggingface.co/Zyphra/ZONOS3-Mini  
+Official runtime: https://github.com/Zyphra/ZONOS3-Mini
+
+- The official model card lists Urdu among 43 supported languages and describes reference-audio voice cloning and voice design. The documented reference path uses a 5–10 second audio clip to derive a speaker embedding; this is zero-shot speaker conditioning, not training a new per-actress neural network. Source: https://huggingface.co/Zyphra/ZONOS3-Mini
+- Model card declares Apache-2.0 weights. The official runtime repository declares MIT for its code and lists third-party notices/licenses; retain both sets of notices and audit every optional dependency independently. Sources: https://huggingface.co/Zyphra/ZONOS3-Mini and https://github.com/Zyphra/ZONOS3-Mini
+- The runtime provides C++/ggml CPU, CUDA, Metal and Vulkan paths, plus WebGPU. This is a better portability lead than a Python-only TTS stack, but the official runtime documentation does not establish a supported Android build or Galaxy A17 performance. Source: https://github.com/Zyphra/ZONOS3-Mini
+- The official repository says its default CUDA PyTorch weights are about 9 GB. That is not an Android package size, but it demonstrates why we must inspect quantized GGUF asset sizes and actual peak memory rather than assume “100M active parameters” means a tiny mobile model. Source: https://github.com/Zyphra/ZONOS3-Mini
+- Urdu is listed as supported, but that is not proof of natural Pakistani Urdu, Nastaliq normalization, Roman Urdu, Urdu-English code-switching, or local accent quality. All require native-speaker listening tests.
+- Candidate status: **TOP RESEARCH CANDIDATE FOR CONSENTED REFERENCE-VOICE URDU TTS; NOT APPROVED FOR ANDROID INTEGRATION YET.**
+
+### OmniVoice: promising language coverage, unresolved constraints
+
+Official model card: https://huggingface.co/FenomAI/OmniVoice
+
+- The model card describes zero-shot cloning from reference audio plus its transcript, voice design, and 600+ languages; its inference example uses a 0.6B-parameter model and 24 kHz output. Source: https://huggingface.co/FenomAI/OmniVoice
+- A separate model-card mirror explicitly states that the pretrained model is CC-BY-NC due to training-data constraints and prohibits unauthorized voice cloning/impersonation. This is a warning that code/model license claims across mirrors must not be conflated. Do not assume commercial redistribution rights from a repository badge or a fork. Source: https://huggingface.co/Infinix-ai/OmniVoice
+- Candidate status: **RESEARCH ONLY** until canonical weight provenance, exact license and redistribution terms are confirmed. Its 0.6B parameter size also makes mobile memory/performance a serious unknown.
+
+### Why this changes the product architecture
+
+For a consenting voice owner, VEXORA should first support a **Voice Profile** workflow rather than immediately train a custom model:
+
+1. User imports or records a clean 5–10 second reference clip and confirms they own the voice or have explicit permission for synthetic reproduction.
+2. App creates a local speaker profile/embedding if the chosen model/runtime supports it; store the embedding and model revision locally, not a public raw voice sample by default.
+3. User types Urdu text and generates a clearly labelled synthetic speech preview in that selected profile.
+4. User compares intelligibility, Pakistani accent, speaker similarity and artifacts; only approved outputs can be exported.
+5. A separate later phase may fine-tune a model on a longer consented dataset if the zero-shot result is insufficient and the training data/compute rights are cleared.
+
+This workflow is **text-to-speech with a reference voice**, not male-recording-to-female-recording voice conversion. For the latter, we still need a dedicated speech-to-speech VC model and separate quality/consent gates. Never claim one feature implements the other.
+
+### Actress/public-figure voice rule
+
+Publicly available interviews, films, dramas or social-media clips are not evidence that the speaker consented to voice replication. Do not create an identifiable actress voice profile from public recordings without explicit permission covering synthetic voice generation and the intended distribution. Use an original fictional Pakistani female voice or a consenting voice actor instead. Every generated sample should be disclosed as synthetic when shared, and must not be presented as an authentic recording of the real person.
