@@ -1527,7 +1527,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             File output = new File(source.getParentFile(),
                     source.getName().replaceFirst("(?i)\\.wav$", "") + "-TRIM-" +
-                    new SimpleDateFormat("HHmmss", Locale.US).format(new Date()) + ".wav");
+                    new SimpleDateFormat("HHmmssSSS", Locale.US).format(new Date()) + ".wav");
             try (RandomAccessFile in = new RandomAccessFile(source, "r");
                  RandomAccessFile out = new RandomAccessFile(output, "rw")) {
                 long startOffset = 44L + Math.round(startSeconds * SAMPLE_RATE) * 2L;
