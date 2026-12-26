@@ -1,0 +1,72 @@
+# Urdu ASR Android POC — implementation gate
+
+Status: design approved for an isolated proof of concept; **not integrated into the production app**.
+
+## Selected first test configuration
+
+Use the Indic-Lekhan 640 ms INT8 Urdu configuration as the first candidate:
+
+- 16 kHz mono input, 80-dimensional features
+- Zipformer transducer, greedy decoding
+- encoder + decoder + Urdu-specific joiner + shared tokens/BPE
+- `joiner-ur.int8.onnx` only; never substitute `joiner-auto`
+- upstream reports 28 MB for encoder, decoder and one joiner
+
+The upstream model card reports Urdu WER/CER 9.0/4.2 for this configuration on the first 100 clips of its IndicVoices validation split. This is a development result, not a Pakistani Urdu benchmark and not a Galaxy A17 result. Treat it as a candidate selection signal only.
+
+Upstream:
+- https://huggingface.co/Henil1/indic-lekhan
+- https://k2-fsa.github.io/sherpa/onnx/java-api/android.html
+- https://github.com/k2-fsa/sherpa-onnx/tree/master/android/SherpaOnnxJavaDemo
+
+## Do not fetch weights until all metadata is pinned
+
+Before any model download, record:
+1. Exact Hugging Face commit SHA (not the moving `main` alias).
+2. Exact file list, byte sizes and SHA-256 for all five required assets.
+3. License and attribution text for the model and each training dataset.
+4. A reproducible download source and a matching manifest.
+
+The manifest template intentionally contains placeholders. It is not a valid importable pack until exact hashes and sizes replace them. The pack auditor must pass before any app import.
+
+## Isolated Android spike
+
+Do not add sherpa-onnx to the production `:app` dependency graph yet. Create a separate temporary Android POC project/branch and:
+
+1. Pin one sherpa-onnx Android Java release and use its matching AAR/native libraries, Java API and model configuration. Do not mix v1.13.5 guide snippets with v2.0.4 demo code.
+2. Build an empty dependency-only APK for minSdk 29 and arm64-v8a; confirm package size and native library loading.
+3. Import the five verified model assets into app-private storage using the Storage Access Framework or an explicit Wi-Fi-preferred download. Never download on first launch, silently use mobile data, or bundle the model into the base APK.
+4. Configure the transducer recognizer for 16 kHz, feature dimension 80, greedy search, one CPU thread initially, and the Urdu joiner. Confirm the exact Java API field names from the pinned release before coding.
+5. Convert source audio to mono 16 kHz float PCM. Preserve the original recording; recognition is diagnostic and must not overwrite it.
+6. Display transcript as a review-only diagnostic. Never automatically feed transcript text into TTS or label ASR+TTS as voice conversion.
+
+## Required device acceptance matrix
+
+Test on the actual Samsung Galaxy A17 4G, not an emulator alone:
+
+| Test | Acceptance evidence |
+|---|---|
+| Cold model load | completes without crash; elapsed time recorded |
+| Warm transcription | Urdu sentence recognized and output shown |
+| Pakistani Urdu | native-speaker review of at least 50 held-out clips |
+| Urdu-English code-switch | separately scored; unsupported words visibly flagged |
+| Noise / quiet speech | failure modes recorded, no invented transcript |
+| Memory | peak Java + native memory recorded; no OOM |
+| Thermal / battery | 10-minute repeated transcription test, temperature and battery delta recorded |
+| Lifecycle | screen off, app background/foreground, activity recreation |
+| Storage | insufficient space, cancelled import, corrupted hash, retry |
+| Privacy | no audio network traffic; original clip unchanged |
+
+Report WER and CER against human-reviewed transcripts. Preserve raw transcripts and normalization settings. Do not compare the published IndicVoices dev score directly with a different Pakistani test corpus.
+
+## Release gates
+
+The POC is not production-ready until:
+- all model assets pass the local manifest audit;
+- the exact sherpa version builds and loads on A17;
+- held-out Pakistani Urdu results are reviewed by native speakers;
+- code-switch performance is honestly documented;
+- RAM, latency, thermal and battery results meet product targets;
+- all attribution is included in the app's third-party notices.
+
+Passing this ASR POC would only provide offline transcription for diagnostics and transcript review. It does not solve the core speech-to-speech voice-conversion requirement. MeanVC2/Seed-VC evaluation remains a separate research track, and no ASR text output can be substituted for a compatible VC content representation.
