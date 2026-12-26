@@ -73,3 +73,12 @@ Current candidates remain research-only until checkpoint and feature-extractor l
 ## Current release decision
 
 NO-GO for shipping voice cloning or voice conversion in the Android app. The primary milestone is now explicitly speech-to-speech conversion; reference-voice TTS remains a secondary feature. Continue research and tests only. Existing recording, playback, clip management and offline TTS remain independent and must continue to work without model downloads or network access.
+
+
+## Speech-to-speech engine evaluation update
+
+- Seed-VC is the closest current research match because it accepts a source recording plus a target reference voice and performs zero-shot speech-to-speech conversion. Its source and model card declare GPL-3.0, its upstream repository is archived, and published speed tests are on an RTX 3060 laptop GPU. It is not approved for app integration or A17 deployment until licensing, Urdu quality and device performance are resolved.
+- An Android RVC implementation demonstrates file-to-file ONNX inference with user-supplied Synth, HuBERT/ContentVec and RMVPE assets. Its repository currently has no declared license metadata, so do not copy its code until rights are explicit. The MIT Snapdragon-oriented RVC mobile project is not a direct fit for the Galaxy A17's MediaTek platform.
+- MeanVC is Apache-2.0 but its repository still lists inference code, pretrained weights and Android deployment as TODOs; it is watchlist-only.
+- ZONOS3 remains optional reference-voice TTS only. It cannot convert the user's existing male recording.
+- First deliverable is local file-to-file conversion in VEXORA. Live WhatsApp/Snapchat microphone replacement is explicitly out of scope until a lawful, technically supported Android audio-routing path exists.
