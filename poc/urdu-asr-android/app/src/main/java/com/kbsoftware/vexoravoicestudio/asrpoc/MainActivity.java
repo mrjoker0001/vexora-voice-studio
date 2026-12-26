@@ -2,49 +2,39 @@ package com.kbsoftware.vexoravoicestudio.asrpoc;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.k2fsa.sherpa.onnx.OnlineModelConfig;
 import com.k2fsa.sherpa.onnx.OnlineRecognizer;
-import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig;
-import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig;
 
+import java.io.InputStream;
 import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Isolated dependency, JNI and verified model-download POC.
- * No ASR inference is run yet; production app remains untouched.
+ * Isolated dependency, JNI, model-import and file-to-transcript POC.
+ * Production app remains untouched; no audio is sent to a server.
  */
 public final class MainActivity extends Activity {
+    private static final int REQUEST_WAV = 4102;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView status;
     private Button downloadButton;
+    private Button transcribeButton;
+    private volatile boolean modelReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        OnlineTransducerModelConfig transducer = new OnlineTransducerModelConfig();
-        transducer.setEncoder("models/encoder.onnx");
-        transducer.setDecoder("models/decoder.onnx");
-        transducer.setJoiner("models/joiner.onnx");
-
-        OnlineModelConfig model = new OnlineModelConfig();
-        model.setTransducer(transducer);
-        model.setTokens("models/tokens.txt");
-        model.setModelType("zipformer");
-
-        OnlineRecognizerConfig recognizerConfig = new OnlineRecognizerConfig();
-        recognizerConfig.setModelConfig(model);
 
         String nativeStatus;
         try {
@@ -71,7 +61,7 @@ public final class MainActivity extends Activity {
         status.setText(nativeStatus + "\n\n"
                 + "Model: Indic-Lekhan 640 ms INT8 (Urdu joiner)\n"
                 + "Revision: d13a34654cf84f5db266d3e36737f9f22e1183f4\n"
-                + "Inference: NOT RUN\n"
+                + "Inference: waiting for verified model\n"
                 + "Audio upload: none");
         layout.addView(status);
 
@@ -80,16 +70,46 @@ public final class MainActivity extends Activity {
         downloadButton.setOnClickListener(view -> beginModelDownload());
         layout.addView(downloadButton);
 
+        transcribeButton = new Button(this);
+        transcribeButton.setText("Select WAV & transcribe offline");
+        transcribeButton.setEnabled(false);
+        transcribeButton.setOnClickListener(view -> chooseWav());
+        layout.addView(transcribeButton);
+
         TextView privacy = new TextView(this);
         privacy.setPadding(0, 18, 0, 0);
         privacy.setTextSize(13);
         privacy.setText("The five model files are downloaded only after you tap the "
                 + "button, saved in this app's private storage, and checked against "
                 + "their exact byte sizes and SHA-256 fingerprints. Mobile data is "
-                + "not used. No microphone audio or transcript is uploaded.");
+                + "not used. Select a local mono PCM16 WAV file for offline Urdu "
+                + "transcription. No microphone audio or transcript is uploaded.");
         layout.addView(privacy);
 
         setContentView(layout);
+        verifyExistingModel();
+    }
+
+    private void verifyExistingModel() {
+        status.setText(status.getText() + "\n\nChecking any previously installed model…");
+        worker.execute(() -> {
+            try {
+                boolean valid = IndicLekhanModelInstaller.verifyInstalled(getApplicationContext());
+                modelReady = valid;
+                runOnUiThread(() -> {
+                    transcribeButton.setEnabled(valid);
+                    if (valid) {
+                        status.setText(status.getText() + "\nVerified model already installed.");
+                        downloadButton.setText("Re-download verified model");
+                    } else {
+                        status.setText(status.getText() + "\nNo verified model installed yet.");
+                    }
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> status.setText("Model verification failed: "
+                        + error.getMessage()));
+            }
+        });
     }
 
     private void beginModelDownload() {
@@ -100,19 +120,26 @@ public final class MainActivity extends Activity {
         }
 
         downloadButton.setEnabled(false);
+        transcribeButton.setEnabled(false);
+        modelReady = false;
         status.setText("Preparing secure model download…");
         worker.execute(() -> {
             try {
                 File installed = IndicLekhanModelInstaller.install(
                         getApplicationContext(),
                         message -> runOnUiThread(() -> status.setText(message)));
+                boolean valid = IndicLekhanModelInstaller.verifyInstalled(
+                        getApplicationContext());
+                modelReady = valid;
                 runOnUiThread(() -> {
-                    status.setText("MODEL PACK VERIFIED AND INSTALLED\n"
-                            + installed.getAbsolutePath()
-                            + "\n\nAll five files passed exact size and SHA-256 checks. "
-                            + "ONNX inference has NOT been run yet.");
-                    downloadButton.setText("Model verified");
+                    status.setText(valid
+                            ? "MODEL PACK VERIFIED AND INSTALLED\n"
+                                + installed.getAbsolutePath()
+                                + "\n\nAll five files passed exact size and SHA-256 checks."
+                            : "Installed model failed its final integrity check.");
+                    downloadButton.setText("Re-download verified model");
                     downloadButton.setEnabled(true);
+                    transcribeButton.setEnabled(valid);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
@@ -124,6 +151,65 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void chooseWav() {
+        if (!modelReady) {
+            status.setText("Install and verify the Urdu model first.");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("audio/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                new String[] {"audio/wav", "audio/x-wav", "audio/vnd.wave"});
+        startActivityForResult(intent, REQUEST_WAV);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_WAV || resultCode != RESULT_OK
+                || data == null || data.getData() == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        transcribeButton.setEnabled(false);
+        downloadButton.setEnabled(false);
+        status.setText("Preparing offline Urdu recognizer…");
+        worker.execute(() -> transcribeSelectedFile(uri));
+    }
+
+    private void transcribeSelectedFile(Uri uri) {
+        OnlineRecognizer recognizer = null;
+        try {
+            if (!IndicLekhanModelInstaller.verifyInstalled(getApplicationContext())) {
+                throw new IllegalStateException("Model pack is missing or failed integrity checks");
+            }
+            File modelDirectory =
+                    IndicLekhanModelInstaller.getInstalledDirectory(getApplicationContext());
+            recognizer = WavPcm16Transcriber.createRecognizer(modelDirectory.getAbsolutePath());
+            OnlineRecognizer activeRecognizer = recognizer;
+            final String transcript;
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IllegalStateException("Cannot open selected audio file");
+                transcript = WavPcm16Transcriber.transcribe(input, activeRecognizer);
+            }
+            runOnUiThread(() -> status.setText(
+                    transcript == null || transcript.trim().isEmpty()
+                            ? "Transcription completed, but no words were recognized."
+                            : "OFFLINE URDU TRANSCRIPT\n\n" + transcript
+                                    + "\n\nReview the text; this is ASR, not voice conversion."));
+        } catch (Exception error) {
+            runOnUiThread(() -> status.setText("TRANSCRIPTION FAILED\n"
+                    + error.getClass().getSimpleName() + ": " + error.getMessage()));
+        } finally {
+            if (recognizer != null) recognizer.release();
+            runOnUiThread(() -> {
+                transcribeButton.setEnabled(modelReady);
+                downloadButton.setEnabled(true);
+            });
+        }
     }
 
     private boolean isOnWifi() {
