@@ -1183,37 +1183,46 @@ public class MainActivity extends Activity {
                 data != null && data.getData() != null) {
             final android.net.Uri destination = data.getData();
             final List<File> batch = new ArrayList<>(pendingBatchExportFiles);
+            pendingBatchExportFiles.clear();
+            setStatus("Preparing ZIP archive…");
             new Thread(() -> {
                 int added = 0;
                 try (OutputStream rawOut = getContentResolver().openOutputStream(destination, "w")) {
                     if (rawOut == null) throw new IOException("Could not open ZIP destination");
-                    java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(rawOut);
-                    byte[] buffer = new byte[8192];
-                    for (File file : batch) {
-                        if (!file.exists() || !file.isFile()) continue;
-                        zip.putNextEntry(new java.util.zip.ZipEntry(file.getName()));
-                        try (InputStream in = new FileInputStream(file)) {
-                            int n;
-                            while ((n = in.read(buffer)) != -1) zip.write(buffer, 0, n);
+                    try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(rawOut)) {
+                        zip.setLevel(java.util.zip.Deflater.DEFAULT_COMPRESSION);
+                        byte[] buffer = new byte[8192];
+                        for (File file : batch) {
+                            if (!file.exists() || !file.isFile() || !file.canRead()) continue;
+                            zip.putNextEntry(new java.util.zip.ZipEntry(file.getName()));
+                            try (InputStream in = new FileInputStream(file)) {
+                                int n;
+                                while ((n = in.read(buffer)) != -1) zip.write(buffer, 0, n);
+                            } finally {
+                                zip.closeEntry();
+                            }
+                            added++;
                         }
-                        zip.closeEntry();
-                        added++;
+                        if (added == 0) throw new IOException("None of the selected clips are still available.");
                     }
-                    zip.finish();
-                    zip.flush();
                 } catch (Exception e) {
+                    try {
+                        android.provider.DocumentsContract.deleteDocument(getContentResolver(), destination);
+                    } catch (Exception ignored) {}
                     final String message = e.getMessage() == null ? "Unknown export error" : e.getMessage();
-                    runOnUiThread(() -> setStatus("ZIP export failed: " + message));
+                    runOnUiThread(() -> setStatus("ZIP export failed. Your original clips and selection were kept. " + message));
                     return;
                 }
                 final int exported = added;
                 runOnUiThread(() -> {
-                    setStatus(exported + " audio clips exported into one ZIP archive.");
                     selectedClipPaths.clear();
-                    pendingBatchExportFiles.clear();
+                    setStatus(exported + " audio clips exported into one ZIP archive.");
                     refreshClipLibrary();
                 });
             }, "VexoraBatchExport").start();
+        } else if (requestCode == REQ_BATCH_EXPORT) {
+            pendingBatchExportFiles.clear();
+            setStatus("ZIP export cancelled. Your clips were not changed.");
         }
     }
     private void stopPlayback() {
