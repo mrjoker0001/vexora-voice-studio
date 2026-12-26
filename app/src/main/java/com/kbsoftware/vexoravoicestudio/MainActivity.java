@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private MediaPlayer player;
     private LinearLayout clipsContainer;
     private File pendingExportFile;
+    private SeekBar warmthBar, brightnessBar;
     private static final int SAMPLE_RATE = 44100;
     private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
     private static final int ENCODING = AudioFormat.ENCODING_PCM_16BIT;
@@ -121,6 +122,8 @@ public class MainActivity extends Activity {
         libraryNote.setTextColor(Color.LTGRAY);
         libraryNote.setTextSize(12);
         root.addView(libraryNote);
+        warmthBar = slider(root, "Warmth  (left: less  •  right: more)", 50, 0, 100);
+        brightnessBar = slider(root, "Brightness  (left: softer  •  right: brighter)", 50, 0, 100);
         Button refresh = button("REFRESH CLIPS");
         root.addView(refresh);
         refresh.setOnClickListener(v -> refreshClipLibrary());
@@ -341,11 +344,88 @@ public class MainActivity extends Activity {
             actions.setOrientation(LinearLayout.HORIZONTAL);
             card.addView(actions);
             addSmallAction(actions, "PLAY", () -> playRecording(clip));
+            addSmallAction(actions, "EFFECT", () -> applyVoiceEffects(clip));
             addSmallAction(actions, "EXPORT", () -> exportRecording(clip));
             addSmallAction(actions, "RENAME", () -> renameClip(clip));
             addSmallAction(actions, "DELETE", () -> deleteClip(clip));
         }
     }
+
+    // Processes the app's own 44-byte-header mono PCM16 WAV recordings.
+    // Original clip is never modified; effects are written to a separate WAV.
+    private void applyVoiceEffects(File source) {
+        if (recording) { setStatus("Stop recording before applying effects."); return; }
+        if (source == null || !source.exists()) { setStatus("Selected clip is unavailable."); return; }
+        final int warmth = warmthBar.getProgress() - 50;
+        final int brightness = brightnessBar.getProgress() - 50;
+        setStatus("Applying offline voice tone effects…");
+        new Thread(() -> {
+            File output = new File(source.getParentFile(),
+                    source.getName().replaceFirst("(?i)\\.wav$", "") + "-FX-" +
+                    new SimpleDateFormat("HHmmss", Locale.US).format(new Date()) + ".wav");
+            try {
+                processPcmWav(source, output, warmth / 100.0, brightness / 100.0);
+                runOnUiThread(() -> {
+                    setStatus("Effects saved as a new clip. Original recording is unchanged.");
+                    refreshClipLibrary();
+                });
+            } catch (Exception e) {
+                if (output.exists()) output.delete();
+                runOnUiThread(() -> setStatus("Effects failed: " + e.getMessage()));
+            }
+        }, "VexoraAudioEffects").start();
+    }
+
+    private void processPcmWav(File source, File target, double warmth, double brightness) throws IOException {
+        try (RandomAccessFile in = new RandomAccessFile(source, "r");
+             RandomAccessFile out = new RandomAccessFile(target, "rw")) {
+            if (in.length() < 44) throw new IOException("Invalid or incomplete WAV file");
+            byte[] header = new byte[44];
+            in.readFully(header);
+            if (header[0] != 'R' || header[1] != 'I' || header[2] != 'F' || header[3] != 'F' ||
+                header[8] != 'W' || header[9] != 'A' || header[10] != 'V' || header[11] != 'E')
+                throw new IOException("Unsupported WAV header");
+            int format = (header[20] & 255) | ((header[21] & 255) << 8);
+            int channels = (header[22] & 255) | ((header[23] & 255) << 8);
+            int bits = (header[34] & 255) | ((header[35] & 255) << 8);
+            if (format != 1 || channels != 1 || bits != 16)
+                throw new IOException("Only mono PCM 16-bit WAV is supported");
+            long dataSize = ((header[40] & 255L) | ((header[41] & 255L) << 8) |
+                    ((header[42] & 255L) << 16) | ((header[43] & 255L) << 24));
+            if (dataSize > in.length() - 44 || dataSize < 2)
+                throw new IOException("WAV audio data is incomplete");
+            out.setLength(0);
+            out.write(header);
+            double low = 0.0;
+            // A gentle one-pole low-pass split; controls alter tonal balance, not identity.
+            final double smoothing = 0.075;
+            byte[] block = new byte[8192];
+            long remaining = dataSize;
+            while (remaining >= 2) {
+                int count = (int)Math.min(block.length, remaining);
+                count -= count % 2;
+                in.readFully(block, 0, count);
+                for (int i = 0; i < count; i += 2) {
+                    int sample = (short)((block[i] & 255) | (block[i + 1] << 8));
+                    double x = sample / 32768.0;
+                    low += smoothing * (x - low);
+                    double high = x - low;
+                    double y = x + warmth * low * 1.35 + brightness * high * 1.65;
+                    if (y > 1.0) y = 1.0;
+                    if (y < -1.0) y = -1.0;
+                    int result = (int)Math.round(y * 32767.0);
+                    block[i] = (byte)(result & 255);
+                    block[i + 1] = (byte)((result >> 8) & 255);
+                }
+                out.write(block, 0, count);
+                remaining -= count;
+            }
+            if (remaining != 0) throw new IOException("Incomplete PCM sample");
+            out.seek(4); writeInt(out, (int)(36 + dataSize));
+            out.seek(40); writeInt(out, (int)dataSize);
+        }
+    }
+
     private void addSmallAction(LinearLayout row, String label, Runnable action) {
         Button b = new Button(this);
         b.setText(label); b.setTextSize(9); b.setTextColor(Color.WHITE); b.setAllCaps(false);
