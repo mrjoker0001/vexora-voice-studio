@@ -47,6 +47,23 @@ This is an experimental assistant pipeline that accepts Urdu speech and returns 
 
 The ElevenLabs multilingual speech-to-speech model previously evaluated does not list Urdu among its supported languages. Keep it disabled for Pakistani Urdu conversion unless a later official model update explicitly adds Urdu.
 
+## Android feasibility review: Nawa 1.0.1
+
+Reviewed the upstream implementation and package metadata on 2026-12-26.
+
+- Upstream inference is ONNX Runtime + NumPy; the Python package also uses Hugging Face Hub for first-time model retrieval and SoundFile for file output. This is not a drop-in Android library.
+- The ONNX graph expects three inputs: integer token IDs, speaker ID (female 0 / male 1), and pace. It returns a 22.05 kHz waveform.
+- The tokenizer is a small JSON symbol table plus either grapheme or aspirate splitting. The normalizer is a separate deterministic Urdu text-normalization implementation; both would need a carefully tested Java/Kotlin port or a supported embedded runtime.
+- The upstream default model is FP16 (12.4 MB); INT8 is 8.6 MB but its published benchmark was slower on the test CPU (76× real time at one thread vs 125× for FP16). The headline 249× result is a four-thread FP16 result on an AMD Ryzen 5 8500G, not a Galaxy A17 measurement.
+- Upstream lists code and training data as MIT-licensed. Before bundling any model snapshot, pin the exact Hugging Face revision and verify each downloaded artifact's license and SHA-256.
+- A reasonable Android design is an optional, user-triggered model download into app-private storage, followed by hash verification; this avoids inflating the base APK and permits offline use after download. Never silently download over mobile data.
+- Add the ONNX Runtime Android native dependency only after a small device benchmark proves ABI compatibility, memory use, and acceptable latency on the Galaxy A17. Keep the current Android TTS engine as fallback.
+- This feature would provide offline female Urdu text-to-speech. It remains distinct from recording-to-recording voice conversion.
+
+## Current recommendation
+
+Proceed with a separate Nawa Android proof of concept for **female Urdu text-to-speech**, not a promise of voice conversion. First validate the model on the actual Galaxy A17; do not merge a large runtime or add a new voice-engine button until a real APK can synthesize and play a short Urdu sentence locally.
+
 ## Integration gates
 
 Before integrating any candidate:
