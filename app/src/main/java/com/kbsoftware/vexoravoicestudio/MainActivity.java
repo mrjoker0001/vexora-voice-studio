@@ -148,7 +148,7 @@ public class MainActivity extends Activity {
         engineModeSpinner = new Spinner(this);
         ArrayAdapter<String> modeAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item,
-                new String[]{"Offline • on this phone", "Online AI • Azure free tier resource"});
+                new String[]{"Offline • on this phone", "Online AI • Azure (user-configured F0)"});
         modeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         engineModeSpinner.setAdapter(modeAdapter);
         engineModeSpinner.setSelection(preferences.getBoolean("cloud_tts_enabled", false) ? 1 : 0);
@@ -416,7 +416,12 @@ public class MainActivity extends Activity {
         String text = textInput.getText().toString().trim();
         if (text.isEmpty()) { textInput.setError("Pehle text likhein"); return; }
         if (preferences.getBoolean("cloud_tts_enabled", false)) {
-            generateAzureSpeech(text);
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Use Online AI for this text?")
+                .setMessage("This sends your text to Microsoft Azure Speech and uses your configured resource quota. Continue only if you created an F0 Free resource. VEXORA cannot detect paid billing tiers.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CONTINUE", (dialog, which) -> generateAzureSpeech(text))
+                .show();
             return;
         }
         if (tts == null) { setStatus("Voice engine is still starting."); return; }
@@ -834,7 +839,8 @@ public class MainActivity extends Activity {
             .setNegativeButton("CANCEL", null).setPositiveButton("SAVE", (dialog, which) -> {
                 String name = input.getText().toString().trim().replaceAll("[^a-zA-Z0-9 _-]", "");
                 if (name.isEmpty()) { setStatus("Clip name cannot be empty."); return; }
-                File target = new File(clip.getParentFile(), name + ".wav");
+                String extension = clip.getName().toLowerCase(Locale.US).endsWith(".mp3") ? ".mp3" : ".wav";
+                File target = new File(clip.getParentFile(), name + extension);
                 if (target.exists()) { setStatus("A clip with this name already exists."); return; }
                 if (clip.renameTo(target)) {
                     if (wavFile != null && wavFile.equals(clip)) wavFile = target;
