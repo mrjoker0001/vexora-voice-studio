@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         buildUi();
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
-        if (musicDir != null) wavFile = new File(musicDir, "vexora-last-recording.wav");
+        if (musicDir != null) wavFile = null;
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
                 int r = tts.setLanguage(new Locale("ur", "PK"));
@@ -316,6 +316,7 @@ public class MainActivity extends Activity {
             return;
         }
         java.util.Arrays.sort(clips, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        if (wavFile == null || !wavFile.exists()) wavFile = clips[0];
         for (File clip : clips) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
