@@ -13,13 +13,15 @@ Private, offline-first Android voice utility for personal use.
 - Speech pitch and rate controls.
 - Microphone permission and local PCM/WAV recording prototype.
 - Local recording playback.
+- Local Voice Clips Library: timestamped multi-clip storage, per-clip playback, rename, delete confirmation, and export.
+- The newest saved clip is selected as the default playback/export target after reopening the app.
 - Streaming recording writes to a temporary file instead of keeping the entire recording in RAM.
 - WAV finalization and user-selected WAV export through Android's document picker.
 - Dark native Android interface.
 
 ## Recording format
 - Mono PCM, 44.1 kHz, 16-bit WAV.
-- The latest recording is stored in the app-specific Music directory; export lets the user copy it to a chosen location.
+- Each recording is stored as a separate WAV file in the app-specific Music directory; clips remain local and can be managed from the in-app library. Export lets the user copy any selected clip to a chosen location.
 
 ## Important limitations
 - Urdu voice quality and availability depend on the installed Android TTS engine and downloaded voice data.
