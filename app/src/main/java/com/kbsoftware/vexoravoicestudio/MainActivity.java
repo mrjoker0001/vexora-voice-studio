@@ -47,6 +47,9 @@ public class MainActivity extends Activity {
     private TextView status;
     private volatile boolean recording = false;
     private Button recordButton;
+    private Button pauseRecordButton;
+    private volatile boolean recordingPaused = false;
+    private final Object recordingPauseLock = new Object();
     private Thread recordThread;
     private volatile AudioRecord activeRecorder;
     private File wavFile;
@@ -181,6 +184,10 @@ public class MainActivity extends Activity {
         recordButton = button("START RECORDING");
         root.addView(recordButton);
         recordButton.setOnClickListener(v -> { if (!recording) startRecording(); else stopRecording(); });
+        pauseRecordButton = button("HOLD RECORDING");
+        pauseRecordButton.setEnabled(false);
+        root.addView(pauseRecordButton);
+        pauseRecordButton.setOnClickListener(v -> toggleRecordingPause());
         Button play = button("PLAY LAST RECORDING");
         root.addView(play);
         play.setOnClickListener(v -> playRecording());
@@ -653,7 +660,9 @@ public class MainActivity extends Activity {
         wavFile = targetWav;
         rawFile = targetRaw;
         recording = true;
-        if (recordButton != null) { recordButton.setText("STOP RECORDING"); recordButton.setEnabled(true); }
+        recordingPaused = false;
+        if (recordButton != null) { recordButton.setText("STOP & SAVE RECORDING"); recordButton.setEnabled(true); }
+        if (pauseRecordButton != null) { pauseRecordButton.setText("HOLD RECORDING"); pauseRecordButton.setEnabled(true); }
         setStatus("Preparing microphone…");
         recordThread = new Thread(() -> {
             AudioRecord rec = null;
@@ -667,14 +676,30 @@ public class MainActivity extends Activity {
                 if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
                     throw new IOException("Android did not start microphone capture");
                 started = true;
-                runOnUiThread(() -> setStatus("Recording… tap the button again to stop."));
+                runOnUiThread(() -> setStatus("Recording… use HOLD to pause without ending this session."));
                 byte[] buffer = new byte[Math.max(min, 4096)];
                 try (FileOutputStream rawOut = new FileOutputStream(targetRaw, false)) {
                     while (recording) {
-                        int n = rec.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
+                        if (recordingPaused) {
+                            if (rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) rec.stop();
+                            synchronized (recordingPauseLock) {
+                                while (recording && recordingPaused) recordingPauseLock.wait();
+                            }
+                            if (!recording) break;
+                            rec.startRecording();
+                            if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
+                                throw new IOException("Microphone could not resume the paused recording");
+                            runOnUiThread(() -> setStatus("Recording resumed in the same session."));
+                            continue;
+                        }
+                        int n = rec.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
                         if (n > 0) rawOut.write(buffer, 0, n);
-                        else if (n == 0) continue;
-                        else if (n == AudioRecord.ERROR_DEAD_OBJECT)
+                        else if (n == 0) {
+                            try { Thread.sleep(8); } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                throw new IOException("Recording thread was interrupted");
+                            }
+                        } else if (n == AudioRecord.ERROR_DEAD_OBJECT)
                             throw new IOException("Microphone was interrupted by Android");
                         else throw new IOException("Microphone read failed: " + n);
                     }
@@ -695,10 +720,16 @@ public class MainActivity extends Activity {
                         (e.getMessage() == null ? "Unknown microphone error" : e.getMessage())));
             } finally {
                 recording = false;
+                recordingPaused = false;
+                synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
                 runOnUiThread(() -> {
                     if (recordButton != null) {
                         recordButton.setText("START RECORDING");
                         recordButton.setEnabled(true);
+                    }
+                    if (pauseRecordButton != null) {
+                        pauseRecordButton.setText("HOLD RECORDING");
+                        pauseRecordButton.setEnabled(false);
                     }
                 });
                 activeRecorder = null;
@@ -711,11 +742,31 @@ public class MainActivity extends Activity {
         recordThread.start();
     }
 
+    private void toggleRecordingPause() {
+        if (!recording) return;
+        recordingPaused = !recordingPaused;
+        if (pauseRecordButton != null) {
+            pauseRecordButton.setText(recordingPaused ? "RESUME RECORDING" : "HOLD RECORDING");
+        }
+        if (recordingPaused) {
+            setStatus("Holding recording… captured audio is paused; your current session is kept.");
+        } else {
+            synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
+            setStatus("Resuming the same recording session…");
+        }
+    }
+
     private void stopRecording() {
         recording = false;
+        recordingPaused = false;
+        synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
         if (recordButton != null) {
             recordButton.setText("SAVING RECORDING…");
             recordButton.setEnabled(false);
+        }
+        if (pauseRecordButton != null) {
+            pauseRecordButton.setText("HOLD RECORDING");
+            pauseRecordButton.setEnabled(false);
         }
         AudioRecord rec = activeRecorder;
         if (rec != null && rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
@@ -728,6 +779,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         recording = false;
+        recordingPaused = false;
+        synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
         if (tts != null) {
             try { tts.stop(); } catch (Exception ignored) {}
             try { tts.shutdown(); } catch (Exception ignored) {}
