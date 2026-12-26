@@ -88,12 +88,64 @@ public class MainActivity extends Activity {
         buildUi();
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         if (musicDir != null) wavFile = null;
+        recoverInterruptedRecordings();
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
                 runOnUiThread(() -> populateVoiceProfiles());
                 setStatus("Voice engine ready. Loading installed offline voices…");
             } else setStatus("Text-to-speech engine could not start.");
         });
+    }
+
+    private void recoverInterruptedRecordings() {
+        File directory = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        if (directory == null || RecordingForegroundService.isActive) return;
+        new Thread(() -> {
+            File[] pending = directory.listFiles((dir, name) ->
+                    name.toLowerCase(Locale.US).endsWith(".tmp") &&
+                    name.startsWith("VEXORA-"));
+            if (pending == null || pending.length == 0) return;
+            java.util.Arrays.sort(pending, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+            File newestRecovered = null;
+            int recoveredCount = 0;
+            for (File raw : pending) {
+                if (RecordingForegroundService.isActive) return;
+                try {
+                    long safeLength = raw.length() & ~1L;
+                    if (safeLength < 2L) continue;
+                    if (safeLength != raw.length()) {
+                        try (RandomAccessFile repair = new RandomAccessFile(raw, "rw")) {
+                            repair.setLength(safeLength);
+                            repair.getFD().sync();
+                        }
+                    }
+                    String base = raw.getName().replaceFirst("(?i)\\.tmp$", "");
+                    File recovered = new File(directory, base + "-RECOVERED.wav");
+                    if (recovered.exists()) {
+                        recovered = new File(directory, base + "-RECOVERED-" +
+                                new SimpleDateFormat("HHmmss", Locale.US).format(new Date()) + ".wav");
+                    }
+                    finishWav(raw, recovered);
+                    if (recovered.exists() && recovered.length() > 44L) {
+                        recoveredCount++;
+                        if (newestRecovered == null ||
+                                recovered.lastModified() > newestRecovered.lastModified())
+                            newestRecovered = recovered;
+                    }
+                } catch (Exception ignored) {
+                    // Keep the original temporary file so a later recovery attempt remains possible.
+                }
+            }
+            final File latest = newestRecovered;
+            final int total = recoveredCount;
+            if (total > 0) runOnUiThread(() -> {
+                if (latest != null) wavFile = latest;
+                setStatus(total == 1
+                        ? "Recovered an interrupted recording from the previous session."
+                        : "Recovered " + total + " interrupted recordings from the previous session.");
+                refreshClipLibrary();
+            });
+        }, "VexoraCrashRecovery").start();
     }
 
     private void buildUi() {
