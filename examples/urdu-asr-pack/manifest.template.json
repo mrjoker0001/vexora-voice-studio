@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "task": "offline_speech_recognition",
+  "language": "ur",
+  "architecture": "zipformer_transducer",
+  "sample_rate_hz": 16000,
+  "language_joiner": "ur",
+  "model_revision": "PINNED_HUGGING_FACE_COMMIT_SHA",
+  "license": {
+    "model_license": "CC-BY-4.0",
+    "attribution": "Replace with exact required model and dataset attribution",
+    "training_datasets": ["IndicVoices", "Kathbath", "Shrutilipi"]
+  },
+  "assets": [
+    {"role": "encoder", "path": "640ms/encoder.int8.onnx", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"},
+    {"role": "decoder", "path": "640ms/decoder.int8.onnx", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"},
+    {"role": "urdu_joiner", "path": "640ms/joiner-ur.int8.onnx", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"},
+    {"role": "tokens", "path": "tokens.txt", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"},
+    {"role": "bpe", "path": "bpe.model", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"}
+  ],
+  "device_validation": "not_tested"
+}
