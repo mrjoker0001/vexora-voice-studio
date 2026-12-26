@@ -66,5 +66,14 @@ Only after A and B pass:
 - never auto-fallback to a paid model or paid provider;
 - provide a visible "Disconnect Puter" action.
 
+
+## Browser proof-of-concept added
+- Test page: `docs/puter-poc/index.html`.
+- It includes Puter sign-in/sign-out, session check, model/provider discovery, monthly usage display, a chat smoke test, Urdu TTS test-mode request, and a voice-conversion test that requires a local file selection plus explicit consent and a second confirmation.
+- A GitHub Pages workflow is included at `.github/workflows/puter-poc-pages.yml`. To publish it, the repository owner must enable GitHub Pages with **Settings → Pages → Build and deployment → Source: GitHub Actions**. The intended URL after a successful deployment is `https://mrjoker0001.github.io/vexora-voice-studio/` plus `puter-poc/`. This URL is not claimed live until a Pages workflow run succeeds.
+- TTS test mode is documented by Puter as a sample/test request. The current speech-to-speech reference does not document a test-mode flag; conversion may consume real allowance or credits.
+- The documented `eleven_multilingual_sts_v2` voice-conversion model supports 29 languages; its published language list does not include Urdu. Therefore Pakistani Urdu voice conversion is an unresolved compatibility blocker. Test with a non-sensitive sample only if the user accepts potential usage charges; do not represent Urdu conversion as supported until verified.
+- The sample voice ID in the test page is only a demo voice ID, not a verified Pakistani Urdu female voice. The user can replace it with a voice ID they are authorized to use.
+
 ## Current state
 No Puter code has been added to MainActivity, no OAuth session has been established, and no Puter AI request has been made. Existing Azure TTS behavior is unchanged. This document records the verified design and gates before implementation.
