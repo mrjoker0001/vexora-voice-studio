@@ -102,6 +102,36 @@ public final class IndicLekhanModelInstaller {
         }
     }
 
+    public static File getInstalledDirectory(Context context) {
+        return new File(new File(context.getFilesDir(), "asr-models"), "indic-lekhan-640ms");
+    }
+
+    public static boolean verifyInstalled(Context context) throws IOException {
+        File root = getInstalledDirectory(context);
+        for (Asset asset : ASSETS) {
+            File file = new File(root, asset.path);
+            if (!file.isFile() || file.length() != asset.size) {
+                return false;
+            }
+            if (!asset.sha256.equals(hashFile(file))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String hashFile(File file) throws IOException {
+        MessageDigest digest = newSha256();
+        try (BufferedInputStream input = new BufferedInputStream(new FileInputStream(file))) {
+            byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                digest.update(buffer, 0, count);
+            }
+        }
+        return toHex(digest.digest());
+    }
+
     private static void downloadAndVerify(Asset asset, File destination) throws IOException {
         String encodedPath = asset.path.replace(" ", "%20");
         URL url = new URL(REPOSITORY + encodedPath + "?download=true");
