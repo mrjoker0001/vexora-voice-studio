@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private SeekBar pitchBar, speedBar;
     private TextView status;
     private volatile boolean recording = false;
+    private Button recordButton;
     private Thread recordThread;
     private volatile AudioRecord activeRecorder;
     private File wavFile;
@@ -177,9 +178,9 @@ public class MainActivity extends Activity {
         note.setTextSize(13);
         root.addView(note);
         addGap(root, 8);
-        Button record = button("START RECORDING");
-        root.addView(record);
-        record.setOnClickListener(v -> { if (!recording) startRecording(); else stopRecording(); });
+        recordButton = button("START RECORDING");
+        root.addView(recordButton);
+        recordButton.setOnClickListener(v -> { if (!recording) startRecording(); else stopRecording(); });
         Button play = button("PLAY LAST RECORDING");
         root.addView(play);
         play.setOnClickListener(v -> playRecording());
@@ -642,6 +643,7 @@ public class MainActivity extends Activity {
         wavFile = targetWav;
         rawFile = targetRaw;
         recording = true;
+        if (recordButton != null) { recordButton.setText("STOP RECORDING"); recordButton.setEnabled(true); }
         setStatus("Preparing microphone…");
         recordThread = new Thread(() -> {
             AudioRecord rec = null;
@@ -683,6 +685,12 @@ public class MainActivity extends Activity {
                         (e.getMessage() == null ? "Unknown microphone error" : e.getMessage())));
             } finally {
                 recording = false;
+                runOnUiThread(() -> {
+                    if (recordButton != null) {
+                        recordButton.setText("START RECORDING");
+                        recordButton.setEnabled(true);
+                    }
+                });
                 activeRecorder = null;
                 if (rec != null) {
                     if (started) try { rec.stop(); } catch (Exception ignored) {}
@@ -695,6 +703,10 @@ public class MainActivity extends Activity {
 
     private void stopRecording() {
         recording = false;
+        if (recordButton != null) {
+            recordButton.setText("SAVING RECORDING…");
+            recordButton.setEnabled(false);
+        }
         AudioRecord rec = activeRecorder;
         if (rec != null && rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
             // A blocking read will return naturally; do not release the recorder from the UI thread.
@@ -720,6 +732,7 @@ public class MainActivity extends Activity {
     }
     private void finishWav(File raw, File wav) throws IOException {
         long length = raw.length();
+        if ((length & 1L) != 0) throw new IOException("Captured PCM data ended mid-sample");
         if (length > 0x7fffffffL - 36) throw new IOException("Recording is too large for standard WAV");
         try (RandomAccessFile out = new RandomAccessFile(wav, "rw");
              FileInputStream in = new FileInputStream(raw)) {
@@ -960,11 +973,5 @@ public class MainActivity extends Activity {
             else setStatus("Microphone permission is required for recording.");
             updatePermissionStatus();
         }
-    }
-    @Override protected void onDestroy() {
-        recording = false;
-        if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
-        if (player != null) { player.release(); player = null; }
-        super.onDestroy();
     }
 }
