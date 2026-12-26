@@ -1,0 +1,66 @@
+import hashlib, json, tempfile, unittest
+from pathlib import Path
+from tools.vc_model_audit import audit_manifest
+
+class VoiceConversionManifestAuditTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        assets = {"content.bin": b"content encoder fixture", "voice.bin": b"voice model fixture", "vocoder.bin": b"vocoder fixture"}
+        for name, content in assets.items():
+            (self.root / name).write_bytes(content)
+        roles = ["content_encoder", "voice_model", "vocoder"]
+        self.manifest = {
+            "schema_version": 1, "model_id": "fixture/urdu-vc", "revision": "immutable-test-revision",
+            "task": "speech_to_speech_voice_conversion", "languages": ["ur-PK"],
+            "source_url": "https://example.org/model", "code_license": "MIT", "weights_license": "CC-BY-4.0",
+            "target_voice": {"voice_id": "original-urdu-female-01", "description": "Fictional synthetic Pakistani Urdu feminine voice",
+                "provenance": "Original commissioned synthetic voice", "rights_basis": "original_synthetic_voice"},
+            "assets": [{"role": role, "path": name, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+                for role, (name, content) in zip(roles, assets.items())],
+            "device_validation": {"status": "not_tested"}}
+        self.path = self.root / "manifest.json"
+        self.write()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write(self):
+        self.path.write_text(json.dumps(self.manifest), encoding="utf-8")
+
+    def test_valid_research_pack_passes(self):
+        self.assertEqual(audit_manifest(self.path), [])
+
+    def test_tts_task_is_rejected(self):
+        self.manifest["task"] = "text_to_speech"; self.write()
+        self.assertTrue(any("TTS is not VC" in e for e in audit_manifest(self.path)))
+
+    def test_pakistani_urdu_is_required(self):
+        self.manifest["languages"] = ["ur"]; self.write()
+        self.assertTrue(any("ur-PK" in e for e in audit_manifest(self.path)))
+
+    def test_modified_asset_fails_hash(self):
+        (self.root / "voice.bin").write_bytes(b"tampered")
+        self.assertTrue(any("SHA-256 mismatch" in e for e in audit_manifest(self.path)))
+
+    def test_missing_asset_is_rejected(self):
+        (self.root / "vocoder.bin").unlink()
+        self.assertTrue(any("file is missing" in e for e in audit_manifest(self.path)))
+
+    def test_path_traversal_is_rejected(self):
+        self.manifest["assets"][0]["path"] = "../outside.bin"; self.write()
+        self.assertTrue(any("must not escape" in e for e in audit_manifest(self.path)))
+
+    def test_unapproved_voice_rights_basis_is_rejected(self):
+        self.manifest["target_voice"]["rights_basis"] = "public_video"; self.write()
+        self.assertTrue(any("rights_basis" in e for e in audit_manifest(self.path)))
+
+    def test_release_gate_requires_device_validation(self):
+        self.assertTrue(any("device validation has not passed" in e for e in audit_manifest(self.path, True)))
+
+    def test_passed_validation_requires_evidence(self):
+        self.manifest["device_validation"] = {"status": "passed"}; self.write()
+        self.assertTrue(any("device_validation.device is required" in e for e in audit_manifest(self.path, True)))
+
+if __name__ == "__main__":
+    unittest.main()
