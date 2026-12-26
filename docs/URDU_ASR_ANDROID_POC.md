@@ -70,3 +70,20 @@ The POC is not production-ready until:
 - all attribution is included in the app's third-party notices.
 
 Passing this ASR POC would only provide offline transcription for diagnostics and transcript review. It does not solve the core speech-to-speech voice-conversion requirement. MeanVC2/Seed-VC evaluation remains a separate research track, and no ASR text output can be substituted for a compatible VC content representation.
+
+
+## Candidate file-layout verification (2026-12-27)
+
+The Hugging Face repository browser was inspected. The 640 ms folder contains these required INT8 files:
+
+- `640ms/encoder.int8.onnx` — browser displays 26.6 MB
+- `640ms/decoder.int8.onnx` — browser displays 1.05 MB
+- `640ms/joiner-ur.int8.onnx` — browser displays 781 kB
+- `640ms/tokens.txt` — folder-level shared token file (browser displays 20.6 kB)
+- `bpe.model` — repository-root shared BPE file (browser displays 266 kB)
+
+The browser's rounded sizes are not byte-exact values and are not acceptable for the manifest. Obtain exact byte sizes and SHA-256 from the downloaded files before writing the import manifest. Do not substitute the similarly named `joiner-auto` or another language's joiner.
+
+The repository history shows the 640 ms model files in commit `d3543d896ebd36c27b509b871d876809f2f14085`; the root currently displays main commit prefix `d13a346`. Resolve and pin the full repository commit SHA for the complete snapshot before download. The 640 ms folder commit alone is not a substitute for verifying the root-level BPE and shared files.
+
+The model card describes roughly 252 hours of Urdu training audio from IndicVoices, Kathbath and Shrutilipi and asks users to cite the datasets. The model card's CC-BY-4.0 declaration and dataset attribution must be retained in third-party notices. This is a recognition model only, not a voice-conversion model.
