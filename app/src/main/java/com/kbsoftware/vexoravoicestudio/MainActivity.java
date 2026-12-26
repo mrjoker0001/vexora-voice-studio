@@ -682,6 +682,32 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         updatePermissionStatus();
+        if (RecordingForegroundService.isActive && RecordingForegroundService.recordingActive) {
+            recording = true;
+            recordingPaused = RecordingForegroundService.paused;
+            if (recordButton != null) {
+                recordButton.setText("STOP & SAVE RECORDING");
+                recordButton.setEnabled(true);
+            }
+            if (pauseRecordButton != null) {
+                pauseRecordButton.setText(recordingPaused ? "RESUME RECORDING" : "HOLD RECORDING");
+                pauseRecordButton.setEnabled(true);
+            }
+            setStatus(recordingPaused
+                    ? "Recording is held in the background. Resume to continue the same clip."
+                    : "Recording is active in the foreground service.");
+        } else if (!RecordingForegroundService.isActive) {
+            recording = false;
+            recordingPaused = false;
+            if (recordButton != null) {
+                recordButton.setText("START RECORDING");
+                recordButton.setEnabled(true);
+            }
+            if (pauseRecordButton != null) {
+                pauseRecordButton.setText("HOLD RECORDING");
+                pauseRecordButton.setEnabled(false);
+            }
+        }
     }
 
     private SeekBar slider(LinearLayout root, String label, int initial, int min, int max) {
@@ -1068,35 +1094,6 @@ public class MainActivity extends Activity {
         return String.format(Locale.US, "%02d:%02d", minutes, seconds);
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        if (RecordingForegroundService.isActive && RecordingForegroundService.recordingActive) {
-            recording = true;
-            recordingPaused = RecordingForegroundService.paused;
-            if (recordButton != null) {
-                recordButton.setText("STOP & SAVE RECORDING");
-                recordButton.setEnabled(true);
-            }
-            if (pauseRecordButton != null) {
-                pauseRecordButton.setText(recordingPaused ? "RESUME RECORDING" : "HOLD RECORDING");
-                pauseRecordButton.setEnabled(true);
-            }
-            setStatus(recordingPaused
-                    ? "Recording is held in the background. Resume to continue the same clip."
-                    : "Recording is active in the foreground service.");
-        } else if (!RecordingForegroundService.isActive) {
-            recording = false;
-            recordingPaused = false;
-            if (recordButton != null) {
-                recordButton.setText("START RECORDING");
-                recordButton.setEnabled(true);
-            }
-            if (pauseRecordButton != null) {
-                pauseRecordButton.setText("HOLD RECORDING");
-                pauseRecordButton.setEnabled(false);
-            }
-        }
-    }
 
     @Override protected void onDestroy() {
         waveformExecutor.shutdownNow();
