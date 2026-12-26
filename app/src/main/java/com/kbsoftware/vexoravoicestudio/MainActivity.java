@@ -11,6 +11,8 @@ import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.media.MediaPlayer;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Environment;
 import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
@@ -57,6 +59,11 @@ public class MainActivity extends Activity {
     private volatile AudioRecord activeRecorder;
     private File wavFile;
     private MediaPlayer player;
+    private SeekBar playbackSeekBar;
+    private TextView playbackTime;
+    private Handler playbackHandler;
+    private Runnable playbackUpdater;
+    private boolean userSeekingPlayback = false;
     private LinearLayout clipsContainer;
     private File pendingExportFile;
     private SeekBar warmthBar, brightnessBar;
@@ -74,6 +81,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        playbackHandler = new Handler(Looper.getMainLooper());
         preferences = getSharedPreferences("vexora_voice_settings", MODE_PRIVATE);
         buildUi();
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
@@ -230,6 +238,34 @@ public class MainActivity extends Activity {
         Button stopPlayback = button("STOP PLAYBACK");
         root.addView(stopPlayback);
         stopPlayback.setOnClickListener(v -> stopPlayback());
+        playbackTime = new TextView(this);
+        playbackTime.setText("00:00 / 00:00");
+        playbackTime.setTextColor(Color.LTGRAY);
+        playbackTime.setTextSize(12);
+        root.addView(playbackTime);
+        playbackSeekBar = new SeekBar(this);
+        playbackSeekBar.setMax(1000);
+        root.addView(playbackSeekBar);
+        playbackSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && player != null) {
+                    try {
+                        int duration = player.getDuration();
+                        updatePlaybackTime((int) (duration * (progress / 1000f)), duration);
+                    } catch (Exception ignored) {}
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { userSeekingPlayback = true; }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                if (player != null) {
+                    try {
+                        int duration = player.getDuration();
+                        player.seekTo((int) (duration * (seekBar.getProgress() / 1000f)));
+                    } catch (Exception ignored) {}
+                }
+                userSeekingPlayback = false;
+            }
+        });
         Button export = button("EXPORT WAV FILE");
         root.addView(export);
         export.setOnClickListener(v -> exportRecording());
@@ -956,6 +992,9 @@ public class MainActivity extends Activity {
             try { tts.shutdown(); } catch (Exception ignored) {}
             tts = null;
         }
+        if (playbackHandler != null && playbackUpdater != null)
+            playbackHandler.removeCallbacks(playbackUpdater);
+        playbackUpdater = null;
         if (player != null) {
             try { player.stop(); } catch (Exception ignored) {}
             try { player.release(); } catch (Exception ignored) {}
@@ -1017,37 +1056,104 @@ public class MainActivity extends Activity {
         }
     }
     private void stopPlayback() {
-        if (player == null) {
-            setStatus("No audio is currently playing.");
-            return;
-        }
-        try {
-            if (player.isPlaying()) player.stop();
-            player.reset();
-            player.release();
+        if (playbackHandler != null && playbackUpdater != null)
+            playbackHandler.removeCallbacks(playbackUpdater);
+        playbackUpdater = null;
+        if (player != null) {
+            try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) {}
+            try { player.reset(); player.release(); } catch (Exception ignored) {}
             player = null;
-            setStatus("Playback stopped.");
-        } catch (Exception e) {
-            try { player.release(); } catch (Exception ignored) {}
-            player = null;
-            setStatus("Playback stopped.");
         }
+        resetPlaybackDisplay();
+        setStatus("Playback stopped.");
+    }
+
+    private void resetPlaybackDisplay() {
+        if (playbackSeekBar != null) playbackSeekBar.setProgress(0);
+        if (playbackTime != null) playbackTime.setText("00:00 / 00:00");
+    }
+
+    private String formatPlaybackTime(int millis) {
+        int seconds = Math.max(0, millis / 1000);
+        return String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60);
+    }
+
+    private void updatePlaybackTime(int position, int duration) {
+        if (playbackTime != null)
+            playbackTime.setText(formatPlaybackTime(position) + " / " + formatPlaybackTime(duration));
+    }
+
+    private void startPlaybackProgressUpdates() {
+        if (playbackHandler == null) playbackHandler = new Handler(Looper.getMainLooper());
+        if (playbackUpdater != null) playbackHandler.removeCallbacks(playbackUpdater);
+        playbackUpdater = new Runnable() {
+            @Override public void run() {
+                if (player == null) return;
+                try {
+                    if (player.isPlaying()) {
+                        int duration = player.getDuration();
+                        int position = player.getCurrentPosition();
+                        if (!userSeekingPlayback && playbackSeekBar != null && duration > 0)
+                            playbackSeekBar.setProgress((int) (position * 1000L / duration));
+                        updatePlaybackTime(position, duration);
+                    }
+                } catch (Exception ignored) {}
+                if (player != null) playbackHandler.postDelayed(this, 250L);
+            }
+        };
+        playbackHandler.post(playbackUpdater);
     }
 
     private void playRecording() { playRecording(wavFile); }
     private void playRecording(File selectedFile) {
-        if (selectedFile == null || !selectedFile.exists()) { setStatus("Abhi koi recording nahi hai."); return; }
+        if (selectedFile == null || !selectedFile.exists()) {
+            setStatus("Abhi koi recording nahi hai.");
+            return;
+        }
         try {
             wavFile = selectedFile;
-            if (player != null) { try { player.stop(); } catch (Exception ignored) {} player.release(); player = null; }
+            if (playbackHandler != null && playbackUpdater != null)
+                playbackHandler.removeCallbacks(playbackUpdater);
+            playbackUpdater = null;
+            if (player != null) {
+                try { player.stop(); } catch (Exception ignored) {}
+                try { player.release(); } catch (Exception ignored) {}
+                player = null;
+            }
+            resetPlaybackDisplay();
             player = new MediaPlayer();
             player.setDataSource(selectedFile.getAbsolutePath());
-            player.setOnPreparedListener(mp -> { mp.start(); setStatus("Playing last recording."); });
-            player.setOnCompletionListener(mp -> setStatus("Playback complete."));
-            player.setOnErrorListener((mp, what, extra) -> { setStatus("Playback failed. Please record again."); return true; });
+            player.setOnPreparedListener(mp -> {
+                int duration = mp.getDuration();
+                updatePlaybackTime(0, duration);
+                mp.start();
+                startPlaybackProgressUpdates();
+                setStatus("Playing: " + selectedFile.getName());
+            });
+            player.setOnCompletionListener(mp -> {
+                if (playbackHandler != null && playbackUpdater != null)
+                    playbackHandler.removeCallbacks(playbackUpdater);
+                playbackUpdater = null;
+                if (playbackSeekBar != null) playbackSeekBar.setProgress(1000);
+                updatePlaybackTime(mp.getDuration(), mp.getDuration());
+                setStatus("Playback complete.");
+            });
+            player.setOnErrorListener((mp, what, extra) -> {
+                if (playbackHandler != null && playbackUpdater != null)
+                    playbackHandler.removeCallbacks(playbackUpdater);
+                playbackUpdater = null;
+                setStatus("Playback failed. Please try another clip.");
+                return true;
+            });
             player.prepareAsync();
             setStatus("Preparing playback…");
-        } catch(Exception e) { setStatus("Playback error: " + e.getMessage()); }
+        } catch (Exception e) {
+            if (player != null) {
+                try { player.release(); } catch (Exception ignored) {}
+                player = null;
+            }
+            setStatus("Playback error: " + e.getMessage());
+        }
     }
 
     private void refreshClipLibrary() {
