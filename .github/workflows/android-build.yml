@@ -92,3 +92,32 @@ jobs:
 
       - name: Verify POC APK exists
         run: test -s poc/urdu-asr-android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Audit POC APK native Android libraries
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+
+          apk = "poc/urdu-asr-android/app/build/outputs/apk/debug/app-debug.apk"
+          with zipfile.ZipFile(apk) as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt APK entry: {bad}")
+              entries = archive.namelist()
+              native = sorted(
+                  name for name in entries
+                  if name.startswith("lib/") and name.endswith(".so")
+              )
+              abis = sorted({
+                  PurePosixPath(name).parts[1]
+                  for name in native
+                  if len(PurePosixPath(name).parts) >= 3
+              })
+              if not native:
+                  raise SystemExit("No native .so libraries found in sherpa-onnx POC APK")
+              print("Native library ABIs:", ", ".join(abis))
+              for name in native:
+                  print(name)
+              print("Native library count:", len(native))
+          PY
