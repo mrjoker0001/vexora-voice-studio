@@ -158,3 +158,29 @@ The search for a ready-made Pakistani Urdu female RVC model did not surface a cl
 ### Current decision
 
 Keep RVC as the target architecture, but do not add a nonfunctional Convert button or large native dependencies yet. In parallel, evaluate Aegis strictly as a separately labelled female Urdu TTS path. The next engineering gate is to identify a complete, lawful, already-exported RVC asset set (or obtain explicit model-owner permission) and validate it on-device before adding runtime code.
+
+
+## Follow-up asset search (26 December 2026)
+
+A second search for ready-to-use Pakistani Urdu RVC assets found no complete, clearly licensed Urdu female RVC Synth + feature + F0 bundle. The following are useful but do not solve that gap:
+
+- `ouor/RVC-Android` has a published v1.0.0 arm64 APK and documents fully on-device conversion, but it explicitly requires the user to supply three compatible ONNX models. Its Synth must be exported from the voice-changer desktop tooling with embedded metadata. This is a technical reference, not a ready-made Urdu voice package. The current repository metadata declares no license, so do not reuse its source without permission.
+- `Kilvoctu/rvc` publishes MIT-licensed shared ONNX feature/pitch networks (HuBERT/ContentVec and RMVPE). These are common pipeline components, **not a female speaker Synth**, and do not contain an Urdu target identity. Their presence alone cannot perform conversion.
+- `vctk_p226_v2_40k.onnx` is cited by the WOYS project as an Apache-2.0 sample RVC voice, but it is a VCTK English corpus speaker model, not a Pakistani Urdu female voice. It may serve only as a pipeline smoke-test asset after its exact source revision, file checksum, model metadata, and licence notice are independently verified. It must not be used as the product's Urdu target voice.
+- Other Android RVC projects either need a desktop conversion step, large support models, root/special audio routing, or hardware not validated on the Galaxy A17. Do not adopt their real-time claims as A17 performance evidence.
+
+### Practical implementation boundary
+
+The VEXORA app should not bundle a random RVC Synth simply to make a Convert screen appear functional. A generic English voice model could demonstrate that the ONNX pipeline executes, but would not establish Urdu intelligibility, Pakistani accent, or natural female voice quality. If a generic smoke test is ever added, it must be clearly labelled as a developer-only pipeline test and must not appear as a selectable Urdu production voice.
+
+The Aegis female Urdu TTS model is a more credible separate local speech-synthesis candidate. Its model card declares MIT and provides a sample, but it has no published MOS/WER, no measured code-switching coverage, and incomplete training-data provenance. It still needs a native-speaker listening review and an Android Piper/ONNX compatibility spike. Keep it distinct from RVC.
+
+### Model download safety requirements
+
+Before any model download is exposed in the app:
+- Show exact model name, owner, source URL, declared licence, file size, SHA-256, sample rate, and intended use.
+- Store model assets under app-private storage, not public shared storage by default.
+- Prefer Wi-Fi; require a clear user tap to begin; show progress and cancellation.
+- Download to a temporary file, verify SHA-256, then atomically publish into the model directory.
+- Never delete a previously working model until the replacement passes verification.
+- Do not silently fetch multi-hundred-megabyte support networks on launch.
