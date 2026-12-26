@@ -51,7 +51,7 @@ class VoiceConversionManifestAuditTests(unittest.TestCase):
 
     def test_path_traversal_is_rejected(self):
         self.manifest["assets"][0]["path"] = "../outside.bin"; self.write()
-        self.assertTrue(any("must not escape" in e for e in audit_manifest(self.path)))
+        self.assertTrue(any("must remain inside" in e or "must not escape" in e for e in audit_manifest(self.path)))
 
     def test_unapproved_voice_rights_basis_is_rejected(self):
         self.manifest["target_voice"]["rights_basis"] = "public_video"; self.write()
