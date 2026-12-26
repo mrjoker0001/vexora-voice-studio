@@ -293,3 +293,17 @@ This workflow is **text-to-speech with a reference voice**, not male-recording-t
 ### Actress/public-figure voice rule
 
 Publicly available interviews, films, dramas or social-media clips are not evidence that the speaker consented to voice replication. Do not create an identifiable actress voice profile from public recordings without explicit permission covering synthetic voice generation and the intended distribution. Use an original fictional Pakistani female voice or a consenting voice actor instead. Every generated sample should be disclosed as synthetic when shared, and must not be presented as an authentic recording of the real person.
+
+
+### Quantized GGUF footprint update (27 December 2026)
+
+Official ggml runtime notes: https://github.com/Zyphra/ZONOS3-Mini/blob/main/servers/ggml/README.md
+
+- The official ggml README identifies `backbone-ptq.gguf` as the default Q4_0-expert/Q8_0-mixer backbone and gives its size as **0.66 GB**. The minimal documented speaker-embedding path also downloads `zac-keep2.gguf` and `spk-encoder.gguf`; the README does not state their individual sizes in the setup excerpt, so the complete minimum pack size remains unverified.
+- Raw-reference cloning additionally needs `zac-encoder.gguf` and `ssl-teacher.gguf`. Voice design/direction controls may need `steer.gguf`.
+- Downloading the whole `gguf/*` folder is documented as **9.3 GB**, including the full-size decoder `zac.gguf`. Do not bundle this entire folder in the APK.
+- The separate ggml-org conversion card lists 8-bit Q8_0 at 855 MB and BF16 at 1.61 GB for its converted model. Prefer the official Zyphra GGUF runtime/assets for a reproducible mobile port; do not mix arbitrary converted weights and companion files.
+- This is reference-conditioned TTS, not speech-to-speech conversion. It can help establish an original female speaker identity and create new speech from text, but it does not yet solve the app's primary male-recording-to-female-recording conversion requirement.
+- Android port remains unproven. CPU/Vulkan availability on desktop does not establish Android NDK compatibility, Samsung GPU driver support, memory headroom, real-time factor or acceptable thermals on Galaxy A17 4G.
+
+Decision: keep ZONOS3-Mini as a parallel original-voice TTS candidate. The release-critical research track remains a separately licensed speech-to-speech VC engine that preserves the source words and timing while converting to an original fictional Pakistani female target voice.
