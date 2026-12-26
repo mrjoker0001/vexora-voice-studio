@@ -1897,6 +1897,8 @@ public class MainActivity extends Activity {
                 if (target.exists()) { setStatus("A clip with this name already exists."); return; }
                 if (player != null && wavFile != null && wavFile.equals(clip)) stopPlayback();
                 if (clip.renameTo(target)) {
+                    boolean wasSelected = selectedClipPaths.remove(clip.getAbsolutePath());
+                    if (wasSelected) selectedClipPaths.add(target.getAbsolutePath());
                     if (wavFile != null && wavFile.equals(clip)) wavFile = target;
                     setStatus("Clip renamed."); refreshClipLibrary();
                 } else setStatus("Could not rename this clip.");
@@ -1908,6 +1910,7 @@ public class MainActivity extends Activity {
             .setNegativeButton("CANCEL", null).setPositiveButton("DELETE", (dialog, which) -> {
                 if (player != null && wavFile != null && wavFile.equals(clip)) stopPlayback();
                 if (clip.delete()) {
+                    selectedClipPaths.remove(clip.getAbsolutePath());
                     if (wavFile != null && wavFile.equals(clip)) wavFile = null;
                     setStatus("Clip deleted."); refreshClipLibrary();
                 } else setStatus("Could not delete this clip.");
