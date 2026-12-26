@@ -1094,12 +1094,102 @@ public class MainActivity extends Activity {
             card.addView(actions);
             addSmallAction(actions, "PLAY", () -> playRecording(clip));
             addSmallAction(actions, "STOP", () -> stopPlayback());
-            if (clip.getName().toLowerCase(Locale.US).endsWith(".wav"))
+            if (clip.getName().toLowerCase(Locale.US).endsWith(".wav")) {
+                addSmallAction(actions, "TRIM", () -> showTrimDialog(clip));
                 addSmallAction(actions, "EFFECT", () -> applyVoiceEffects(clip));
+            }
             addSmallAction(actions, "EXPORT", () -> exportRecording(clip));
             addSmallAction(actions, "RENAME", () -> renameClip(clip));
             addSmallAction(actions, "DELETE", () -> deleteClip(clip));
         }
+    }
+
+    private void showTrimDialog(File source) {
+        if (recording) { setStatus("Stop recording before trimming clips."); return; }
+        long dataBytes = Math.max(0L, source.length() - 44L);
+        double duration = dataBytes / (SAMPLE_RATE * 2.0);
+        if (duration <= 0.0) { setStatus("This WAV clip has no audio to trim."); return; }
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(dp(18), dp(8), dp(18), 0);
+        EditText startField = new EditText(this);
+        startField.setSingleLine(true);
+        startField.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        startField.setHint("Start seconds (0)");
+        startField.setText("0");
+        fields.addView(startField);
+        EditText endField = new EditText(this);
+        endField.setSingleLine(true);
+        endField.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        endField.setHint("End seconds (" + String.format(Locale.US, "%.2f", duration) + ")");
+        endField.setText(String.format(Locale.US, "%.2f", duration));
+        fields.addView(endField);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Trim audio clip")
+                .setMessage("Original clip remains unchanged. Duration: " +
+                        String.format(Locale.US, "%.2f seconds", duration))
+                .setView(fields)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CREATE TRIMMED CLIP", (dialog, which) -> {
+                    try {
+                        double start = Double.parseDouble(startField.getText().toString().trim());
+                        double end = Double.parseDouble(endField.getText().toString().trim());
+                        if (start < 0 || end > duration || end <= start) {
+                            setStatus("Choose a valid start and end within the clip duration.");
+                            return;
+                        }
+                        trimWavClip(source, start, end);
+                    } catch (Exception e) {
+                        setStatus("Enter valid trim times in seconds.");
+                    }
+                }).show();
+    }
+
+    private void trimWavClip(File source, double startSeconds, double endSeconds) {
+        setStatus("Trimming audio locally…");
+        new Thread(() -> {
+            File output = new File(source.getParentFile(),
+                    source.getName().replaceFirst("(?i)\\.wav$", "") + "-TRIM-" +
+                    new SimpleDateFormat("HHmmss", Locale.US).format(new Date()) + ".wav");
+            try (RandomAccessFile in = new RandomAccessFile(source, "r");
+                 RandomAccessFile out = new RandomAccessFile(output, "rw")) {
+                long startOffset = 44L + Math.round(startSeconds * SAMPLE_RATE) * 2L;
+                long endOffset = 44L + Math.round(endSeconds * SAMPLE_RATE) * 2L;
+                startOffset = Math.max(44L, Math.min(in.length(), startOffset));
+                endOffset = Math.max(startOffset, Math.min(in.length(), endOffset));
+                long bytes = endOffset - startOffset;
+                bytes -= bytes % 2L;
+                if (bytes < 2L || bytes > 0xffffffffL - 36L)
+                    throw new IOException("Selected trim range is too small or too large.");
+                out.setLength(0);
+                out.writeBytes("RIFF"); writeInt(out, (int) bytes + 36);
+                out.writeBytes("WAVE"); out.writeBytes("fmt ");
+                writeInt(out, 16); writeShort(out, 1); writeShort(out, 1);
+                writeInt(out, SAMPLE_RATE); writeInt(out, SAMPLE_RATE * 2);
+                writeShort(out, 2); writeShort(out, 16);
+                out.writeBytes("data"); writeInt(out, (int) bytes);
+                in.seek(startOffset);
+                byte[] buffer = new byte[8192];
+                long remaining = bytes;
+                while (remaining > 0L) {
+                    int count = in.read(buffer, 0, (int) Math.min(buffer.length, remaining));
+                    if (count < 0) throw new EOFException("Source clip ended unexpectedly.");
+                    out.write(buffer, 0, count);
+                    remaining -= count;
+                }
+            } catch (Exception e) {
+                output.delete();
+                runOnUiThread(() -> setStatus("Trim failed: " +
+                        (e.getMessage() == null ? "Unknown error" : e.getMessage())));
+                return;
+            }
+            runOnUiThread(() -> {
+                setStatus("Trimmed clip saved. Original recording is unchanged.");
+                refreshClipLibrary();
+            });
+        }, "VexoraAudioTrim").start();
     }
 
     // Processes the app's own 44-byte-header mono PCM16 WAV recordings.
