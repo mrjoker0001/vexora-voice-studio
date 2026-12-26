@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
     private volatile boolean recording = false;
     private Button recordButton;
     private Button pauseRecordButton;
+    private TextView recordingElapsed;
+    private ProgressBar recordingMeter;
     private volatile boolean recordingPaused = false;
     private volatile boolean pauseApplied = false;
     private final Object recordingPauseLock = new Object();
@@ -200,7 +202,21 @@ public class MainActivity extends Activity {
         note.setTextColor(Color.LTGRAY);
         note.setTextSize(13);
         root.addView(note);
-        addGap(root, 8);
+        recordingElapsed = new TextView(this);
+        recordingElapsed.setText("00:00  •  READY");
+        recordingElapsed.setTextColor(Color.rgb(232,205,222));
+        recordingElapsed.setTextSize(22);
+        recordingElapsed.setTypeface(null, 1);
+        recordingElapsed.setGravity(Gravity.CENTER);
+        recordingElapsed.setPadding(0, dp(14), 0, dp(8));
+        root.addView(recordingElapsed, new LinearLayout.LayoutParams(-1, -2));
+        recordingMeter = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        recordingMeter.setMax(100);
+        recordingMeter.setProgress(0);
+        recordingMeter.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(222,190,211)));
+        recordingMeter.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(54,48,62)));
+        root.addView(recordingMeter, new LinearLayout.LayoutParams(-1, dp(7)));
+        addGap(root, 12);
         recordButton = button("START RECORDING");
         root.addView(recordButton);
         recordButton.setOnClickListener(v -> { if (!recording) startRecording(); else stopRecording(); });
@@ -715,6 +731,8 @@ public class MainActivity extends Activity {
         rawFile = targetRaw;
         recording = true;
         recordingPaused = false;
+        if (recordingElapsed != null) recordingElapsed.setText("00:00  •  STARTING");
+        if (recordingMeter != null) recordingMeter.setProgress(0);
         if (recordButton != null) { recordButton.setText("STOP & SAVE RECORDING"); recordButton.setEnabled(true); }
         if (pauseRecordButton != null) { pauseRecordButton.setText("HOLD RECORDING"); pauseRecordButton.setEnabled(true); }
         setStatus("Preparing microphone…");
@@ -732,6 +750,7 @@ public class MainActivity extends Activity {
                 started = true;
                 runOnUiThread(() -> setStatus("Recording… use HOLD to pause without ending this session."));
                 byte[] buffer = new byte[Math.max(min, 4096)];
+                long lastMeterUpdate = 0L;
                 try (FileOutputStream rawOut = new FileOutputStream(targetRaw, false)) {
                     while (recording) {
                         if (recordingPaused) {
@@ -743,6 +762,9 @@ public class MainActivity extends Activity {
                                     pauseRecordButton.setEnabled(true);
                                 }
                                 setStatus("Recording held. Press RESUME to continue this same clip.");
+                                if (recordingMeter != null) recordingMeter.setProgress(0);
+                                if (recordingElapsed != null)
+                                    recordingElapsed.setText(formatRecordingTime(targetRaw.length() / (SAMPLE_RATE * 2L)) + "  •  HELD");
                             });
                             synchronized (recordingPauseLock) {
                                 while (recording && recordingPaused) recordingPauseLock.wait();
@@ -762,7 +784,31 @@ public class MainActivity extends Activity {
                             continue;
                         }
                         int n = rec.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
-                        if (n > 0) rawOut.write(buffer, 0, n);
+                        if (n > 0) {
+                            rawOut.write(buffer, 0, n);
+                            long now = System.nanoTime();
+                            if (now - lastMeterUpdate >= 180_000_000L) {
+                                lastMeterUpdate = now;
+                                long samples = n / 2;
+                                double sum = 0.0;
+                                for (int i = 0; i < samples; i++) {
+                                    int lo = buffer[i * 2] & 0xff;
+                                    int hi = buffer[i * 2 + 1];
+                                    short sample = (short) ((hi << 8) | lo);
+                                    double normalized = sample / 32768.0;
+                                    sum += normalized * normalized;
+                                }
+                                final int level = samples == 0 ? 0 :
+                                        Math.min(100, (int) (Math.sqrt(sum / samples) * 240.0));
+                                final long seconds = targetRaw.length() / (SAMPLE_RATE * 2L);
+                                runOnUiThread(() -> {
+                                    if (recordingElapsed != null)
+                                        recordingElapsed.setText(formatRecordingTime(seconds) +
+                                                (recordingPaused ? "  •  HELD" : "  •  RECORDING"));
+                                    if (recordingMeter != null) recordingMeter.setProgress(recordingPaused ? 0 : level);
+                                });
+                            }
+                        }
                         else if (n == 0) {
                             try { Thread.sleep(8); } catch (InterruptedException e) {
                                 Thread.currentThread().interrupt();
@@ -780,6 +826,9 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     wavFile = targetWav;
                     setStatus("Recording saved locally. Original audio is unchanged.");
+                    if (recordingElapsed != null)
+                        recordingElapsed.setText(formatRecordingTime(targetRaw.length() / (SAMPLE_RATE * 2L)) + "  •  SAVED");
+                    if (recordingMeter != null) recordingMeter.setProgress(0);
                     refreshClipLibrary();
                 });
             } catch (Exception e) {
@@ -801,6 +850,9 @@ public class MainActivity extends Activity {
                         pauseRecordButton.setText("HOLD RECORDING");
                         pauseRecordButton.setEnabled(false);
                     }
+                    if (recordingMeter != null) recordingMeter.setProgress(0);
+                    if (recordingElapsed != null && !targetWav.exists())
+                        recordingElapsed.setText("00:00  •  READY");
                 });
                 activeRecorder = null;
                 if (rec != null) {
@@ -810,6 +862,12 @@ public class MainActivity extends Activity {
             }
         }, "VexoraAudioRecorder");
         recordThread.start();
+    }
+
+    private String formatRecordingTime(long totalSeconds) {
+        long minutes = totalSeconds / 60L;
+        long seconds = totalSeconds % 60L;
+        return String.format(Locale.US, "%02d:%02d", minutes, seconds);
     }
 
     private void toggleRecordingPause() {
