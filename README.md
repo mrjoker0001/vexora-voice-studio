@@ -52,6 +52,7 @@ Private Android voice utility with offline-first fallback and explicitly enabled
 - No Puter integration is active in the APK yet. A standalone HTTPS proof of concept and Galaxy A17 authentication test must pass before native-app integration.
 - VEXORA will not automatically upgrade, top up, purchase credits, or fall back to a paid provider. Each text/audio upload requires an explicit user action and consent.
 - See [Puter AI Integration Plan](docs/PUTER_AI_INTEGRATION.md) for the staged plan and security constraints.
+- Browser test page: [Puter AI Lab](docs/puter-poc/index.html) (requires GitHub Pages deployment for browser-based OAuth; not yet live).
 
 ## Build
 Open the project root in Code on the Go, allow Gradle sync, then build the debug APK using the Gradle task assembleDebug.
