@@ -835,10 +835,37 @@ public class MainActivity extends Activity {
                     refreshClipLibrary();
                 });
             } catch (Exception e) {
-                targetWav.delete();
-                targetRaw.delete();
-                runOnUiThread(() -> setStatus("Recording error: " +
-                        (e.getMessage() == null ? "Unknown microphone error" : e.getMessage())));
+                boolean recovered = false;
+                try {
+                    if (targetRaw.exists() && targetRaw.length() >= 2L) {
+                        File recoveredWav = new File(targetWav.getParentFile(),
+                                targetWav.getName().replaceFirst("(?i)\\.wav$", "-RECOVERED.wav"));
+                        finishWav(targetRaw, recoveredWav);
+                        targetWav.delete();
+                        recovered = recoveredWav.exists() && recoveredWav.length() > 44L;
+                        if (recovered) {
+                            wavFile = recoveredWav;
+                            final File savedRecovery = recoveredWav;
+                            runOnUiThread(() -> {
+                                setStatus("Microphone was interrupted. Your captured audio was recovered as " +
+                                        savedRecovery.getName());
+                                if (recordingElapsed != null)
+                                    recordingElapsed.setText(formatRecordingTime(
+                                            Math.max(0L, (savedRecovery.length() - 44L) / (SAMPLE_RATE * 2L))) + "  •  RECOVERED");
+                                refreshClipLibrary();
+                            });
+                        }
+                    }
+                } catch (Exception recoveryError) {
+                    setStatus("Audio recovery could not be completed: " + recoveryError.getMessage());
+                }
+                if (!recovered) {
+                    targetWav.delete();
+                    targetRaw.delete();
+                    runOnUiThread(() -> setStatus("Recording error: " +
+                            (e.getMessage() == null ? "Unknown microphone error" : e.getMessage()) +
+                            ". No recoverable audio was found."));
+                }
             } finally {
                 recording = false;
                 recordingPaused = false;
