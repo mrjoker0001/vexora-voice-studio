@@ -110,6 +110,7 @@ public class MainActivity extends Activity {
             int recoveredCount = 0;
             for (File raw : pending) {
                 if (RecordingForegroundService.isActive) return;
+                File recovered = null;
                 try {
                     long safeLength = raw.length() & ~1L;
                     if (safeLength < 2L) continue;
@@ -120,7 +121,7 @@ public class MainActivity extends Activity {
                         }
                     }
                     String base = raw.getName().replaceFirst("(?i)\\.tmp$", "");
-                    File recovered = new File(directory, base + "-RECOVERED.wav");
+                    recovered = new File(directory, base + "-RECOVERED.wav");
                     if (recovered.exists()) {
                         recovered = new File(directory, base + "-RECOVERED-" +
                                 new SimpleDateFormat("HHmmss", Locale.US).format(new Date()) + ".wav");
@@ -133,6 +134,7 @@ public class MainActivity extends Activity {
                             newestRecovered = recovered;
                     }
                 } catch (Exception ignored) {
+                    if (recovered != null && recovered.exists()) recovered.delete();
                     // Keep the original temporary file so a later recovery attempt remains possible.
                 }
             }
