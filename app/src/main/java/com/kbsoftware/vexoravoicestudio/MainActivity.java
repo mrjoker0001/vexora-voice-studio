@@ -1530,10 +1530,26 @@ public class MainActivity extends Activity {
                     new SimpleDateFormat("HHmmssSSS", Locale.US).format(new Date()) + ".wav");
             try (RandomAccessFile in = new RandomAccessFile(source, "r");
                  RandomAccessFile out = new RandomAccessFile(output, "rw")) {
+                if (in.length() < 46L) throw new IOException("WAV file is incomplete.");
+                byte[] header = new byte[44];
+                in.readFully(header);
+                int format = (header[20] & 255) | ((header[21] & 255) << 8);
+                int channels = (header[22] & 255) | ((header[23] & 255) << 8);
+                long sampleRate = (header[24] & 255L) | ((header[25] & 255L) << 8) |
+                        ((header[26] & 255L) << 16) | ((header[27] & 255L) << 24);
+                int bits = (header[34] & 255) | ((header[35] & 255) << 8);
+                long dataSize = (header[40] & 255L) | ((header[41] & 255L) << 8) |
+                        ((header[42] & 255L) << 16) | ((header[43] & 255L) << 24);
+                if (header[0] != 'R' || header[1] != 'I' || header[2] != 'F' || header[3] != 'F' ||
+                        header[8] != 'W' || header[9] != 'A' || header[10] != 'V' || header[11] != 'E' ||
+                        format != 1 || channels != 1 || sampleRate != SAMPLE_RATE || bits != 16)
+                    throw new IOException("Only VEXORA mono PCM16 WAV clips can be trimmed.");
+                if (dataSize < 2L || dataSize > in.length() - 44L)
+                    throw new IOException("WAV audio data is incomplete.");
                 long startOffset = 44L + Math.round(startSeconds * SAMPLE_RATE) * 2L;
                 long endOffset = 44L + Math.round(endSeconds * SAMPLE_RATE) * 2L;
-                startOffset = Math.max(44L, Math.min(in.length(), startOffset));
-                endOffset = Math.max(startOffset, Math.min(in.length(), endOffset));
+                startOffset = Math.max(44L, Math.min(44L + dataSize, startOffset));
+                endOffset = Math.max(startOffset, Math.min(44L + dataSize, endOffset));
                 long bytes = endOffset - startOffset;
                 bytes -= bytes % 2L;
                 if (bytes < 2L || bytes > 0xffffffffL - 36L)
@@ -1554,6 +1570,7 @@ public class MainActivity extends Activity {
                     out.write(buffer, 0, count);
                     remaining -= count;
                 }
+                out.getFD().sync();
             } catch (Exception e) {
                 output.delete();
                 runOnUiThread(() -> setStatus("Trim failed: " +
