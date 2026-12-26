@@ -57,6 +57,23 @@ class VoiceConversionManifestAuditTests(unittest.TestCase):
         self.manifest["target_voice"]["rights_basis"] = "public_video"; self.write()
         self.assertTrue(any("rights_basis" in e for e in audit_manifest(self.path)))
 
+    def test_duplicate_asset_roles_are_rejected(self):
+        self.manifest["assets"][1]["role"] = self.manifest["assets"][0]["role"]
+        self.write()
+        self.assertTrue(any("role is duplicated" in e for e in audit_manifest(self.path)))
+
+    def test_symlink_escape_is_rejected(self):
+        with tempfile.TemporaryDirectory() as outside:
+            outside_file = Path(outside) / "outside.bin"
+            outside_file.write_bytes(b"external asset")
+            link = self.root / "escape.bin"
+            link.symlink_to(outside_file)
+            self.manifest["assets"][0]["path"] = "escape.bin"
+            self.manifest["assets"][0]["bytes"] = len(b"external asset")
+            self.manifest["assets"][0]["sha256"] = hashlib.sha256(b"external asset").hexdigest()
+            self.write()
+            self.assertTrue(any("remain inside" in e for e in audit_manifest(self.path)))
+
     def test_release_gate_requires_device_validation(self):
         self.assertTrue(any("device validation has not passed" in e for e in audit_manifest(self.path, True)))
 
