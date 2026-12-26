@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private MediaPlayer player;
     private SeekBar playbackSeekBar;
     private TextView playbackTime;
+    private Button playbackToggleButton;
     private Handler playbackHandler;
     private Runnable playbackUpdater;
     private boolean userSeekingPlayback = false;
@@ -238,6 +239,10 @@ public class MainActivity extends Activity {
         Button stopPlayback = button("STOP PLAYBACK");
         root.addView(stopPlayback);
         stopPlayback.setOnClickListener(v -> stopPlayback());
+        playbackToggleButton = button("PAUSE PLAYBACK");
+        playbackToggleButton.setEnabled(false);
+        root.addView(playbackToggleButton);
+        playbackToggleButton.setOnClickListener(v -> togglePlaybackPause());
         playbackTime = new TextView(this);
         playbackTime.setText("00:00 / 00:00");
         playbackTime.setTextColor(Color.LTGRAY);
@@ -1065,7 +1070,29 @@ public class MainActivity extends Activity {
             player = null;
         }
         resetPlaybackDisplay();
+        if (playbackToggleButton != null) {
+            playbackToggleButton.setText("PAUSE PLAYBACK");
+            playbackToggleButton.setEnabled(false);
+        }
         setStatus("Playback stopped.");
+    }
+
+    private void togglePlaybackPause() {
+        if (player == null) return;
+        try {
+            if (player.isPlaying()) {
+                player.pause();
+                if (playbackToggleButton != null) playbackToggleButton.setText("RESUME PLAYBACK");
+                setStatus("Playback paused.");
+            } else {
+                player.start();
+                if (playbackToggleButton != null) playbackToggleButton.setText("PAUSE PLAYBACK");
+                startPlaybackProgressUpdates();
+                setStatus("Playback resumed.");
+            }
+        } catch (Exception e) {
+            setStatus("Playback control unavailable: " + e.getMessage());
+        }
     }
 
     private void resetPlaybackDisplay() {
@@ -1127,6 +1154,10 @@ public class MainActivity extends Activity {
                 int duration = mp.getDuration();
                 updatePlaybackTime(0, duration);
                 mp.start();
+                if (playbackToggleButton != null) {
+                    playbackToggleButton.setText("PAUSE PLAYBACK");
+                    playbackToggleButton.setEnabled(true);
+                }
                 startPlaybackProgressUpdates();
                 setStatus("Playing: " + selectedFile.getName());
             });
@@ -1136,6 +1167,10 @@ public class MainActivity extends Activity {
                 playbackUpdater = null;
                 if (playbackSeekBar != null) playbackSeekBar.setProgress(1000);
                 updatePlaybackTime(mp.getDuration(), mp.getDuration());
+                if (playbackToggleButton != null) {
+                    playbackToggleButton.setText("PAUSE PLAYBACK");
+                    playbackToggleButton.setEnabled(false);
+                }
                 setStatus("Playback complete.");
             });
             player.setOnErrorListener((mp, what, extra) -> {
