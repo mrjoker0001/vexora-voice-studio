@@ -1330,6 +1330,7 @@ public class MainActivity extends Activity {
     }
 
     private void loadWaveform(File source, WaveformPreview target) {
+        target.setTag(source.getAbsolutePath());
         new Thread(() -> {
             int[] peaks = new int[72];
             try (RandomAccessFile input = new RandomAccessFile(source, "r")) {
@@ -1339,7 +1340,6 @@ public class MainActivity extends Activity {
                 long samples = dataLength / 2L;
                 if (samples < 1L) throw new IOException("WAV has no samples");
                 byte[] buffer = new byte[8192];
-                long processed = 0L;
                 int peakIndex = 0;
                 long bucketSize = Math.max(1L, (samples + peaks.length - 1L) / peaks.length);
                 long bucketRead = 0L;
@@ -1352,7 +1352,6 @@ public class MainActivity extends Activity {
                         int magnitude = Math.abs(sample == Short.MIN_VALUE ? 32767 : sample);
                         if (magnitude > bucketPeak) bucketPeak = magnitude;
                         bucketRead++;
-                        processed++;
                         if (bucketRead >= bucketSize && peakIndex < peaks.length) {
                             peaks[peakIndex++] = bucketPeak;
                             bucketPeak = 0;
@@ -1372,7 +1371,6 @@ public class MainActivity extends Activity {
                 if (target.getTag() == source.getAbsolutePath()) target.setPeaks(peaks);
             });
         }, "VexoraWaveform").start();
-        target.setTag(source.getAbsolutePath());
     }
 
     private class WaveformPreview extends View {
