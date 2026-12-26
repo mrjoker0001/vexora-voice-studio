@@ -1061,7 +1061,12 @@ public class MainActivity extends Activity {
             }
             if (pauseRecordButton != null) {
                 pauseRecordButton.setText("HOLD RECORDING");
-                pauseRecordButton.setEnabled(true);
+                // Wait for the service's RECORDING broadcast before accepting HOLD.
+                if (RecordingForegroundService.recordingActive) {
+                    pauseRecordButton.setEnabled(true);
+                } else {
+                    pauseRecordButton.setEnabled(false);
+                }
             }
             if (recordingElapsed != null) recordingElapsed.setText("00:00  •  STARTING");
             if (recordingMeter != null) recordingMeter.setProgress(0);
