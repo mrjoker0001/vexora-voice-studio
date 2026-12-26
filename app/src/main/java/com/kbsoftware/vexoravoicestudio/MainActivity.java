@@ -125,6 +125,15 @@ public class MainActivity extends Activity {
                         newestExisting = clip;
                 }
             }
+            // A .part file is never a published clip. The foreground service is inactive here,
+            // so leftovers belong to an interrupted finalization/download and can be discarded.
+            File[] partialFiles = directory.listFiles((dir, name) ->
+                    name.toLowerCase(Locale.US).endsWith(".part"));
+            if (partialFiles != null) {
+                for (File partial : partialFiles) {
+                    if (partial.isFile()) partial.delete();
+                }
+            }
             File[] pending = directory.listFiles((dir, name) ->
                     name.toLowerCase(Locale.US).endsWith(".tmp") &&
                     name.startsWith("VEXORA-"));
@@ -144,7 +153,11 @@ public class MainActivity extends Activity {
                 File recovered = null;
                 try {
                     long safeLength = raw.length() & ~1L;
-                    if (safeLength < 2L) continue;
+                    if (safeLength < 2L) {
+                        // An empty temporary file contains no recoverable audio.
+                        raw.delete();
+                        continue;
+                    }
                     if (safeLength != raw.length()) {
                         try (RandomAccessFile repair = new RandomAccessFile(raw, "rw")) {
                             repair.setLength(safeLength);
