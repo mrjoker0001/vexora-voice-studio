@@ -307,3 +307,39 @@ Official ggml runtime notes: https://github.com/Zyphra/ZONOS3-Mini/blob/main/ser
 - Android port remains unproven. CPU/Vulkan availability on desktop does not establish Android NDK compatibility, Samsung GPU driver support, memory headroom, real-time factor or acceptable thermals on Galaxy A17 4G.
 
 Decision: keep ZONOS3-Mini as a parallel original-voice TTS candidate. The release-critical research track remains a separately licensed speech-to-speech VC engine that preserves the source words and timing while converting to an original fictional Pakistani female target voice.
+
+## Speech-to-speech voice conversion candidates (27 December 2026)
+
+### Candidate A: Seed-VC — closest functional match, but important blockers
+
+Official repository: https://github.com/Plachtaa/seed-vc  
+Official weights: https://huggingface.co/Plachta/Seed-VC
+
+- The project explicitly performs zero-shot speech-to-speech conversion: source speech plus a target reference recording, output in the reference speaker's timbre. It documents 1–30 second target references and a separate real-time mode. This is directly aligned with VEXORA's core requirement.
+- Published model table: real-time v1 tiny has 25M parameters; offline v1 Whisper-small model has 98M; v2 voice/accent model has 67M CFM + 90M AR. Model architecture and checkpoints are distinct from the VEXORA app.
+- Official HF checkpoint file sizes inspected: real-time DiT_uvit_tat_xlsr_ema.pth = 142 MB (SHA256 c853ea578b409f625f961bcb15d5cff1f8ef9a75f3209ec21d9b7c73ab422e88); offline v2 DiT_seed_v2_uvit_whisper_small_wavenet_bigvgan_pruned.pth = 440 MB (SHA256 8ec8841b20bb46df9f7e8e570a6946a4b87b940133c7f0e778487ff33841f720). These are not the complete runtime package; content encoders, vocoder, dependencies and configs must also be accounted for.
+- Repository and HF model card declare GPL-3.0. The repo was archived on 21 Nov 2025. If VEXORA distributes derivative/integrated GPL components, licensing obligations need review; do not silently copy GPL code into a differently licensed app.
+- Official performance table for the real-time model reports tests on an NVIDIA RTX 3060 Laptop GPU; the project itself recommends a GPU. This is not evidence of Android CPU or MediaTek Helio G99 performance.
+- The repo does not establish Urdu-specific intelligibility, Pakistani Urdu accent quality, or reliable Urdu-English code-switching. Native-speaker evaluation is mandatory.
+- Status: BEST CURRENT RESEARCH MATCH FOR FUNCTIONAL VC; NOT APPROVED FOR ANDROID OR PRODUCT INTEGRATION. A desktop/hosted proof of concept may be considered only if the runtime environment's terms permit consent-based voice conversion and no paid/automatic billing is enabled.
+
+### Candidate B: RVC Android runtime reference
+
+- ouor/RVC-Android demonstrates a native Android file-to-file offline RVC pipeline using ONNX Runtime, with Synth, HuBERT/ContentVec and RMVPE model slots, 60-second input limit and audio export. It requires arm64-v8a / Android 12+ and user-supplied compatible ONNX assets. Source: https://github.com/ouor/RVC-Android
+- GitHub API currently reports no repository license metadata for this project. Do not copy its implementation until an explicit LICENSE and third-party dependency rights are confirmed. Its architecture can still inform independent requirements.
+- It proves an Android RVC pipeline is technically possible in at least one app, but does not prove VEXORA's Galaxy A17 performance or provide a licensed Pakistani female voice model.
+- ys05086/rvc-voice-studio-mobile declares MIT and supports on-device RVC but documents Snapdragon NPU-specific paths and a Windows PC conversion/calibration workflow. It is not a direct fit for a MediaTek Galaxy A17. Source: https://github.com/ys05086/rvc-voice-studio-mobile
+
+### Candidate C: MeanVC
+
+- ASLP-lab/MeanVC declares Apache-2.0 and describes lightweight streaming zero-shot VC. However its own README TODO still lists inference code, pretrained model release and Android deployment as pending. It is not currently a drop-in engine. Source: https://github.com/ASLP-lab/MeanVC
+- Status: watchlist only; revisit after public inference code and checkpoint are released.
+
+### Current engineering decision
+
+1. Keep Seed-VC as the primary research benchmark for the required source-recording-to-target-female-reference conversion, with GPL and archived status treated as hard integration gates.
+2. Independently assess whether an RVC ONNX pipeline can run on the actual A17; no third-party code is copied unless licensing is clear.
+3. Do not use ZONOS3 as the conversion engine: it is reference-conditioned text-to-speech, not source speech conversion. Keep it only as an optional future original-voice TTS track.
+4. Create one original Pakistani female target voice through a consenting voice actor or original licensed synthetic design; evaluate it as a reference prompt or as a trained RVC speaker only after rights and technical checks.
+5. Product acceptance: source words remain intelligible and unchanged; timing and emotional delivery remain acceptably close; target timbre is clearly female and natural; no robotic/pitch-only effect; airplane-mode operation after explicit model download; bounded RAM/heat; no automatic cloud upload or billing.
+6. No claim of live microphone injection into WhatsApp/Snapchat. The first conversion milestone is file-to-file conversion inside VEXORA, then save/share the converted recording using Android's normal share sheet.
