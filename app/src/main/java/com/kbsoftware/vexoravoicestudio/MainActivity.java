@@ -309,7 +309,7 @@ public class MainActivity extends Activity {
         if (clipsContainer == null) return;
         clipsContainer.removeAllViews();
         File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
-        File[] clips = dir == null ? null : dir.listFiles((d, name) -> name.toLowerCase(Locale.US).endsWith(".wav") && name.startsWith("VEXORA-"));
+        File[] clips = dir == null ? null : dir.listFiles((d, name) -> name.toLowerCase(Locale.US).endsWith(".wav"));
         if (clips == null || clips.length == 0) {
             TextView empty = new TextView(this);
             empty.setText("No saved clips yet. Record your first voice clip.");
