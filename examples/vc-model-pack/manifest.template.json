@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "model_id": "REPLACE_WITH_MODEL_ID",
+  "revision": "REPLACE_WITH_IMMUTABLE_COMMIT_OR_REVISION",
+  "task": "speech_to_speech_voice_conversion",
+  "languages": ["ur-PK"],
+  "source_url": "https://example.org/model-card",
+  "code_license": "REPLACE_WITH_LICENSE_IDENTIFIER",
+  "weights_license": "REPLACE_WITH_LICENSE_IDENTIFIER",
+  "target_voice": {
+    "voice_id": "original-urdu-female-01",
+    "description": "Original fictional synthetic Pakistani Urdu feminine voice",
+    "provenance": "Document independently created voice and dataset provenance",
+    "rights_basis": "original_synthetic_voice"
+  },
+  "assets": [
+    {"role": "content_encoder", "path": "content-encoder.onnx", "bytes": 1, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+    {"role": "voice_model", "path": "voice-model.onnx", "bytes": 1, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+    {"role": "vocoder", "path": "vocoder.onnx", "bytes": 1, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}
+  ],
+  "device_validation": {"status": "not_tested"}
+}
