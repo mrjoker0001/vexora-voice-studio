@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
                     recovered = new File(directory, base + "-RECOVERED.wav");
                     if (recovered.exists()) {
                         recovered = new File(directory, base + "-RECOVERED-" +
-                                new SimpleDateFormat("HHmmss", Locale.US).format(new Date()) + ".wav");
+                                new SimpleDateFormat("HHmmssSSS", Locale.US).format(new Date()) + ".wav");
                     }
                     finishWav(raw, recovered);
                     if (recovered.exists() && recovered.length() > 44L) {
@@ -1448,6 +1448,59 @@ public class MainActivity extends Activity {
         endField.setHint("End seconds (" + String.format(Locale.US, "%.2f", duration) + ")");
         endField.setText(String.format(Locale.US, "%.2f", duration));
         fields.addView(endField);
+        TextView rangeTitle = new TextView(this);
+        rangeTitle.setText("QUICK RANGE SELECT");
+        rangeTitle.setTextColor(Color.rgb(220,177,204));
+        rangeTitle.setTextSize(11);
+        rangeTitle.setPadding(0, dp(14), 0, dp(3));
+        fields.addView(rangeTitle);
+        TextView startPreview = new TextView(this);
+        startPreview.setText("START  •  0.00 s");
+        startPreview.setTextColor(Color.WHITE);
+        startPreview.setTextSize(12);
+        fields.addView(startPreview);
+        SeekBar startSeek = new SeekBar(this);
+        startSeek.setMax(1000);
+        fields.addView(startSeek);
+        TextView endPreview = new TextView(this);
+        endPreview.setText("END  •  " + String.format(Locale.US, "%.2f s", duration));
+        endPreview.setTextColor(Color.WHITE);
+        endPreview.setTextSize(12);
+        fields.addView(endPreview);
+        SeekBar endSeek = new SeekBar(this);
+        endSeek.setMax(1000);
+        endSeek.setProgress(1000);
+        fields.addView(endSeek);
+        startSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                double seconds = duration * value / 1000.0;
+                startPreview.setText("START  •  " + String.format(Locale.US, "%.2f s", seconds));
+                if (fromUser) startField.setText(String.format(Locale.US, "%.2f", seconds));
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        endSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                double seconds = duration * value / 1000.0;
+                endPreview.setText("END  •  " + String.format(Locale.US, "%.2f s", seconds));
+                if (fromUser) endField.setText(String.format(Locale.US, "%.2f", seconds));
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        startField.setOnFocusChangeListener((view, hasFocus) -> {
+            if (!hasFocus) try {
+                double value = Double.parseDouble(startField.getText().toString());
+                startSeek.setProgress((int)Math.max(0, Math.min(1000, value * 1000 / duration)));
+            } catch (Exception ignored) {}
+        });
+        endField.setOnFocusChangeListener((view, hasFocus) -> {
+            if (!hasFocus) try {
+                double value = Double.parseDouble(endField.getText().toString());
+                endSeek.setProgress((int)Math.max(0, Math.min(1000, value * 1000 / duration)));
+            } catch (Exception ignored) {}
+        });
         new android.app.AlertDialog.Builder(this)
                 .setTitle("Trim audio clip")
                 .setMessage("Original clip remains unchanged. Duration: " +
