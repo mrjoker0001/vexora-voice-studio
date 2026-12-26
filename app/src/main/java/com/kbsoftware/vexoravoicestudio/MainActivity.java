@@ -822,7 +822,7 @@ public class MainActivity extends Activity {
                                     recordingElapsed.setText(formatRecordingTime(targetRaw.length() / (SAMPLE_RATE * 2L)) + "  •  HELD");
                             });
                             synchronized (recordingPauseLock) {
-                                while (recording && recordingPaused && !RecordingForegroundService.stopRequested) recordingPauseLock.wait();
+                                while (recording && recordingPaused && !RecordingForegroundService.stopRequested) recordingPauseLock.wait(250L);
                             }
                             if (!recording || RecordingForegroundService.stopRequested) break;
                             rec.startRecording();
