@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private int clipSortMode = 0;
     private final java.util.Set<String> selectedClipPaths = new java.util.HashSet<>();
     private TextView clipStorageInfo;
+    private TextView clipSelectionInfo;
     private File pendingExportFile;
     private List<File> pendingBatchExportFiles = new ArrayList<>();
     private SeekBar warmthBar, brightnessBar;
@@ -393,6 +394,12 @@ public class MainActivity extends Activity {
             sortClips.setText(labels[clipSortMode]);
             refreshClipLibrary();
         });
+        clipSelectionInfo = new TextView(this);
+        clipSelectionInfo.setText("0 CLIPS SELECTED");
+        clipSelectionInfo.setTextColor(Color.rgb(220,177,204));
+        clipSelectionInfo.setTextSize(11);
+        clipSelectionInfo.setPadding(dp(2), dp(8), dp(2), dp(3));
+        root.addView(clipSelectionInfo);
         LinearLayout selectionActions = new LinearLayout(this);
         selectionActions.setOrientation(LinearLayout.HORIZONTAL);
         root.addView(selectionActions);
@@ -1361,6 +1368,7 @@ public class MainActivity extends Activity {
 
     private void refreshClipLibrary() {
         if (clipsContainer == null) return;
+        updateClipSelectionInfo();
         clipsContainer.removeAllViews();
         File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         File[] clips = dir == null ? null : dir.listFiles((d, name) -> {
@@ -1426,6 +1434,7 @@ public class MainActivity extends Activity {
             selectClip.setOnCheckedChangeListener((button, checked) -> {
                 if (checked) selectedClipPaths.add(clip.getAbsolutePath());
                 else selectedClipPaths.remove(clip.getAbsolutePath());
+                updateClipSelectionInfo();
             });
             card.addView(selectClip);
             TextView name = new TextView(this);
@@ -1796,6 +1805,12 @@ public class MainActivity extends Activity {
         if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024f);
         return String.format(Locale.US, "%.1f MB", bytes / (1024f * 1024f));
     }
+    private void updateClipSelectionInfo() {
+        if (clipSelectionInfo == null) return;
+        int count = selectedClipPaths.size();
+        clipSelectionInfo.setText(count + (count == 1 ? " CLIP SELECTED" : " CLIPS SELECTED"));
+    }
+
     private void selectVisibleClips() {
         File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         File[] clips = dir == null ? null : dir.listFiles((d, name) -> {
