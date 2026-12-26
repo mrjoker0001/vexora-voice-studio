@@ -91,8 +91,18 @@ public class RecordingForegroundService extends Service {
             pauseRequested = false;
             pauseApplied = false;
             paused = false;
-            startAsForeground();
-            startCapture();
+            try {
+                startAsForeground();
+                startCapture();
+            } catch (RuntimeException startError) {
+                recordingActive = false;
+                paused = false;
+                stopForegroundCompat();
+                broadcast("ERROR", "Android could not start microphone recording: " +
+                        (startError.getMessage() == null ? "permission or foreground-service restriction" :
+                                startError.getMessage()), 0, null);
+                stopSelf();
+            }
             return START_NOT_STICKY;
         }
         return START_NOT_STICKY;
