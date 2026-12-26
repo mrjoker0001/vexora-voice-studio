@@ -4,6 +4,8 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.content.Intent;
+import android.net.Uri;
+import android.content.SharedPreferences;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -35,12 +37,15 @@ public class MainActivity extends Activity {
     private LinearLayout clipsContainer;
     private File pendingExportFile;
     private SeekBar warmthBar, brightnessBar;
+    private TextView permissionStatus;
+    private SharedPreferences preferences;
     private static final int SAMPLE_RATE = 44100;
     private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
     private static final int ENCODING = AudioFormat.ENCODING_PCM_16BIT;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        preferences = getSharedPreferences("vexora_voice_settings", MODE_PRIVATE);
         buildUi();
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         if (musicDir != null) wavFile = null;
@@ -95,6 +100,8 @@ public class MainActivity extends Activity {
         addGap(root, 10);
         pitchBar = slider(root, "Voice pitch", 50, 0, 100);
         speedBar = slider(root, "Speaking speed", 50, 0, 100);
+        bindPersistentSlider(pitchBar, "tts_pitch", 50);
+        bindPersistentSlider(speedBar, "tts_speed", 50);
         Button speak = button("GENERATE & PLAY VOICE");
         root.addView(speak);
         speak.setOnClickListener(v -> speakText());
@@ -124,6 +131,27 @@ public class MainActivity extends Activity {
         root.addView(libraryNote);
         warmthBar = slider(root, "Warmth  (left: less  •  right: more)", 50, 0, 100);
         brightnessBar = slider(root, "Brightness  (left: softer  •  right: brighter)", 50, 0, 100);
+        bindPersistentSlider(warmthBar, "effect_warmth", 50);
+        bindPersistentSlider(brightnessBar, "effect_brightness", 50);
+        addGap(root, 20);
+        section(root, "04  PERMISSIONS & CALL SETTINGS");
+        permissionStatus = new TextView(this);
+        permissionStatus.setTextColor(Color.LTGRAY);
+        permissionStatus.setTextSize(13);
+        permissionStatus.setPadding(0, dp(8), 0, dp(8));
+        root.addView(permissionStatus);
+        Button micPermission = button("ENABLE MICROPHONE");
+        root.addView(micPermission);
+        micPermission.setOnClickListener(v -> requestMicPermission());
+        Button appSettings = button("OPEN VEXORA APP PERMISSIONS");
+        root.addView(appSettings);
+        appSettings.setOnClickListener(v -> openAppPermissionSettings());
+        TextView callNote = new TextView(this);
+        callNote.setText("Call compatibility: Android does not let an ordinary app grant permissions to WhatsApp/other apps or replace their call microphone. This panel can open VEXORA's own Android permission page. Other apps' permissions must be enabled by you in Android Settings.");
+        callNote.setTextColor(Color.GRAY);
+        callNote.setTextSize(12);
+        callNote.setPadding(0, dp(8), 0, 0);
+        root.addView(callNote);
         Button refresh = button("REFRESH CLIPS");
         root.addView(refresh);
         refresh.setOnClickListener(v -> refreshClipLibrary());
@@ -143,6 +171,44 @@ public class MainActivity extends Activity {
         root.addView(footer);
         setContentView(scroll);
         refreshClipLibrary();
+        updatePermissionStatus();
+    }
+
+    private void bindPersistentSlider(SeekBar bar, String key, int defaultValue) {
+        int saved = preferences.getInt(key, defaultValue);
+        bar.setProgress(Math.max(0, Math.min(100, saved)));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser) preferences.edit().putInt(key, progress).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+    }
+
+    private void requestMicPermission() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            setStatus("Microphone permission is already enabled.");
+            updatePermissionStatus();
+        } else requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+    }
+
+    private void openAppPermissionSettings() {
+        Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName()));
+        startActivity(intent);
+    }
+
+    private void updatePermissionStatus() {
+        if (permissionStatus == null) return;
+        boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        permissionStatus.setText("VEXORA microphone: " + (mic ? "Allowed" : "Not allowed") +
+                "\\nVoice settings: Saved automatically on this phone.");
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        updatePermissionStatus();
     }
 
     private SeekBar slider(LinearLayout root, String label, int initial, int min, int max) {
@@ -473,6 +539,7 @@ public class MainActivity extends Activity {
         if (requestCode == REQ_MIC) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startRecording();
             else setStatus("Microphone permission is required for recording.");
+            updatePermissionStatus();
         }
     }
     @Override protected void onDestroy() {
