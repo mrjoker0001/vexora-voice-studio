@@ -227,6 +227,9 @@ public class MainActivity extends Activity {
         Button play = button("PLAY LAST RECORDING");
         root.addView(play);
         play.setOnClickListener(v -> playRecording());
+        Button stopPlayback = button("STOP PLAYBACK");
+        root.addView(stopPlayback);
+        stopPlayback.setOnClickListener(v -> stopPlayback());
         Button export = button("EXPORT WAV FILE");
         root.addView(export);
         export.setOnClickListener(v -> exportRecording());
@@ -984,15 +987,39 @@ public class MainActivity extends Activity {
             }
         }
     }
+    private void stopPlayback() {
+        if (player == null) {
+            setStatus("No audio is currently playing.");
+            return;
+        }
+        try {
+            if (player.isPlaying()) player.stop();
+            player.reset();
+            player.release();
+            player = null;
+            setStatus("Playback stopped.");
+        } catch (Exception e) {
+            try { player.release(); } catch (Exception ignored) {}
+            player = null;
+            setStatus("Playback stopped.");
+        }
+    }
+
     private void playRecording() { playRecording(wavFile); }
     private void playRecording(File selectedFile) {
         if (selectedFile == null || !selectedFile.exists()) { setStatus("Abhi koi recording nahi hai."); return; }
         try {
-            if (player != null) { player.release(); player = null; }
+            wavFile = selectedFile;
+            if (player != null) { try { player.stop(); } catch (Exception ignored) {} player.release(); player = null; }
             player = new MediaPlayer();
             player.setDataSource(selectedFile.getAbsolutePath());
             player.setOnPreparedListener(mp -> { mp.start(); setStatus("Playing last recording."); });
             player.setOnCompletionListener(mp -> setStatus("Playback complete."));
+            player.setOnInfoListener((mp, what, extra) -> {
+                if (what == MediaPlayer.MEDIA_INFO_AUDIO_RENDERING_START)
+                    setStatus("Playing: " + selectedFile.getName());
+                return false;
+            });
             player.setOnErrorListener((mp, what, extra) -> { setStatus("Playback failed. Please record again."); return true; });
             player.prepareAsync();
             setStatus("Preparing playback…");
@@ -1020,13 +1047,14 @@ public class MainActivity extends Activity {
         for (File clip : clips) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(12), dp(10), dp(12), dp(10));
-            card.setBackgroundColor(Color.rgb(31,31,43));
+            card.setPadding(dp(14), dp(13), dp(14), dp(13));
+            card.setBackground(roundedPanel(Color.rgb(31,29,40), Color.rgb(75,62,78), 16));
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
             cp.topMargin = dp(8);
             clipsContainer.addView(card, cp);
             TextView name = new TextView(this);
-            name.setText(clip.getName());
+            String displayName = clip.getName().replaceFirst("(?i)\\.(wav|mp3)$", "");
+            name.setText(displayName);
             name.setTextColor(Color.WHITE);
             name.setTextSize(13);
             name.setTypeface(null, 1);
@@ -1041,6 +1069,7 @@ public class MainActivity extends Activity {
             actions.setOrientation(LinearLayout.HORIZONTAL);
             card.addView(actions);
             addSmallAction(actions, "PLAY", () -> playRecording(clip));
+            addSmallAction(actions, "STOP", () -> stopPlayback());
             if (clip.getName().toLowerCase(Locale.US).endsWith(".wav"))
                 addSmallAction(actions, "EFFECT", () -> applyVoiceEffects(clip));
             addSmallAction(actions, "EXPORT", () -> exportRecording(clip));
