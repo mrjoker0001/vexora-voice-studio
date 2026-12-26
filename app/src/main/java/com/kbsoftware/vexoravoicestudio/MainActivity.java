@@ -700,6 +700,9 @@ public class MainActivity extends Activity {
                 pauseRecordButton.setText(recordingPaused ? "RESUME RECORDING" : "HOLD RECORDING");
                 pauseRecordButton.setEnabled(true);
             }
+            if (recordingElapsed != null)
+                recordingElapsed.setText(formatRecordingTime(RecordingForegroundService.elapsedSeconds) +
+                        (recordingPaused ? "  •  HELD" : "  •  RECORDING"));
             setStatus(recordingPaused
                     ? "Recording is held in the background. Resume to continue the same clip."
                     : "Recording is active in the foreground service.");
