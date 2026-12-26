@@ -121,7 +121,7 @@ public class WavPcm16TranscriberTest {
         byte[] base = wav(sampleRate, 1, 16, samples);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         writeAscii(out, "RIFF");
-        write32(out, base.length - 8 + 10);
+        write32(out, base.length - 8 + 12);
         writeAscii(out, "WAVE");
         writeAscii(out, "JUNK");
         write32(out, 3);
