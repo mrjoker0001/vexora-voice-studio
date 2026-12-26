@@ -27,6 +27,7 @@ Private Android voice utility with offline-first fallback and explicitly enabled
 - Shortcuts open Android Text-to-speech settings for installing/managing voice data and refresh the available offline voice list.
 - Voice selection prioritizes an installed Urdu (Pakistan) offline voice, then other Urdu voices, then other available offline voices.
 - Permissions panel shows VEXORA microphone permission status and opens Android's VEXORA app-permission settings page.
+- Background-recording guidance includes a shortcut to Android battery-optimization settings; Samsung/device-specific restrictions may still interrupt long sessions.
 - The newest saved clip is selected as the default playback/export target after reopening the app.
 - Streaming recording writes to a temporary file instead of keeping the entire recording in RAM; completed recordings are finalized as WAV files.
 - Interrupted temporary recordings are checked and recovered when the app next opens, where possible.
