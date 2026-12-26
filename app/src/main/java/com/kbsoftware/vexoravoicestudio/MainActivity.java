@@ -19,6 +19,10 @@ import android.widget.*;
 import android.graphics.Color;
 import java.io.*;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import android.speech.tts.Voice;
 import java.util.Date;
 import java.text.SimpleDateFormat;
 
@@ -38,6 +42,10 @@ public class MainActivity extends Activity {
     private File pendingExportFile;
     private SeekBar warmthBar, brightnessBar;
     private TextView permissionStatus;
+    private Spinner voiceSpinner;
+    private TextView voiceProfileStatus;
+    private final List<Voice> availableOfflineVoices = new ArrayList<>();
+    private boolean loadingVoiceProfiles = false;
     private SharedPreferences preferences;
     private static final int SAMPLE_RATE = 44100;
     private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
@@ -51,11 +59,8 @@ public class MainActivity extends Activity {
         if (musicDir != null) wavFile = null;
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
-                int r = tts.setLanguage(new Locale("ur", "PK"));
-                if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    tts.setLanguage(Locale.US);
-                    setStatus("Urdu voice unavailable. Phone TTS fallback selected.");
-                } else setStatus("Voice engine ready. Available voice depends on phone settings.");
+                runOnUiThread(() -> populateVoiceProfiles());
+                setStatus("Voice engine ready. Loading installed offline voices…");
             } else setStatus("Text-to-speech engine could not start.");
         });
     }
@@ -98,6 +103,19 @@ public class MainActivity extends Activity {
         textInput.setBackgroundColor(Color.rgb(34,34,47));
         root.addView(textInput, new LinearLayout.LayoutParams(-1, dp(130)));
         addGap(root, 10);
+        TextView voiceLabel = new TextView(this);
+        voiceLabel.setText("Installed offline voice profile");
+        voiceLabel.setTextColor(Color.WHITE);
+        voiceLabel.setTextSize(14);
+        voiceLabel.setPadding(0, dp(12), 0, dp(5));
+        root.addView(voiceLabel);
+        voiceSpinner = new Spinner(this);
+        root.addView(voiceSpinner, new LinearLayout.LayoutParams(-1, dp(52)));
+        voiceProfileStatus = new TextView(this);
+        voiceProfileStatus.setText("Voice profile will load after the TTS engine starts.");
+        voiceProfileStatus.setTextColor(Color.LTGRAY);
+        voiceProfileStatus.setTextSize(12);
+        root.addView(voiceProfileStatus);
         pitchBar = slider(root, "Voice pitch", 50, 0, 100);
         speedBar = slider(root, "Speaking speed", 50, 0, 100);
         bindPersistentSlider(pitchBar, "tts_pitch", 50);
@@ -172,6 +190,99 @@ public class MainActivity extends Activity {
         setContentView(scroll);
         refreshClipLibrary();
         updatePermissionStatus();
+    }
+
+    private void populateVoiceProfiles() {
+        if (tts == null || voiceSpinner == null) return;
+        Set<Voice> voices = tts.getVoices();
+        availableOfflineVoices.clear();
+        if (voices != null) {
+            for (Voice voice : voices) {
+                if (voice != null && !voice.isNetworkConnectionRequired()) {
+                    availableOfflineVoices.add(voice);
+                }
+            }
+        }
+        java.util.Collections.sort(availableOfflineVoices, (a, b) -> {
+            int aRank = voiceRank(a);
+            int bRank = voiceRank(b);
+            if (aRank != bRank) return Integer.compare(aRank, bRank);
+            return a.getLocale().toLanguageTag().compareToIgnoreCase(b.getLocale().toLanguageTag());
+        });
+        List<String> labels = new ArrayList<>();
+        for (Voice voice : availableOfflineVoices) {
+            labels.add(voice.getName() + "  •  " + voice.getLocale().toLanguageTag());
+        }
+        if (labels.isEmpty()) {
+            voiceSpinner.setAdapter(new ArrayAdapter<>(this,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    new String[]{"No offline voices reported by this TTS engine"}));
+            voiceSpinner.setEnabled(false);
+            voiceProfileStatus.setText("Install offline voice data in Android Text-to-speech settings, then reopen VEXORA.");
+            int fallback = tts.setLanguage(new Locale("ur", "PK"));
+            if (fallback == TextToSpeech.LANG_MISSING_DATA || fallback == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setLanguage(Locale.US);
+            }
+            return;
+        }
+        voiceSpinner.setEnabled(true);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        loadingVoiceProfiles = true;
+        voiceSpinner.setAdapter(adapter);
+        String savedName = preferences.getString("tts_voice_name", "");
+        int selected = -1;
+        for (int i = 0; i < availableOfflineVoices.size(); i++) {
+            if (availableOfflineVoices.get(i).getName().equals(savedName)) {
+                selected = i;
+                break;
+            }
+        }
+        if (selected < 0) {
+            for (int i = 0; i < availableOfflineVoices.size(); i++) {
+                Locale locale = availableOfflineVoices.get(i).getLocale();
+                if ("ur".equalsIgnoreCase(locale.getLanguage()) &&
+                        ("PK".equalsIgnoreCase(locale.getCountry()) || locale.getCountry().isEmpty())) {
+                    selected = i;
+                    break;
+                }
+            }
+        }
+        if (selected < 0) selected = 0;
+        voiceSpinner.setSelection(selected, false);
+        applyVoiceProfile(selected, false);
+        voiceSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                if (!loadingVoiceProfiles) applyVoiceProfile(position, true);
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+        loadingVoiceProfiles = false;
+    }
+
+    private int voiceRank(Voice voice) {
+        Locale locale = voice.getLocale();
+        if ("ur".equalsIgnoreCase(locale.getLanguage()) && "PK".equalsIgnoreCase(locale.getCountry())) return 0;
+        if ("ur".equalsIgnoreCase(locale.getLanguage())) return 1;
+        if ("en".equalsIgnoreCase(locale.getLanguage()) && "PK".equalsIgnoreCase(locale.getCountry())) return 2;
+        return 3;
+    }
+
+    private void applyVoiceProfile(int position, boolean save) {
+        if (tts == null || position < 0 || position >= availableOfflineVoices.size()) return;
+        Voice selected = availableOfflineVoices.get(position);
+        int result = tts.setVoice(selected);
+        if (result == TextToSpeech.SUCCESS) {
+            if (save) preferences.edit().putString("tts_voice_name", selected.getName()).apply();
+            if (voiceProfileStatus != null) {
+                voiceProfileStatus.setText("Active: " + selected.getName() + "  •  " +
+                        selected.getLocale().toLanguageTag() + "  •  Offline");
+            }
+            setStatus("Voice profile selected and saved on this phone.");
+        } else if (voiceProfileStatus != null) {
+            voiceProfileStatus.setText("This voice could not be activated. Choose another installed voice.");
+        }
     }
 
     private void bindPersistentSlider(SeekBar bar, String key, int defaultValue) {
