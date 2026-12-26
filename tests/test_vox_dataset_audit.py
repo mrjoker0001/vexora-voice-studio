@@ -33,6 +33,24 @@ class VoxDatasetAuditTests(unittest.TestCase):
             self.assertEqual(result["sample_width_bits"], 16)
             self.assertEqual(result["sample_rate_hz"], 44100)
 
+    def test_long_recording_is_processed_across_chunks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "long.wav"
+            samples = [int(7000 * math.sin(2 * math.pi * 180 * i / 44100)) for i in range(AUDIT.CHUNK_FRAMES + 44100)]
+            write_wav(path, samples)
+            result = AUDIT.inspect(path)
+            self.assertEqual(result["status"], "OK")
+            self.assertGreater(result["duration_seconds"], 4.0)
+
+    def test_truncated_pcm_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "truncated.wav"
+            write_wav(path, [1000] * 44100 * 4)
+            path.write_bytes(path.read_bytes()[:-200])
+            result = AUDIT.inspect(path)
+            self.assertEqual(result["status"], "ERROR")
+            self.assertIn("Incomplete PCM data", result["notes"])
+
     def test_clipping_is_flagged_for_review(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "clipped.wav"
