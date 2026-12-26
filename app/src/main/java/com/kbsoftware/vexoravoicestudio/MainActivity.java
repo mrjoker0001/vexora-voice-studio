@@ -1458,6 +1458,12 @@ public class MainActivity extends Activity {
             info.setTextSize(11);
             info.setPadding(0, dp(3), 0, dp(5));
             card.addView(info);
+            TextView durationInfo = new TextView(this);
+            durationInfo.setText("DURATION  •  reading metadata…");
+            durationInfo.setTextColor(Color.rgb(174,160,176));
+            durationInfo.setTextSize(10);
+            card.addView(durationInfo);
+            loadClipDuration(clip, durationInfo);
             if (clip.getName().toLowerCase(Locale.US).endsWith(".wav")) {
                 WaveformPreview waveform = new WaveformPreview(this);
                 LinearLayout.LayoutParams waveParams = new LinearLayout.LayoutParams(-1, dp(54));
@@ -1486,6 +1492,53 @@ public class MainActivity extends Activity {
             addSmallAction(actions, "RENAME", () -> renameClip(clip));
             addSmallAction(actions, "DELETE", () -> deleteClip(clip));
         }
+    }
+
+    private void loadClipDuration(File source, TextView target) {
+        target.setTag(source.getAbsolutePath());
+        waveformExecutor.execute(() -> {
+            long durationMs = -1L;
+            try {
+                if (source.getName().toLowerCase(Locale.US).endsWith(".wav")) {
+                    try (RandomAccessFile input = new RandomAccessFile(source, "r")) {
+                        if (input.length() >= 44L) {
+                            input.seek(40L);
+                            long dataBytes = Integer.toUnsignedLong(
+                                    (input.read() & 255) | ((input.read() & 255) << 8) |
+                                    ((input.read() & 255) << 16) | ((input.read() & 255) << 24));
+                            if (dataBytes > 0L) durationMs = dataBytes * 1000L / (SAMPLE_RATE * 2L);
+                        }
+                    }
+                } else {
+                    android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+                    try {
+                        retriever.setDataSource(source.getAbsolutePath());
+                        String value = retriever.extractMetadata(
+                                android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+                        if (value != null) durationMs = Long.parseLong(value);
+                    } finally {
+                        retriever.release();
+                    }
+                }
+            } catch (Exception ignored) {}
+            final long result = durationMs;
+            target.post(() -> {
+                if (!source.getAbsolutePath().equals(target.getTag())) return;
+                target.setText(result >= 0L
+                        ? "DURATION  •  " + formatDuration(result)
+                        : "DURATION  •  unavailable");
+            });
+        });
+    }
+
+    private String formatDuration(long durationMs) {
+        long totalSeconds = Math.max(0L, durationMs / 1000L);
+        long hours = totalSeconds / 3600L;
+        long minutes = (totalSeconds % 3600L) / 60L;
+        long seconds = totalSeconds % 60L;
+        return hours > 0L
+                ? String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+                : String.format(Locale.US, "%02d:%02d", minutes, seconds);
     }
 
     private void loadWaveform(File source, WaveformPreview target) {
@@ -1527,7 +1580,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < peaks.length; i++)
                 peaks[i] = Math.max(3, (int) (peaks[i] * 100f / max));
             target.post(() -> {
-                if (target.getTag() == source.getAbsolutePath()) target.setPeaks(peaks);
+                if (source.getAbsolutePath().equals(target.getTag())) target.setPeaks(peaks);
             });
         });
     }
