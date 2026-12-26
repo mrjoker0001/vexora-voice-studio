@@ -46,6 +46,8 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 71;
     private static final int REQ_EXPORT = 72;
     private static final int REQ_BATCH_EXPORT = 73;
+    private static final int REQ_NOTIFICATIONS = 74;
+    private boolean pendingRecordAfterNotificationPrompt = false;
     private File rawFile;
     private TextToSpeech tts;
     private EditText textInput;
@@ -577,7 +579,11 @@ public class MainActivity extends Activity {
     private void updatePermissionStatus() {
         if (permissionStatus == null) return;
         boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        String notification = Build.VERSION.SDK_INT < 33 ? "Not required" :
+                (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        ? "Allowed" : "Not allowed");
         permissionStatus.setText("VEXORA microphone: " + (mic ? "Allowed" : "Not allowed") +
+                "\nRecording notifications: " + notification +
                 "\nVoice settings: Saved automatically on this phone.");
     }
 
@@ -875,6 +881,20 @@ public class MainActivity extends Activity {
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Recording notification")
+                .setMessage("Allow notifications so Android can show the active recording status and its STOP & SAVE control. If you decline, VEXORA can still attempt to record, but Android may hide the notification.")
+                .setNegativeButton("CONTINUE WITHOUT", (dialog, which) -> setStatus("Continuing without notification permission."))
+                .setPositiveButton("ALLOW NOTIFICATIONS", (dialog, which) -> {
+                    pendingRecordAfterNotificationPrompt = true;
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+                })
+                .setOnCancelListener(dialog -> setStatus("Notification permission was not requested."))
+                .show();
             return;
         }
         int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING);
@@ -1983,6 +2003,17 @@ public class MainActivity extends Activity {
         if (requestCode == REQ_MIC) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startRecording();
             else setStatus("Microphone permission is required for recording.");
+            updatePermissionStatus();
+        } else if (requestCode == REQ_NOTIFICATIONS) {
+            boolean granted = grantResults.length > 0 &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (pendingRecordAfterNotificationPrompt) {
+                pendingRecordAfterNotificationPrompt = false;
+                startRecording();
+            }
+            setStatus(granted
+                    ? "Recording notification permission allowed."
+                    : "Notifications denied. Recording can still work, but Android may hide its notification.");
             updatePermissionStatus();
         }
     }
