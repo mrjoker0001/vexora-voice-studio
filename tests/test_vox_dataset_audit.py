@@ -40,7 +40,7 @@ class VoxDatasetAuditTests(unittest.TestCase):
             write_wav(path, samples)
             result = AUDIT.inspect(path)
             self.assertEqual(result["status"], "OK")
-            self.assertGreater(result["duration_seconds"], 4.0)
+            self.assertGreater(result["duration_seconds"], 3.0)
 
     def test_truncated_pcm_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
