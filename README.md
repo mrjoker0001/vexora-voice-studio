@@ -14,6 +14,7 @@ Private, offline-first Android voice utility for personal use.
 - Microphone permission and local PCM/WAV recording prototype.
 - Local recording playback.
 - Local Voice Clips Library: timestamped multi-clip storage, per-clip playback, rename, delete confirmation, and export.
+- Offline warmth and brightness tone filters for saved mono PCM16 WAV clips; processed audio is saved as a separate file and never overwrites the source.
 - The newest saved clip is selected as the default playback/export target after reopening the app.
 - Streaming recording writes to a temporary file instead of keeping the entire recording in RAM.
 - WAV finalization and user-selected WAV export through Android's document picker.
@@ -26,7 +27,8 @@ Private, offline-first Android voice utility for personal use.
 ## Important limitations
 - Urdu voice quality and availability depend on the installed Android TTS engine and downloaded voice data.
 - Pitch/rate controls affect TTS output; they do not create a new speaker identity.
-- Voice conversion and real-time processing are not implemented yet.
+- These initial warmth/brightness filters are basic tonal EQ effects, not voice conversion, formant shifting, or a new speaker identity.
+- Advanced pitch-preserving time stretch, formant controls, voice conversion, and real-time processing are not implemented yet.
 - Android does not generally allow an ordinary app to replace the microphone input of WhatsApp or another app without privileged/system-level audio routing. No such capability is promised.
 
 ## Build
