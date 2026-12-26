@@ -1,6 +1,6 @@
 # VEXORA VOICE STUDIO
 
-Private, offline-first Android voice utility for personal use.
+Private Android voice utility with offline-first fallback and explicitly enabled online AI speech.
 
 ## Target
 - Package: com.kbsoftware.vexoravoicestudio
@@ -10,6 +10,9 @@ Private, offline-first Android voice utility for personal use.
 
 ## Current foundation
 - Android TextToSpeech integration with a requested Urdu (Pakistan) locale and English fallback.
+- Hybrid generation mode: offline Android TTS remains available; optional online Azure Neural TTS can generate Pakistani Urdu female speech using `ur-PK-UzmaNeural`.
+- Azure Speech region and key configuration is user-entered; the key is encrypted with an Android Keystore AES-GCM key before being saved locally.
+- Cloud speech is requested only when the user selects Online AI mode and taps Generate; returned MP3 audio is saved in the local clips library and can be played/exported.
 - Speech pitch and rate controls.
 - Microphone permission and local PCM/WAV recording prototype.
 - Local recording playback.
@@ -30,7 +33,10 @@ Private, offline-first Android voice utility for personal use.
 - Each recording is stored as a separate WAV file in the app-specific Music directory; clips remain local and can be managed from the in-app library. Export lets the user copy any selected clip to a chosen location.
 
 ## Important limitations
-- Urdu voice quality and availability depend on the installed Android TTS engine and downloaded voice data. VEXORA can only select voices the engine exposes; it cannot create or download a Pakistani voice by itself.
+- Offline Urdu voice quality and availability depend on the installed Android TTS engine and downloaded voice data. VEXORA can only select voices the engine exposes; it cannot create or download a Pakistani voice by itself.
+- Azure online TTS requires a Microsoft Azure Speech resource, its region, and its key. Microsoft currently lists a 500,000-character/month Neural TTS allowance for the F0 Free tier, and lists `ur-PK-UzmaNeural` as a female Pakistani Urdu voice. Free quotas and eligibility can change; check the live Azure pricing and voice documentation before setup.
+- IMPORTANT BILLING SAFETY: configure an Azure F0 Free resource only. VEXORA cannot verify the resource's billing tier or enforce Microsoft's account-level quota. Never enter a paid/S0 resource key if zero charges are required. The app makes no background cloud calls and only sends text after you press Generate in Online AI mode. Text is sent to Microsoft for synthesis.
+- Online AI currently implements Text-to-Speech only. Voice-to-Voice conversion is a separate feature and is not yet integrated; no provider has been selected or enabled for it.
 - The voice profile selector filters out TTS voices marked as requiring a network connection. If the engine reports no offline voices, install offline voice data in Android Text-to-speech settings.
 - Pitch/rate controls affect TTS output; they do not create a new speaker identity.
 - These initial warmth/brightness filters are basic tonal EQ effects, not voice conversion, formant shifting, or a new speaker identity.
