@@ -120,7 +120,7 @@ public final class WavPcm16Transcriber {
             while (recognizer.isReady(stream)) {
                 recognizer.decode(stream);
             }
-            return recognizer.getResult(stream).getText();
+            return recognizer.getResult(stream).getText().replace("<ur>", "").trim();
         } finally {
             stream.release();
         }
