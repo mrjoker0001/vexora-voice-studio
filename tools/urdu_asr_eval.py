@@ -29,7 +29,7 @@ def edit_counts(reference, hypothesis):
     """Return substitutions, deletions, insertions using a memory-bounded DP."""
     prev = [(j, 0, 0, j) for j in range(len(hypothesis) + 1)]
     for i, r in enumerate(reference, 1):
-        curr = [(i, i, 0, 0)]
+        curr = [(i, 0, i, 0)]
         for j, h in enumerate(hypothesis, 1):
             if r == h:
                 curr.append(prev[j - 1])
