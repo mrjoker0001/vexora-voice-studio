@@ -287,14 +287,22 @@ public class RecordingForegroundService extends Service {
         Intent openIntent = new Intent(this, MainActivity.class);
         openIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent openPending = PendingIntent.getActivity(this, 4109, openIntent, pendingFlags);
+        Intent holdIntent = new Intent(this, RecordingForegroundService.class);
+        holdIntent.setAction(paused ? ACTION_RESUME : ACTION_PAUSE);
+        PendingIntent holdPending = PendingIntent.getService(this, 4110, holdIntent, pendingFlags);
         builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentTitle("VEXORA VOICE STUDIO")
                 .setContentText(message)
                 .setContentIntent(openPending)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .addAction(android.R.drawable.ic_media_pause, "STOP & SAVE", stopPending);
+                .setOnlyAlertOnce(true);
+        if (recordingActive) {
+            builder.addAction(paused ? android.R.drawable.ic_media_play :
+                    android.R.drawable.ic_media_pause,
+                    paused ? "RESUME" : "HOLD", holdPending);
+        }
+        builder.addAction(android.R.drawable.ic_menu_save, "STOP & SAVE", stopPending);
         return builder.build();
     }
 
