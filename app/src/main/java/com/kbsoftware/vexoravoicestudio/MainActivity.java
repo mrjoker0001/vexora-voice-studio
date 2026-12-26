@@ -1116,8 +1116,10 @@ public class MainActivity extends Activity {
         playbackUpdater = new Runnable() {
             @Override public void run() {
                 if (player == null) return;
+                boolean playing = false;
                 try {
-                    if (player.isPlaying()) {
+                    playing = player.isPlaying();
+                    if (playing) {
                         int duration = player.getDuration();
                         int position = player.getCurrentPosition();
                         if (!userSeekingPlayback && playbackSeekBar != null && duration > 0)
@@ -1125,7 +1127,8 @@ public class MainActivity extends Activity {
                         updatePlaybackTime(position, duration);
                     }
                 } catch (Exception ignored) {}
-                if (player != null) playbackHandler.postDelayed(this, 250L);
+                if (playing && player != null) playbackHandler.postDelayed(this, 250L);
+                else playbackUpdater = null;
             }
         };
         playbackHandler.post(playbackUpdater);
