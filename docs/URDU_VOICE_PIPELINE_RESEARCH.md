@@ -102,7 +102,7 @@ The product requirement is now explicitly **speech-to-speech voice conversion**,
 
 ### Android implementation candidate: RVC-Android
 
-Reference implementation: https://github.com/ouor/RVC-Android (MIT repository license; inspect its current LICENSE and NOTICE files again before copying any code or dependencies).
+Reference implementation: https://github.com/ouor/RVC-Android. The current GitHub repository metadata reports no declared license and its root has no LICENSE file, so treat its source as **all-rights-reserved / not cleared for reuse** unless the owner supplies explicit permission. It may be studied as a technical reference, but do not copy its code into VEXORA or redistribute its assets. Audit each dependency's license separately.
 
 The project demonstrates an Android/Kotlin + ONNX Runtime pipeline for offline file-to-file RVC conversion. Its documented stages are:
 1. Decode and resample source speech to 16 kHz mono.
@@ -141,3 +141,20 @@ Its documented Android app requires arm64-v8a, Android 12+, and three compatible
 - Phase E: only after measured quality passes, expose the feature as a production voice-conversion engine.
 
 The app currently has **no RVC inference dependency or voice model installed**. This research checkpoint is a plan, not a claim that voice conversion is already working.
+
+
+## Additional Pakistani Urdu female voice asset found: Aegis (TTS only)
+
+Aegis is a separate, potentially useful **female Urdu text-to-speech** asset, not a voice-conversion model:
+- Source: https://huggingface.co/mahwizzzz/piper-voice-ur-aegis-female
+- Model: `ur_PK-aegis_female-medium.onnx` plus its Piper JSON config.
+- Declared model license: MIT; preserve the author's copyright and license notice if redistributed.
+- Declared profile: Urdu Pakistan (`ur_PK`), female, medium quality tier, 22.05 kHz, eSpeak Urdu phonemizer. The published model file is about 63.5 MB; a Piper catalog lists an INT8 variant around 19.3 MB, but its exact file revision and checksum must be pinned before use.
+- Evaluation is not independently established for our target phone. The model card does not publish MOS/WER or code-switching benchmarks; training-data provenance is not fully documented in the model repository. The linked community article describes a distillation process, but it does not replace a full data-rights audit.
+- It can improve a future offline female Urdu TTS option if Android Piper/ONNX integration and native-speaker listening tests pass. It cannot transform the user's recorded male speech and must never be presented as RVC.
+
+The search for a ready-made Pakistani Urdu female RVC model did not surface a clearly documented, license-cleared ONNX bundle. This is the main blocker for genuine local conversion: the Android reference requires a compatible Synth + HuBERT/ContentVec + RMVPE set, and its own documentation expects the Synth export to carry specific metadata. Do not download or ship an unrelated English celebrity/singing model as a shortcut.
+
+### Current decision
+
+Keep RVC as the target architecture, but do not add a nonfunctional Convert button or large native dependencies yet. In parallel, evaluate Aegis strictly as a separately labelled female Urdu TTS path. The next engineering gate is to identify a complete, lawful, already-exported RVC asset set (or obtain explicit model-owner permission) and validate it on-device before adding runtime code.
