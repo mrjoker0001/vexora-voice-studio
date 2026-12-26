@@ -1,0 +1,47 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.urdu_asr_eval import normalize, score, evaluate
+
+
+class UrduAsrEvalTests(unittest.TestCase):
+    def test_normalization_keeps_urdu_letters_and_removes_marks(self):
+        self.assertEqual(normalize("آپ،  کِتابـ!"), "آپ کتاب")
+
+    def test_identical_text_has_zero_error(self):
+        self.assertEqual(score("السلام علیکم", "السلام علیکم", "word")["rate"], 0)
+
+    def test_word_substitution_deletion_insertion(self):
+        result = score("میں گھر جا رہا ہوں", "میں بازار جا ہوں", "word")
+        self.assertEqual(result["substitutions"], 1)
+        self.assertEqual(result["deletions"], 1)
+        self.assertEqual(result["insertions"], 0)
+
+    def test_character_error_ignores_spaces(self):
+        result = score("آپ کیسے ہیں", "آپکیسے ہیں", "char")
+        self.assertEqual(result["rate"], 0)
+
+    def test_corpus_aggregation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "eval.jsonl"
+            path.write_text(
+                json.dumps({"id": "a", "reference": "سلام دنیا", "hypothesis": "سلام دنیا"}, ensure_ascii=False) + "\n" +
+                json.dumps({"id": "b", "reference": "میرا نام علی", "hypothesis": "میرا نام"}, ensure_ascii=False) + "\n",
+                encoding="utf-8")
+            report = evaluate(path)
+            self.assertEqual(report["utterances"], 2)
+            self.assertAlmostEqual(report["corpus_wer"]["rate"], 1 / 5)
+            self.assertEqual(report["corpus_cer"]["deletions"], 3)
+
+    def test_empty_input_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "empty.jsonl"
+            path.write_text("", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                evaluate(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
