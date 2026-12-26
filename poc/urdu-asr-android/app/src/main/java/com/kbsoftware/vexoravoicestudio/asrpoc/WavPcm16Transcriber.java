@@ -16,6 +16,20 @@ public final class WavPcm16Transcriber {
     private static final int FEATURE_DIM = 80;
     private static final int FRAMES_PER_BLOCK = 8192;
 
+    public interface SampleSink {
+        void accept(float[] samples, int sampleRate);
+    }
+
+    public static final class WavInfo {
+        public final int sampleRate;
+        public final long frames;
+
+        WavInfo(int sampleRate, long frames) {
+            this.sampleRate = sampleRate;
+            this.frames = frames;
+        }
+    }
+
     private WavPcm16Transcriber() {}
 
     public static OnlineRecognizer createRecognizer(String modelDirectory) {
@@ -48,13 +62,12 @@ public final class WavPcm16Transcriber {
 
     /**
      * Accepts only RIFF/WAVE PCM format 1, mono, signed 16-bit little-endian.
-     * Audio is fed in bounded blocks at its true sample rate; sherpa-onnx's
-     * native feature pipeline handles resampling to the model's 16 kHz rate.
+     * Audio is delivered in bounded blocks with its actual sample rate.
      */
-    public static String transcribe(InputStream input, OnlineRecognizer recognizer)
+    public static WavInfo readPcm16Wav(InputStream input, SampleSink sink)
             throws IOException {
-        if (input == null || recognizer == null) {
-            throw new IllegalArgumentException("Audio input and recognizer are required");
+        if (input == null || sink == null) {
+            throw new IllegalArgumentException("Audio input and sample sink are required");
         }
 
         byte[] riffHeader = new byte[12];
@@ -67,55 +80,66 @@ public final class WavPcm16Transcriber {
         int channels = -1;
         int bitsPerSample = -1;
         int audioFormat = -1;
-        boolean foundData = false;
-        OnlineStream stream = recognizer.createStream("");
         long totalFrames = 0L;
+        boolean foundData = false;
 
-        try {
-            while (!foundData) {
-                byte[] chunkHeader = new byte[8];
-                readFully(input, chunkHeader, 0, chunkHeader.length);
-                String chunkId = new String(chunkHeader, 0, 4, "US-ASCII");
-                long chunkSize = uint32le(chunkHeader, 4);
+        while (!foundData) {
+            byte[] chunkHeader = new byte[8];
+            readFully(input, chunkHeader, 0, chunkHeader.length);
+            String chunkId = new String(chunkHeader, 0, 4, "US-ASCII");
+            long chunkSize = uint32le(chunkHeader, 4);
 
-                if ("fmt ".equals(chunkId)) {
-                    if (chunkSize < 16 || chunkSize > 65536) {
-                        throw new IOException("Unsupported WAV format chunk size");
-                    }
-                    byte[] format = new byte[16];
-                    readFully(input, format, 0, format.length);
-                    audioFormat = uint16le(format, 0);
-                    channels = uint16le(format, 2);
-                    sampleRate = (int) uint32le(format, 4);
-                    int blockAlign = uint16le(format, 12);
-                    bitsPerSample = uint16le(format, 14);
-                    skipFully(input, chunkSize - 16 + (chunkSize & 1L));
-                    if (audioFormat != 1 || channels != 1 || bitsPerSample != 16
-                            || blockAlign != 2 || sampleRate < 8000 || sampleRate > 96000) {
-                        throw new IOException(
-                                "Only mono PCM16 WAV from 8 kHz to 96 kHz is supported");
-                    }
-                } else if ("data".equals(chunkId)) {
-                    if (sampleRate <= 0 || channels != 1 || audioFormat != 1
-                            || bitsPerSample != 16) {
-                        throw new IOException("WAV fmt chunk must precede its data chunk");
-                    }
-                    if (chunkSize < 2 || (chunkSize & 1L) != 0L) {
-                        throw new IOException("WAV data chunk is empty or truncated");
-                    }
-                    foundData = true;
-                    totalFrames = feedPcm16(input, chunkSize, sampleRate, stream);
-                } else {
-                    skipFully(input, chunkSize + (chunkSize & 1L));
+            if ("fmt ".equals(chunkId)) {
+                if (chunkSize < 16 || chunkSize > 65536) {
+                    throw new IOException("Unsupported WAV format chunk size");
                 }
+                byte[] format = new byte[16];
+                readFully(input, format, 0, format.length);
+                audioFormat = uint16le(format, 0);
+                channels = uint16le(format, 2);
+                sampleRate = (int) uint32le(format, 4);
+                int blockAlign = uint16le(format, 12);
+                bitsPerSample = uint16le(format, 14);
+                skipFully(input, chunkSize - 16 + (chunkSize & 1L));
+                if (audioFormat != 1 || channels != 1 || bitsPerSample != 16
+                        || blockAlign != 2 || sampleRate < 8000 || sampleRate > 96000) {
+                    throw new IOException(
+                            "Only mono PCM16 WAV from 8 kHz to 96 kHz is supported");
+                }
+            } else if ("data".equals(chunkId)) {
+                if (sampleRate <= 0 || channels != 1 || audioFormat != 1
+                        || bitsPerSample != 16) {
+                    throw new IOException("WAV fmt chunk must precede its data chunk");
+                }
+                if (chunkSize < 2 || (chunkSize & 1L) != 0L) {
+                    throw new IOException("WAV data chunk is empty or has a partial PCM16 sample");
+                }
+                foundData = true;
+                totalFrames = feedPcm16(input, chunkSize, sampleRate, sink);
+            } else {
+                skipFully(input, chunkSize + (chunkSize & 1L));
             }
+        }
 
-            if (totalFrames == 0L) {
-                throw new IOException("WAV contains no audio samples");
-            }
+        if (totalFrames == 0L) {
+            throw new IOException("WAV contains no audio samples");
+        }
+        return new WavInfo(sampleRate, totalFrames);
+    }
+
+    public static String transcribe(InputStream input, OnlineRecognizer recognizer)
+            throws IOException {
+        if (input == null || recognizer == null) {
+            throw new IllegalArgumentException("Audio input and recognizer are required");
+        }
+
+        OnlineStream stream = recognizer.createStream("");
+        try {
+            WavInfo info = readPcm16Wav(input,
+                    (samples, sampleRate) -> stream.acceptWaveform(samples, sampleRate));
 
             // A short tail of silence gives the streaming decoder right context.
-            stream.acceptWaveform(new float[sampleRate], sampleRate);
+            stream.acceptWaveform(new float[info.sampleRate], info.sampleRate);
             stream.inputFinished();
             while (recognizer.isReady(stream)) {
                 recognizer.decode(stream);
@@ -127,7 +151,7 @@ public final class WavPcm16Transcriber {
     }
 
     private static long feedPcm16(InputStream input, long bytesRemaining,
-                                  int sampleRate, OnlineStream stream) throws IOException {
+                                  int sampleRate, SampleSink sink) throws IOException {
         byte[] bytes = new byte[FRAMES_PER_BLOCK * 2];
         long frames = 0L;
         while (bytesRemaining > 0L) {
@@ -138,7 +162,7 @@ public final class WavPcm16Transcriber {
                 int value = (bytes[i] & 0xff) | (bytes[i + 1] << 8);
                 samples[j] = (short) value / 32768.0f;
             }
-            stream.acceptWaveform(samples, sampleRate);
+            sink.accept(samples, sampleRate);
             frames += samples.length;
             bytesRemaining -= requested;
         }
@@ -178,7 +202,7 @@ public final class WavPcm16Transcriber {
         int done = 0;
         while (done < length) {
             int count = readSome(input, buffer, offset + done, length - done);
-            if (count < 0) throw new IOException("Unexpected end of WAV header");
+            if (count < 0) throw new IOException("Unexpected end of WAV data");
             done += count;
         }
     }
