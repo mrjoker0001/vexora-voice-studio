@@ -28,7 +28,7 @@ textarea{min-height:90px;resize:vertical}.status{white-space:pre-wrap;background
 </div>
 <div class="panel">
 <h2>02 · AI model discovery</h2>
-<button id="models">Load available AI models</button>
+<button id="models">Load available AI models and providers</button><button class="secondary" id="usage">Check monthly usage</button>
 <div id="modelstatus" class="status">No model request made.</div>
 </div>
 <div class="panel">
@@ -48,7 +48,7 @@ textarea{min-height:90px;resize:vertical}.status{white-space:pre-wrap;background
 <div class="panel">
 <h2>05 · Voice-to-voice conversion test</h2>
 <p class="warning">This test uploads your selected recording to the AI service and may consume your Puter allowance or paid credits. It is not a free/unlimited guarantee.</p>
-<input id="audioFile" type="file" accept="audio/*">
+<label class="small">Target voice ID (demo default; replace with a permitted voice ID):</label><input id="voiceId" value="21m00Tcm4TlvDq8ikWAM" autocomplete="off">\n<input id="audioFile" type="file" accept="audio/*">
 <label class="small"><input id="uploadConsent" type="checkbox" style="width:auto"> I own/have permission to use this recording and explicitly consent to uploading it for voice conversion.</label>
 <button id="convert">Convert selected recording</button>
 <div id="convertstatus" class="status">No audio upload or conversion request made.</div>
@@ -56,7 +56,7 @@ textarea{min-height:90px;resize:vertical}.status{white-space:pre-wrap;background
 </div>
 <div class="panel">
 <h2>Test safety</h2>
-<p>VEXORA does not trigger top-ups, upgrades, subscriptions, or purchases. A failed/insufficient-funds response should stop the operation. Test TTS uses the documented test-mode flag where available. Speech conversion may use real allowance; do not test it unless you accept that possibility.</p>
+<p>VEXORA does not trigger top-ups, upgrades, subscriptions, or purchases. A failed/insufficient-funds response should stop the operation. Test TTS uses the documented test-mode flag where available. Speech conversion has no documented test-mode flag in the current API reference and may use real allowance/credits. Do not test it unless you accept that possibility. The documented Eleven Multilingual STS v2 model supports 29 languages and its published list does not include Urdu, so Urdu conversion is not yet verified.</p>
 <p class="small">This page is a compatibility spike only. It does not yet transfer authentication into the native Android app or prove Android WebView compatibility. Do not paste passwords, API keys, or session tokens here.</p>
 </div>
 </main>
@@ -78,10 +78,10 @@ el("check").onclick=checkAuth;
 el("signout").onclick=async()=>{try{await puter.auth.signOut();status("auth","Signed out.")}catch(e){status("auth",errorText(e))}};
 el("models").onclick=async()=>{
  try{if(!await checkAuth())return;status("modelstatus","Loading model list…");
- const models=await puter.ai.listModels();status("modelstatus",JSON.stringify(models,null,2).slice(0,12000));
+ const [models,providers]=await Promise.all([puter.ai.listModels(),puter.ai.listModelProviders()]);status("modelstatus","MODELS\\n"+JSON.stringify(models,null,2).slice(0,8000)+"\\n\\nPROVIDERS\\n"+JSON.stringify(providers,null,2).slice(0,4000));
  }catch(e){status("modelstatus",errorText(e))}
 };
-el("chat").onclick=async()=>{
+el("usage").onclick=async()=>{try{if(!await checkAuth())return;const u=await puter.auth.getMonthlyUsage();status("modelstatus","MONTHLY USAGE\\n"+JSON.stringify(u,null,2))}catch(e){status("modelstatus",errorText(e))}};\nel("chat").onclick=async()=>{
  try{if(!await checkAuth())return;status("chatstatus","Sending request…");
  const result=await puter.ai.chat(el("prompt").value);status("chatstatus",typeof result==="string"?result:JSON.stringify(result,null,2));
  }catch(e){status("chatstatus",errorText(e))}
@@ -103,7 +103,7 @@ el("convert").onclick=async()=>{
   if(!el("uploadConsent").checked)throw new Error("Explicit audio-upload consent is required.");
   if(!confirm("This uploads your selected recording to Puter AI and may consume allowance or paid credits. Continue?"))return;
   status("convertstatus","Uploading and converting… Please wait.");
-  const result=await puter.ai.speech2speech(file,{model:"eleven_multilingual_sts_v2",output_format:"mp3_44100_128"});
+  const voice=el("voiceId").value.trim();if(!voice)throw new Error("Enter a target voice ID.");\n  const result=await puter.ai.speech2speech(file,{voice,model:"eleven_multilingual_sts_v2",output_format:"mp3_44100_128"});
   if(result instanceof Blob){el("converted").src=URL.createObjectURL(result);status("convertstatus","Conversion returned audio. Check playback.")}
   else if(result&&result.url){el("converted").src=result.url;status("convertstatus","Conversion returned audio URL.")}
   else status("convertstatus",JSON.stringify(result,null,2));
