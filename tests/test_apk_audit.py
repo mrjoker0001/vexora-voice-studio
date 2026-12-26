@@ -17,12 +17,11 @@ class ApkAuditTests(unittest.TestCase):
             "AndroidManifest.xml": b"manifest-placeholder",
             "classes.dex": b"non-empty-dex-placeholder",
         }
-        with zipfile.ZipFile(path, "w") as apk:
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as apk:
             for name, content in entries.items():
                 apk.writestr(name, content)
-        # Pad the synthetic archive past the production minimum-size guard.
-        with path.open("ab") as stream:
-            stream.write(b" " * (70 * 1024))
+            # Keep the synthetic archive itself above the minimum size.
+            apk.writestr("assets/audit-padding.bin", b" " * (70 * 1024))
 
     def test_valid_apk_structure_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
