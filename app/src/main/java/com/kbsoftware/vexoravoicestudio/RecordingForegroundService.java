@@ -315,24 +315,49 @@ public class RecordingForegroundService extends Service {
         long length = raw.length() & ~1L;
         if (length < 2L) throw new IOException("No audio data was captured.");
         if (length > 0x7fffffffL - 36) throw new IOException("Recording is too large for standard WAV.");
-        try (RandomAccessFile out = new RandomAccessFile(wav, "rw");
-             FileInputStream in = new FileInputStream(raw)) {
-            out.setLength(0);
-            out.writeBytes("RIFF"); writeInt(out, (int) length + 36);
-            out.writeBytes("WAVE"); out.writeBytes("fmt ");
-            writeInt(out, 16); writeShort(out, 1); writeShort(out, 1);
-            writeInt(out, SAMPLE_RATE); writeInt(out, SAMPLE_RATE * 2);
-            writeShort(out, 2); writeShort(out, 16);
-            out.writeBytes("data"); writeInt(out, (int) length);
-            byte[] buffer = new byte[8192];
-            long remaining = length;
-            while (remaining > 0L) {
-                int count = in.read(buffer, 0, (int)Math.min(buffer.length, remaining));
-                if (count < 0) throw new IOException("Temporary recording ended unexpectedly.");
-                out.write(buffer, 0, count);
-                remaining -= count;
+
+        // Build beside the destination, then publish only a fully written and verified WAV.
+        // If the phone loses power during finalization, the original PCM .tmp remains recoverable.
+        File partial = new File(wav.getParentFile(), wav.getName() + ".part");
+        try {
+            try (RandomAccessFile out = new RandomAccessFile(partial, "rw");
+                 FileInputStream in = new FileInputStream(raw)) {
+                out.setLength(0);
+                out.writeBytes("RIFF"); writeInt(out, (int) length + 36);
+                out.writeBytes("WAVE"); out.writeBytes("fmt ");
+                writeInt(out, 16); writeShort(out, 1); writeShort(out, 1);
+                writeInt(out, SAMPLE_RATE); writeInt(out, SAMPLE_RATE * 2);
+                writeShort(out, 2); writeShort(out, 16);
+                out.writeBytes("data"); writeInt(out, (int) length);
+                byte[] buffer = new byte[8192];
+                long remaining = length;
+                while (remaining > 0L) {
+                    int count = in.read(buffer, 0, (int)Math.min(buffer.length, remaining));
+                    if (count < 0) throw new IOException("Temporary recording ended unexpectedly.");
+                    out.write(buffer, 0, count);
+                    remaining -= count;
+                }
+                out.getFD().sync();
             }
-            out.getFD().sync();
+
+            if (partial.length() != length + 44L)
+                throw new IOException("Final WAV size verification failed.");
+            try (RandomAccessFile verify = new RandomAccessFile(partial, "r")) {
+                byte[] signature = new byte[12];
+                verify.readFully(signature);
+                if (signature[0] != 'R' || signature[1] != 'I' ||
+                        signature[2] != 'F' || signature[3] != 'F' ||
+                        signature[8] != 'W' || signature[9] != 'A' ||
+                        signature[10] != 'V' || signature[11] != 'E')
+                    throw new IOException("Final WAV header verification failed.");
+            }
+            if (wav.exists() && !wav.delete())
+                throw new IOException("Could not replace an earlier incomplete WAV.");
+            if (!partial.renameTo(wav))
+                throw new IOException("Could not safely publish the completed WAV file.");
+        } catch (IOException error) {
+            if (partial.exists()) partial.delete();
+            throw error;
         }
         if (!raw.delete()) raw.deleteOnExit();
     }
