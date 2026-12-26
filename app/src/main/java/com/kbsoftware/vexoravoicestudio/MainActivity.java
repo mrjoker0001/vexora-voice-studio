@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     private static final String KEY_ALIAS = "VexoraCloudKeyV1";
     private SharedPreferences preferences;
     private volatile boolean cloudGenerationInProgress = false;
+    private static final long MAX_CLOUD_AUDIO_BYTES = 25L * 1024L * 1024L;
     private static final int SAMPLE_RATE = 44100;
     private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
     private static final int ENCODING = AudioFormat.ENCODING_PCM_16BIT;
@@ -989,6 +990,12 @@ public class MainActivity extends Activity {
                     String error = readError(connection);
                     throw new IOException("Azure response " + code + ": " + error);
                 }
+                String responseType = connection.getContentType();
+                if (responseType != null && !responseType.toLowerCase(Locale.US).startsWith("audio/"))
+                    throw new IOException("Azure returned an unexpected file type: " + responseType);
+                long declaredLength = connection.getContentLengthLong();
+                if (declaredLength > MAX_CLOUD_AUDIO_BYTES)
+                    throw new IOException("Generated audio is larger than the 25 MB safety limit.");
                 File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
                 if (dir == null) throw new IOException("App audio folder unavailable");
                 String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
@@ -998,7 +1005,13 @@ public class MainActivity extends Activity {
                      FileOutputStream out = new FileOutputStream(partial, false)) {
                     byte[] buffer = new byte[8192];
                     int n;
-                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                    long totalBytes = 0L;
+                    while ((n = in.read(buffer)) != -1) {
+                        totalBytes += n;
+                        if (totalBytes > MAX_CLOUD_AUDIO_BYTES)
+                            throw new IOException("Generated audio exceeded the 25 MB safety limit.");
+                        out.write(buffer, 0, n);
+                    }
                     out.flush();
                     out.getFD().sync();
                 }
