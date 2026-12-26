@@ -11,6 +11,7 @@ import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.media.MediaPlayer;
 import android.os.Bundle;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Environment;
@@ -768,6 +769,16 @@ public class MainActivity extends Activity {
             setStatus("Phone storage is unavailable.");
             return;
         }
+        RecordingForegroundService.stopRequested = false;
+        Intent recordingService = new Intent(this, RecordingForegroundService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(recordingService);
+            else startService(recordingService);
+        } catch (RuntimeException serviceError) {
+            setStatus("Background recording could not start: " +
+                    (serviceError.getMessage() == null ? "Android service restriction" : serviceError.getMessage()));
+            return;
+        }
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
         final File targetWav = new File(musicDir, "VEXORA-" + stamp + ".wav");
         final File targetRaw = new File(musicDir, "VEXORA-" + stamp + ".tmp");
@@ -796,7 +807,7 @@ public class MainActivity extends Activity {
                 byte[] buffer = new byte[Math.max(min, 4096)];
                 long lastMeterUpdate = 0L;
                 try (FileOutputStream rawOut = new FileOutputStream(targetRaw, false)) {
-                    while (recording) {
+                    while (recording && !RecordingForegroundService.stopRequested) {
                         if (recordingPaused) {
                             if (rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) rec.stop();
                             pauseApplied = true;
@@ -811,9 +822,9 @@ public class MainActivity extends Activity {
                                     recordingElapsed.setText(formatRecordingTime(targetRaw.length() / (SAMPLE_RATE * 2L)) + "  •  HELD");
                             });
                             synchronized (recordingPauseLock) {
-                                while (recording && recordingPaused) recordingPauseLock.wait();
+                                while (recording && recordingPaused && !RecordingForegroundService.stopRequested) recordingPauseLock.wait();
                             }
-                            if (!recording) break;
+                            if (!recording || RecordingForegroundService.stopRequested) break;
                             rec.startRecording();
                             if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
                                 throw new IOException("Microphone could not resume the paused recording");
@@ -928,6 +939,7 @@ public class MainActivity extends Activity {
                         recordingElapsed.setText("00:00  •  READY");
                 });
                 activeRecorder = null;
+                stopService(new Intent(getApplicationContext(), RecordingForegroundService.class));
                 if (rec != null) {
                     if (started) try { rec.stop(); } catch (Exception ignored) {}
                     try { rec.release(); } catch (Exception ignored) {}
