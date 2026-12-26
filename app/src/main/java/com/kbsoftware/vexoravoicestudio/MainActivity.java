@@ -393,6 +393,15 @@ public class MainActivity extends Activity {
             sortClips.setText(labels[clipSortMode]);
             refreshClipLibrary();
         });
+        LinearLayout selectionActions = new LinearLayout(this);
+        selectionActions.setOrientation(LinearLayout.HORIZONTAL);
+        root.addView(selectionActions);
+        addSmallAction(selectionActions, "SELECT VISIBLE", () -> selectVisibleClips());
+        addSmallAction(selectionActions, "CLEAR SELECTION", () -> {
+            selectedClipPaths.clear();
+            refreshClipLibrary();
+            setStatus("Clip selection cleared.");
+        });
         Button exportSelected = button("EXPORT SELECTED AS ZIP");
         root.addView(exportSelected);
         exportSelected.setOnClickListener(v -> exportSelectedClips());
@@ -1778,6 +1787,26 @@ public class MainActivity extends Activity {
         if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024f);
         return String.format(Locale.US, "%.1f MB", bytes / (1024f * 1024f));
     }
+    private void selectVisibleClips() {
+        File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        File[] clips = dir == null ? null : dir.listFiles((d, name) -> {
+            String lower = name.toLowerCase(Locale.US);
+            return lower.endsWith(".wav") || lower.endsWith(".mp3");
+        });
+        String query = clipSearchInput == null ? "" :
+                clipSearchInput.getText().toString().trim().toLowerCase(Locale.US);
+        int added = 0;
+        if (clips != null) {
+            for (File clip : clips) {
+                if (query.isEmpty() || clip.getName().toLowerCase(Locale.US).contains(query)) {
+                    if (selectedClipPaths.add(clip.getAbsolutePath())) added++;
+                }
+            }
+        }
+        refreshClipLibrary();
+        setStatus(added + " visible clips added to selection.");
+    }
+
     private void exportSelectedClips() {
         List<File> selected = new ArrayList<>();
         for (String path : selectedClipPaths) {
