@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
         playbackHandler = new Handler(Looper.getMainLooper());
         preferences = getSharedPreferences("vexora_voice_settings", MODE_PRIVATE);
         buildUi();
+        registerRecordingReceiver();
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         if (musicDir != null) wavFile = null;
         recoverInterruptedRecordings();
