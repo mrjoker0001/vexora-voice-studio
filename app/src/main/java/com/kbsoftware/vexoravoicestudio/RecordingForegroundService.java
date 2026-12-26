@@ -145,9 +145,13 @@ public class RecordingForegroundService extends Service {
                 updateNotification("Recording is active in the background.");
                 byte[] buffer = new byte[Math.max(min, 4096)];
                 long lastMeterUpdate = 0L;
+                long lastDiskSync = System.nanoTime();
                 try (FileOutputStream rawOut = new FileOutputStream(rawFile, false)) {
                     while (!stopRequested) {
                         if (pauseRequested) {
+                            // A held clip is a natural checkpoint: flush every captured sample to storage.
+                            rawOut.flush();
+                            rawOut.getFD().sync();
                             if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING)
                                 recorder.stop();
                             pauseApplied = true;
@@ -173,6 +177,12 @@ public class RecordingForegroundService extends Service {
                         if (count > 0) {
                             rawOut.write(buffer, 0, count);
                             long now = System.nanoTime();
+                            // Periodic durable checkpoints limit data loss if Android kills the process.
+                            if (now - lastDiskSync >= 5_000_000_000L) {
+                                rawOut.flush();
+                                rawOut.getFD().sync();
+                                lastDiskSync = now;
+                            }
                             if (now - lastMeterUpdate >= 180_000_000L) {
                                 lastMeterUpdate = now;
                                 int samples = count / 2;
