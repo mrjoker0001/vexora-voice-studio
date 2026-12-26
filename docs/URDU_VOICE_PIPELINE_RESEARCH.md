@@ -94,3 +94,50 @@ This confirms a supported Android runtime path, but does **not** prove that this
 7. Only after a real on-device audio sample is intelligible and stable should the Nawa option appear in the production voice selector. Keep Android system TTS as the fallback.
 
 The current production project intentionally has **no ONNX Runtime dependency and no Nawa model download yet**. This avoids adding a large native runtime or presenting an untested voice option as working.
+
+
+## Priority shift: genuine Urdu male-to-female voice conversion
+
+The product requirement is now explicitly **speech-to-speech voice conversion**, not just female text-to-speech. The target is a natural feminine Pakistani Urdu voice that preserves the speaker's words, timing, and expressive delivery as much as the model permits. Do not market a pitch slider, EQ, or Nawa TTS as this feature.
+
+### Android implementation candidate: RVC-Android
+
+Reference implementation: https://github.com/ouor/RVC-Android (MIT repository license; inspect its current LICENSE and NOTICE files again before copying any code or dependencies).
+
+The project demonstrates an Android/Kotlin + ONNX Runtime pipeline for offline file-to-file RVC conversion. Its documented stages are:
+1. Decode and resample source speech to 16 kHz mono.
+2. ContentVec/HuBERT extracts linguistic content features.
+3. RMVPE extracts fundamental-frequency features for F0 models.
+4. Align/upsample features and run the RVC synthesizer.
+5. Preview and export the converted audio.
+
+Its documented Android app requires arm64-v8a, Android 12+, and three compatible ONNX assets (Synth, HuBERT/ContentVec, and RMVPE for F0 models). It accepts up to 60 seconds per conversion. The Synth must be exported in the expected voice-changer format with embedded metadata. This is a real voice-conversion architecture, unlike pitch/EQ or TTS.
+
+### Important target-device limits
+
+- The user's known test phone is Galaxy A17 4G, 6 GB RAM. The RVC-Android reference sets minSdk 31, targetSdk 36, arm64-v8a, and uses large ONNX models. The current VEXORA app targets SDK 35 and minSdk 29, so this cannot be pasted in without checking Android compatibility and merging dependencies deliberately.
+- The user's phone is not the Snapdragon NPU test device used by some other RVC mobile projects. Do not assume Qualcomm QNN/NPU acceleration. Start with CPU-compatible ONNX Runtime and benchmark memory, latency, thermal load, and quality on the actual phone.
+- No RVC ONNX model is bundled by this reference. Model conversion/export is normally performed using desktop tooling. The user currently has no personal PC, so the plan must not depend on them manually exporting models. Investigate lawful, already-exported ONNX model distribution or a separately maintained conversion/build pipeline.
+- A model trained for another language/speaker may change timbre but can produce unnatural Urdu phonemes, prosody, or accent. The target voice must be evaluated on Pakistani Urdu, Roman Urdu/code-switching, short and long phrases, whispers, loud speech, and varied pitch.
+- For convincing feminine output, target-model data must represent a clear, consistent, rights-cleared adult female voice. A few seconds of arbitrary sample audio is not a substitute for a properly trained/validated conversion model. Do not clone a real person's identity without permission.
+- Keep all processing local by default. No recording upload, paid API fallback, or automatic cloud conversion. User-selected model downloads must show size, source, license, checksum, Wi-Fi preference, cancellation, and storage requirements before download.
+
+### Quality gates before exposing a production control
+
+1. Model provenance: record model owner, source URL, license, permission/consent, training language, sample rate, architecture, exact revision, and SHA-256 for every asset.
+2. Urdu phonetics: validate retroflexes, aspirated consonants, nasal vowels, Urdu letter variants, loanwords, and Urdu-English code-switching with native-speaker review.
+3. Voice realism: compare source and converted samples for feminine timbre/resonance/formants, pitch continuity, breath/noise, consonant clarity, sibilants, natural intonation, and absence of metallic/robotic artifacts.
+4. Speech fidelity: verify words are not dropped or hallucinated and that pauses, emphasis, and emotional intent remain intelligible.
+5. Device performance: on the actual Galaxy A17 4G, measure cold model load, warm conversion speed versus audio duration (RTF), peak RAM, thermal throttling, battery drain, and crash behavior. If CPU cannot sustain live conversion, ship high-quality offline file conversion first rather than claiming real-time.
+6. A/B listening: use several Urdu sentences spoken at different rates and pitches; compare unprocessed, pitch-only, and RVC outputs blind. Do not claim indistinguishability unless independent listeners consistently rate the result as natural and fail to identify obvious artifacts.
+7. Fallback: keep current recording and clip library fully functional if model files are missing, unsupported, or too large. Nawa remains an optional Urdu female TTS path and must be labelled separately.
+
+### Scope sequence
+
+- Phase A: finish and stabilize current recording/clip engine.
+- Phase B: add a separate RVC model manager and file-to-file conversion proof of concept behind a feature flag; no impact on the stable recorder.
+- Phase C: validate one properly licensed Urdu female RVC model and Android inference on the actual phone.
+- Phase D: optimize chunking/crossfades/latency for live local monitoring only if Phase C passes. Do not promise injection into WhatsApp/Snapchat/cellular microphone paths; Android does not generally permit an ordinary app to replace another app's microphone input.
+- Phase E: only after measured quality passes, expose the feature as a production voice-conversion engine.
+
+The app currently has **no RVC inference dependency or voice model installed**. This research checkpoint is a plan, not a claim that voice conversion is already working.
