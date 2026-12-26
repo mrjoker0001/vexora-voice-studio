@@ -87,3 +87,23 @@ The browser's rounded sizes are not byte-exact values and are not acceptable for
 The repository history shows the 640 ms model files in commit `d3543d896ebd36c27b509b871d876809f2f14085`; the root currently displays main commit prefix `d13a346`. Resolve and pin the full repository commit SHA for the complete snapshot before download. The 640 ms folder commit alone is not a substitute for verifying the root-level BPE and shared files.
 
 The model card describes roughly 252 hours of Urdu training audio from IndicVoices, Kathbath and Shrutilipi and asks users to cite the datasets. The model card's CC-BY-4.0 declaration and dataset attribution must be retained in third-party notices. This is a recognition model only, not a voice-conversion model.
+
+## Source-audio preparation contract
+
+The current recorder produces 44.1 kHz, mono, signed PCM16 WAV. The ASR candidate expects 16 kHz mono audio. Do not pass the 44.1 kHz samples to the recognizer while merely changing the declared sample-rate field, and do not downsample by dropping fixed samples without an anti-aliasing filter.
+
+The POC audio adapter must:
+
+1. Parse and validate the WAV header and actual PCM format; reject unsupported encodings rather than guessing.
+2. Read PCM in bounded chunks; never load an entire long recording into a second in-memory buffer.
+3. Convert PCM16 to normalized float samples and resample 44.1 kHz to 16 kHz with a documented band-limited low-pass resampler. Verify output sample count and duration against the source within one output sample.
+4. Keep the original WAV byte-for-byte unchanged. Write any temporary recognition PCM only to app-private cache and delete it after recognition or cancellation.
+5. Detect empty, truncated, non-finite, and near-silent input; show a clear diagnostic instead of presenting an empty or fabricated transcript.
+6. Run the resampler and recognizer off the UI thread, support cancellation, and release native recognizer/audio buffers on every exit path.
+7. Include deterministic adapter tests for a 1 kHz tone, a near-Nyquist tone that should be attenuated, silence, a truncated WAV, and a known-duration 44.1 kHz fixture. Record the resampler implementation/version in the POC report.
+
+The first POC should use one recording at a time and a one-thread CPU recognizer. Streaming microphone recognition is a later milestone; first prove reliable file-to-transcript behavior without changing the existing recording workflow.
+
+## Current status update (2026-12-27)
+
+The repository's current production recorder remains 44.1 kHz mono PCM16. No resampler, sherpa-onnx dependency, model weights, or ASR screen has been integrated. This section is an implementation contract, not evidence that the adapter exists or has passed tests.
