@@ -949,20 +949,24 @@ public class MainActivity extends Activity {
             showCloudSetupDialog();
             return;
         }
+        final int selectedSpeed = speedBar.getProgress();
+        final int selectedPitch = pitchBar.getProgress();
         setStatus("Connecting to Azure AI Speech…");
         new Thread(() -> {
             File output = null;
+            File partial = null;
+            HttpURLConnection connection = null;
             try {
                 String key = decryptCloudKey(encryptedKey);
                 String escaped = escapeXml(text);
-                int ratePercent = Math.round((0.65f + (speedBar.getProgress() / 100f) * 0.75f) * 100f);
-                float pitchSemitones = (pitchBar.getProgress() - 50) / 10.0f;
+                int ratePercent = Math.round((0.65f + (selectedSpeed / 100f) * 0.75f) * 100f);
+                float pitchSemitones = (selectedPitch - 50) / 10.0f;
                 String pitchValue = String.format(Locale.US, "%+.1fst", pitchSemitones);
                 String ssml = "<speak version='1.0' xml:lang='ur-PK'><voice name='ur-PK-UzmaNeural'>" +
                         "<prosody rate='" + ratePercent + "%' pitch='" + pitchValue + "'>" +
                         escaped + "</prosody></voice></speak>";
                 URL url = new URL("https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1");
-                HttpURLConnection connection = (HttpURLConnection)url.openConnection();
+                connection = (HttpURLConnection)url.openConnection();
                 connection.setRequestMethod("POST");
                 connection.setConnectTimeout(15000);
                 connection.setReadTimeout(45000);
@@ -983,11 +987,19 @@ public class MainActivity extends Activity {
                 if (dir == null) throw new IOException("App audio folder unavailable");
                 String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
                 output = new File(dir, "VEXORA-AI-" + stamp + ".mp3");
-                try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(output)) {
+                partial = new File(dir, output.getName() + ".part");
+                try (InputStream in = connection.getInputStream();
+                     FileOutputStream out = new FileOutputStream(partial, false)) {
                     byte[] buffer = new byte[8192];
                     int n;
                     while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
-                } finally { connection.disconnect(); }
+                    out.flush();
+                    out.getFD().sync();
+                }
+                if (partial.length() == 0L)
+                    throw new IOException("Azure returned an empty audio file.");
+                if (!partial.renameTo(output))
+                    throw new IOException("Could not safely save the generated audio clip.");
                 File ready = output;
                 runOnUiThread(() -> {
                     wavFile = ready;
@@ -996,8 +1008,11 @@ public class MainActivity extends Activity {
                     setStatus("Online Urdu Pakistan female voice generated. Audio saved locally.");
                 });
             } catch (Exception e) {
+                if (partial != null && partial.exists()) partial.delete();
                 if (output != null && output.exists()) output.delete();
                 runOnUiThread(() -> setStatus("Online AI failed: " + e.getMessage() + ". Offline mode is still available."));
+            } finally {
+                if (connection != null) connection.disconnect();
             }
         }, "VexoraAzureTTS").start();
     }
