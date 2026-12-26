@@ -93,6 +93,9 @@ jobs:
       - name: Verify POC APK exists
         run: test -s poc/urdu-asr-android/app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Run Urdu ASR WAV adapter unit tests
+        run: gradle --no-daemon -p poc/urdu-asr-android testDebugUnitTest
+
       - name: Audit POC APK native Android libraries
         run: |
           python - <<'PY'
