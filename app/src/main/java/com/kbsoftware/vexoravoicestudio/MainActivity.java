@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
     private Spinner engineModeSpinner;
     private static final String KEY_ALIAS = "VexoraCloudKeyV1";
     private SharedPreferences preferences;
+    private volatile boolean cloudGenerationInProgress = false;
     private static final int SAMPLE_RATE = 44100;
     private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
     private static final int ENCODING = AudioFormat.ENCODING_PCM_16BIT;
@@ -942,6 +943,10 @@ public class MainActivity extends Activity {
     }
 
     private void generateAzureSpeech(String text) {
+        if (cloudGenerationInProgress) {
+            setStatus("An online speech request is already running. Please wait for it to finish.");
+            return;
+        }
         String region = preferences.getString("azure_region", "");
         String encryptedKey = preferences.getString("azure_key_enc", "");
         if (region.isEmpty() || encryptedKey.isEmpty()) {
@@ -951,6 +956,7 @@ public class MainActivity extends Activity {
         }
         final int selectedSpeed = speedBar.getProgress();
         final int selectedPitch = pitchBar.getProgress();
+        cloudGenerationInProgress = true;
         setStatus("Connecting to Azure AI Speech…");
         new Thread(() -> {
             File output = null;
@@ -985,7 +991,7 @@ public class MainActivity extends Activity {
                 }
                 File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
                 if (dir == null) throw new IOException("App audio folder unavailable");
-                String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+                String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
                 output = new File(dir, "VEXORA-AI-" + stamp + ".mp3");
                 partial = new File(dir, output.getName() + ".part");
                 try (InputStream in = connection.getInputStream();
@@ -1013,6 +1019,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> setStatus("Online AI failed: " + e.getMessage() + ". Offline mode is still available."));
             } finally {
                 if (connection != null) connection.disconnect();
+                cloudGenerationInProgress = false;
             }
         }, "VexoraAzureTTS").start();
     }
