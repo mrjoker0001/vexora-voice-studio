@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VEXORA • Puter AI Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#101018;--panel:#1c1b27;--line:#383344;--accent:#d7a7c8;--muted:#aaa4b4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#292033 0,#101018 55%);color:#f7f2f8;font:15px system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:28px 18px 60px}.brand{letter-spacing:.25em;color:var(--accent);font-size:12px;font-weight:700}
+h1{font-size:28px;margin:6px 0 4px}p{color:var(--muted);line-height:1.5}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px;margin:14px 0}
+button{background:#59435d;color:white;border:0;border-radius:10px;padding:12px 15px;font-weight:650;margin:5px 5px 5px 0;cursor:pointer}
+button.secondary{background:#34303e}button:disabled{opacity:.45;cursor:not-allowed}
+input,textarea,select{width:100%;background:#12111a;color:white;border:1px solid var(--line);border-radius:9px;padding:11px;margin:7px 0}
+textarea{min-height:90px;resize:vertical}.status{white-space:pre-wrap;background:#12111a;border-radius:9px;padding:12px;color:#e4c8dc;min-height:44px;font-size:13px;overflow-wrap:anywhere}
+.small{font-size:12px;color:var(--muted)}label{display:block;margin-top:10px}.warning{color:#f2cf91}.ok{color:#9be0b2}
+</style>
+<script src="https://js.puter.com/v2/"></script>
+</head>
+<body><main>
+<div class="brand">KB SOFTWARE GROUP PRESENTS</div>
+<h1>VEXORA VOICE STUDIO</h1>
+<p>Puter AI connection proof-of-concept • Private developer test • Not the production APK</p>
+<div class="panel">
+<h2>01 · Connect Puter account</h2>
+<p>Use a Puter account. Google sign-in inside Puter is only a way to create/access a Puter account; it does not connect your Gemini or ChatGPT subscription.</p>
+<button id="signin">Sign in to Puter</button><button class="secondary" id="check">Check session</button><button class="secondary" id="signout">Sign out</button>
+<div id="auth" class="status">Not checked yet.</div>
+</div>
+<div class="panel">
+<h2>02 · AI model discovery</h2>
+<button id="models">Load available AI models</button>
+<div id="modelstatus" class="status">No model request made.</div>
+</div>
+<div class="panel">
+<h2>03 · Chat smoke test</h2>
+<textarea id="prompt">Reply in simple Urdu: VEXORA ka AI connection test successful hai?</textarea>
+<button id="chat">Send one test prompt</button>
+<div id="chatstatus" class="status">No chat request made.</div>
+</div>
+<div class="panel">
+<h2>04 · Urdu text-to-speech test</h2>
+<textarea id="ttsText">السلام علیکم! ویکسورا وائس اسٹوڈیو کا ٹیسٹ کامیاب ہو رہا ہے۔</textarea>
+<label class="small"><input id="ttsConsent" type="checkbox" style="width:auto"> I understand this text is sent to Puter AI for speech generation.</label>
+<button id="tts">Generate test speech</button>
+<div id="ttsstatus" class="status">No speech request made.</div>
+<audio id="audio" controls style="width:100%;margin-top:10px"></audio>
+</div>
+<div class="panel">
+<h2>05 · Voice-to-voice conversion test</h2>
+<p class="warning">This test uploads your selected recording to the AI service and may consume your Puter allowance or paid credits. It is not a free/unlimited guarantee.</p>
+<input id="audioFile" type="file" accept="audio/*">
+<label class="small"><input id="uploadConsent" type="checkbox" style="width:auto"> I own/have permission to use this recording and explicitly consent to uploading it for voice conversion.</label>
+<button id="convert">Convert selected recording</button>
+<div id="convertstatus" class="status">No audio upload or conversion request made.</div>
+<audio id="converted" controls style="width:100%;margin-top:10px"></audio>
+</div>
+<div class="panel">
+<h2>Test safety</h2>
+<p>VEXORA does not trigger top-ups, upgrades, subscriptions, or purchases. A failed/insufficient-funds response should stop the operation. Test TTS uses the documented test-mode flag where available. Speech conversion may use real allowance; do not test it unless you accept that possibility.</p>
+<p class="small">This page is a compatibility spike only. It does not yet transfer authentication into the native Android app or prove Android WebView compatibility. Do not paste passwords, API keys, or session tokens here.</p>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+function status(id,msg){el(id).textContent=String(msg)}
+function errorText(e){return (e&& (e.msg||e.message||e.error))?((e.error||"Error")+": "+(e.msg||e.message||"")):String(e)}
+async function checkAuth(){
+ try{
+  const signed=puter.auth.isSignedIn();
+  if(!signed){status("auth","Not signed in to Puter.");return false}
+  const user=await puter.auth.getUser();
+  status("auth","Signed in to Puter.\nAccount: "+(user.username||user.email||user.uuid||"Authenticated user"));
+  return true;
+ }catch(e){status("auth",errorText(e));return false}
+}
+el("signin").onclick=async()=>{try{await puter.auth.signIn();await checkAuth()}catch(e){status("auth",errorText(e))}};
+el("check").onclick=checkAuth;
+el("signout").onclick=async()=>{try{await puter.auth.signOut();status("auth","Signed out.")}catch(e){status("auth",errorText(e))}};
+el("models").onclick=async()=>{
+ try{if(!await checkAuth())return;status("modelstatus","Loading model list…");
+ const models=await puter.ai.listModels();status("modelstatus",JSON.stringify(models,null,2).slice(0,12000));
+ }catch(e){status("modelstatus",errorText(e))}
+};
+el("chat").onclick=async()=>{
+ try{if(!await checkAuth())return;status("chatstatus","Sending request…");
+ const result=await puter.ai.chat(el("prompt").value);status("chatstatus",typeof result==="string"?result:JSON.stringify(result,null,2));
+ }catch(e){status("chatstatus",errorText(e))}
+};
+el("tts").onclick=async()=>{
+ try{
+  if(!await checkAuth())return;
+  const text=el("ttsText").value.trim();if(!text)throw new Error("Enter text first.");
+  if(!el("ttsConsent").checked)throw new Error("Please confirm text upload consent.");
+  status("ttsstatus","Generating speech in documented test mode…");
+  const audio=await puter.ai.txt2speech(text,"ur-PK",true);
+  el("audio").src=URL.createObjectURL(audio);status("ttsstatus","Test speech generated. Check playback. Test mode requested.");
+ }catch(e){status("ttsstatus",errorText(e))}
+};
+el("convert").onclick=async()=>{
+ try{
+  if(!await checkAuth())return;
+  const file=el("audioFile").files[0];if(!file)throw new Error("Choose an audio recording first.");
+  if(!el("uploadConsent").checked)throw new Error("Explicit audio-upload consent is required.");
+  if(!confirm("This uploads your selected recording to Puter AI and may consume allowance or paid credits. Continue?"))return;
+  status("convertstatus","Uploading and converting… Please wait.");
+  const result=await puter.ai.speech2speech(file,{model:"eleven_multilingual_sts_v2",output_format:"mp3_44100_128"});
+  if(result instanceof Blob){el("converted").src=URL.createObjectURL(result);status("convertstatus","Conversion returned audio. Check playback.")}
+  else if(result&&result.url){el("converted").src=result.url;status("convertstatus","Conversion returned audio URL.")}
+  else status("convertstatus",JSON.stringify(result,null,2));
+ }catch(e){status("convertstatus",errorText(e))}
+};
+</script></body></html>
