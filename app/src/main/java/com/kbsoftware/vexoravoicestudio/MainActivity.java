@@ -1390,7 +1390,7 @@ public class MainActivity extends Activity {
     }
     private void renameClip(File clip) {
         EditText input = new EditText(this);
-        input.setText(clip.getName().replaceFirst("(?i)\\.wav$", ""));
+        input.setText(clip.getName().replaceFirst("(?i)\\.(wav|mp3)$", ""));
         input.setSingleLine(true);
         new android.app.AlertDialog.Builder(this).setTitle("Rename voice clip").setView(input)
             .setNegativeButton("CANCEL", null).setPositiveButton("SAVE", (dialog, which) -> {
@@ -1399,6 +1399,7 @@ public class MainActivity extends Activity {
                 String extension = clip.getName().toLowerCase(Locale.US).endsWith(".mp3") ? ".mp3" : ".wav";
                 File target = new File(clip.getParentFile(), name + extension);
                 if (target.exists()) { setStatus("A clip with this name already exists."); return; }
+                if (player != null && wavFile != null && wavFile.equals(clip)) stopPlayback();
                 if (clip.renameTo(target)) {
                     if (wavFile != null && wavFile.equals(clip)) wavFile = target;
                     setStatus("Clip renamed."); refreshClipLibrary();
@@ -1409,6 +1410,7 @@ public class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("Delete voice clip?")
             .setMessage("This permanently deletes " + clip.getName() + " from this phone.")
             .setNegativeButton("CANCEL", null).setPositiveButton("DELETE", (dialog, which) -> {
+                if (player != null && wavFile != null && wavFile.equals(clip)) stopPlayback();
                 if (clip.delete()) {
                     if (wavFile != null && wavFile.equals(clip)) wavFile = null;
                     setStatus("Clip deleted."); refreshClipLibrary();
