@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
     private LinearLayout clipsContainer;
     private EditText clipSearchInput;
     private boolean clipsOldestFirst = false;
+    private final java.util.Set<String> selectedClipPaths = new java.util.HashSet<>();
     private TextView clipStorageInfo;
     private File pendingExportFile;
     private SeekBar warmthBar, brightnessBar;
@@ -388,6 +389,9 @@ public class MainActivity extends Activity {
             sortClips.setText(clipsOldestFirst ? "SORT: OLDEST FIRST" : "SORT: NEWEST FIRST");
             refreshClipLibrary();
         });
+        Button deleteSelected = button("DELETE SELECTED CLIPS");
+        root.addView(deleteSelected);
+        deleteSelected.setOnClickListener(v -> deleteSelectedClips());
         Button refresh = button("REFRESH CLIPS");
         root.addView(refresh);
         refresh.setOnClickListener(v -> refreshClipLibrary());
@@ -1348,6 +1352,17 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
             cp.topMargin = dp(8);
             clipsContainer.addView(card, cp);
+            android.widget.CheckBox selectClip = new android.widget.CheckBox(this);
+            selectClip.setText("SELECT FOR BATCH ACTION");
+            selectClip.setTextSize(10);
+            selectClip.setTextColor(Color.rgb(190,177,194));
+            selectClip.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(220,177,204)));
+            selectClip.setChecked(selectedClipPaths.contains(clip.getAbsolutePath()));
+            selectClip.setOnCheckedChangeListener((button, checked) -> {
+                if (checked) selectedClipPaths.add(clip.getAbsolutePath());
+                else selectedClipPaths.remove(clip.getAbsolutePath());
+            });
+            card.addView(selectClip);
             TextView name = new TextView(this);
             String displayName = clip.getName().replaceFirst("(?i)\\.(wav|mp3)$", "");
             name.setText(displayName);
@@ -1716,6 +1731,36 @@ public class MainActivity extends Activity {
         if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024f);
         return String.format(Locale.US, "%.1f MB", bytes / (1024f * 1024f));
     }
+    private void deleteSelectedClips() {
+        List<File> selected = new ArrayList<>();
+        for (String path : new ArrayList<>(selectedClipPaths)) {
+            File file = new File(path);
+            if (file.exists() && file.isFile()) selected.add(file);
+            else selectedClipPaths.remove(path);
+        }
+        if (selected.isEmpty()) {
+            setStatus("Select one or more clips first.");
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Delete " + selected.size() + " selected clips?")
+                .setMessage("This permanently deletes the selected recordings from this phone. This action cannot be undone.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("DELETE", (dialog, which) -> {
+                    if (player != null && wavFile != null && selected.contains(wavFile)) stopPlayback();
+                    int deleted = 0;
+                    for (File file : selected) {
+                        if (file.delete()) {
+                            deleted++;
+                            selectedClipPaths.remove(file.getAbsolutePath());
+                            if (wavFile != null && wavFile.equals(file)) wavFile = null;
+                        }
+                    }
+                    setStatus(deleted + " of " + selected.size() + " selected clips deleted.");
+                    refreshClipLibrary();
+                }).show();
+    }
+
     private void renameClip(File clip) {
         EditText input = new EditText(this);
         input.setText(clip.getName().replaceFirst("(?i)\\.(wav|mp3)$", ""));
