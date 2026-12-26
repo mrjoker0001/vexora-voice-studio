@@ -17,6 +17,8 @@ import android.widget.*;
 import android.graphics.Color;
 import java.io.*;
 import java.util.Locale;
+import java.util.Date;
+import java.text.SimpleDateFormat;
 
 public class MainActivity extends Activity {
     private static final int REQ_MIC = 71;
@@ -30,6 +32,8 @@ public class MainActivity extends Activity {
     private Thread recordThread;
     private File wavFile;
     private MediaPlayer player;
+    private LinearLayout clipsContainer;
+    private File pendingExportFile;
     private static final int SAMPLE_RATE = 44100;
     private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
     private static final int ENCODING = AudioFormat.ENCODING_PCM_16BIT;
@@ -110,6 +114,19 @@ public class MainActivity extends Activity {
         Button export = button("EXPORT WAV FILE");
         root.addView(export);
         export.setOnClickListener(v -> exportRecording());
+        addGap(root, 22);
+        section(root, "03  VOICE CLIPS LIBRARY");
+        TextView libraryNote = new TextView(this);
+        libraryNote.setText("Saved recordings stay on this phone. Manage each clip below.");
+        libraryNote.setTextColor(Color.LTGRAY);
+        libraryNote.setTextSize(12);
+        root.addView(libraryNote);
+        Button refresh = button("REFRESH CLIPS");
+        root.addView(refresh);
+        refresh.setOnClickListener(v -> refreshClipLibrary());
+        clipsContainer = new LinearLayout(this);
+        clipsContainer.setOrientation(LinearLayout.VERTICAL);
+        root.addView(clipsContainer);
         addGap(root, 18);
         status = new TextView(this);
         status.setText("Starting voice engine…");
@@ -122,6 +139,7 @@ public class MainActivity extends Activity {
         footer.setTextSize(11);
         root.addView(footer);
         setContentView(scroll);
+        refreshClipLibrary();
     }
 
     private SeekBar slider(LinearLayout root, String label, int initial, int min, int max) {
@@ -185,8 +203,9 @@ public class MainActivity extends Activity {
         if (min <= 0) { setStatus("Microphone initialization failed."); return; }
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         if (musicDir == null) { setStatus("Phone storage is unavailable."); return; }
-        wavFile = new File(musicDir, "vexora-last-recording.wav");
-        rawFile = new File(musicDir, "vexora-recording.tmp");
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+        wavFile = new File(musicDir, "VEXORA-" + stamp + ".wav");
+        rawFile = new File(musicDir, "VEXORA-" + stamp + ".tmp");
         recording = true;
         setStatus("Recording… tap the button again to stop.");
         recordThread = new Thread(() -> {
@@ -204,7 +223,7 @@ public class MainActivity extends Activity {
                 try { rec.stop(); } catch (Exception ignored) {}
                 rec.release();
                 finishWav(rawFile, wavFile);
-                runOnUiThread(() -> setStatus("Recording saved locally. You can play or export it."));
+                runOnUiThread(() -> { setStatus("Recording saved locally. You can play or export it."); refreshClipLibrary(); });
             } catch (Exception e) {
                 try { rec.release(); } catch(Exception ignored) {}
                 runOnUiThread(() -> setStatus("Recording error: " + e.getMessage()));
@@ -240,19 +259,21 @@ public class MainActivity extends Activity {
     private void writeShort(RandomAccessFile o, int v) throws IOException {
         o.write(v & 255); o.write((v >> 8) & 255);
     }
-    private void exportRecording() {
+    private void exportRecording() { exportRecording(wavFile); }
+    private void exportRecording(File selectedFile) {
         if (recording) { setStatus("Pehle recording stop karein."); return; }
-        if (wavFile == null || !wavFile.exists()) { setStatus("Export ke liye pehle recording banayein."); return; }
+        if (selectedFile == null || !selectedFile.exists()) { setStatus("Export ke liye pehle recording banayein."); return; }
+        pendingExportFile = selectedFile;
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("audio/wav");
-        intent.putExtra(Intent.EXTRA_TITLE, "VEXORA-Voice-Recording.wav");
+        intent.putExtra(Intent.EXTRA_TITLE, selectedFile.getName());
         startActivityForResult(intent, REQ_EXPORT);
     }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_EXPORT && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            try (InputStream in = new FileInputStream(wavFile);
+            try (InputStream in = new FileInputStream(pendingExportFile);
                  OutputStream out = getContentResolver().openOutputStream(data.getData(), "w")) {
                 if (out == null) throw new IOException("Could not open destination");
                 byte[] buffer = new byte[8192];
@@ -260,17 +281,19 @@ public class MainActivity extends Activity {
                 while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                 out.flush();
                 setStatus("WAV exported successfully.");
+                pendingExportFile = null;
             } catch (Exception e) {
                 setStatus("Export failed: " + e.getMessage());
             }
         }
     }
-    private void playRecording() {
-        if (wavFile == null || !wavFile.exists()) { setStatus("Abhi koi recording nahi hai."); return; }
+    private void playRecording() { playRecording(wavFile); }
+    private void playRecording(File selectedFile) {
+        if (selectedFile == null || !selectedFile.exists()) { setStatus("Abhi koi recording nahi hai."); return; }
         try {
             if (player != null) { player.release(); player = null; }
             player = new MediaPlayer();
-            player.setDataSource(wavFile.getAbsolutePath());
+            player.setDataSource(selectedFile.getAbsolutePath());
             player.setOnPreparedListener(mp -> { mp.start(); setStatus("Playing last recording."); });
             player.setOnCompletionListener(mp -> setStatus("Playback complete."));
             player.setOnErrorListener((mp, what, extra) -> { setStatus("Playback failed. Please record again."); return true; });
@@ -278,6 +301,92 @@ public class MainActivity extends Activity {
             setStatus("Preparing playback…");
         } catch(Exception e) { setStatus("Playback error: " + e.getMessage()); }
     }
+
+    private void refreshClipLibrary() {
+        if (clipsContainer == null) return;
+        clipsContainer.removeAllViews();
+        File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        File[] clips = dir == null ? null : dir.listFiles((d, name) -> name.toLowerCase(Locale.US).endsWith(".wav") && name.startsWith("VEXORA-"));
+        if (clips == null || clips.length == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("No saved clips yet. Record your first voice clip.");
+            empty.setTextColor(Color.GRAY);
+            empty.setPadding(0, dp(12), 0, dp(12));
+            clipsContainer.addView(empty);
+            return;
+        }
+        java.util.Arrays.sort(clips, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        for (File clip : clips) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(12), dp(10), dp(12), dp(10));
+            card.setBackgroundColor(Color.rgb(31,31,43));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+            cp.topMargin = dp(8);
+            clipsContainer.addView(card, cp);
+            TextView name = new TextView(this);
+            name.setText(clip.getName());
+            name.setTextColor(Color.WHITE);
+            name.setTextSize(13);
+            name.setTypeface(null, 1);
+            card.addView(name);
+            TextView info = new TextView(this);
+            info.setText(readableSize(clip.length()) + "  •  " + new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(new Date(clip.lastModified())));
+            info.setTextColor(Color.LTGRAY);
+            info.setTextSize(11);
+            info.setPadding(0, dp(3), 0, dp(5));
+            card.addView(info);
+            LinearLayout actions = new LinearLayout(this);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            card.addView(actions);
+            addSmallAction(actions, "PLAY", () -> playRecording(clip));
+            addSmallAction(actions, "EXPORT", () -> exportRecording(clip));
+            addSmallAction(actions, "RENAME", () -> renameClip(clip));
+            addSmallAction(actions, "DELETE", () -> deleteClip(clip));
+        }
+    }
+    private void addSmallAction(LinearLayout row, String label, Runnable action) {
+        Button b = new Button(this);
+        b.setText(label); b.setTextSize(9); b.setTextColor(Color.WHITE); b.setAllCaps(false);
+        b.setMinWidth(0); b.setPadding(dp(3), 0, dp(3), 0);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(67,49,69)));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(42), 1f);
+        p.setMargins(dp(2), 0, dp(2), 0);
+        row.addView(b, p);
+        b.setOnClickListener(v -> action.run());
+    }
+    private String readableSize(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024f);
+        return String.format(Locale.US, "%.1f MB", bytes / (1024f * 1024f));
+    }
+    private void renameClip(File clip) {
+        EditText input = new EditText(this);
+        input.setText(clip.getName().replaceFirst("(?i)\\.wav$", ""));
+        input.setSingleLine(true);
+        new android.app.AlertDialog.Builder(this).setTitle("Rename voice clip").setView(input)
+            .setNegativeButton("CANCEL", null).setPositiveButton("SAVE", (dialog, which) -> {
+                String name = input.getText().toString().trim().replaceAll("[^a-zA-Z0-9 _-]", "");
+                if (name.isEmpty()) { setStatus("Clip name cannot be empty."); return; }
+                File target = new File(clip.getParentFile(), name + ".wav");
+                if (target.exists()) { setStatus("A clip with this name already exists."); return; }
+                if (clip.renameTo(target)) {
+                    if (wavFile != null && wavFile.equals(clip)) wavFile = target;
+                    setStatus("Clip renamed."); refreshClipLibrary();
+                } else setStatus("Could not rename this clip.");
+            }).show();
+    }
+    private void deleteClip(File clip) {
+        new android.app.AlertDialog.Builder(this).setTitle("Delete voice clip?")
+            .setMessage("This permanently deletes " + clip.getName() + " from this phone.")
+            .setNegativeButton("CANCEL", null).setPositiveButton("DELETE", (dialog, which) -> {
+                if (clip.delete()) {
+                    if (wavFile != null && wavFile.equals(clip)) wavFile = null;
+                    setStatus("Clip deleted."); refreshClipLibrary();
+                } else setStatus("Could not delete this clip.");
+            }).show();
+    }
+
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_MIC) {
