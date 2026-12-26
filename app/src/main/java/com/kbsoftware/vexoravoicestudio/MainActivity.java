@@ -162,6 +162,9 @@ public class MainActivity extends Activity {
         Button cloudSetup = button("CONFIGURE ONLINE AI (AZURE)");
         root.addView(cloudSetup);
         cloudSetup.setOnClickListener(v -> showCloudSetupDialog());
+        Button disconnectCloud = button("DISCONNECT AZURE & DELETE SAVED KEY");
+        root.addView(disconnectCloud);
+        disconnectCloud.setOnClickListener(v -> confirmClearCloudConfiguration());
         Button speak = button("GENERATE & PLAY VOICE");
         root.addView(speak);
         speak.setOnClickListener(v -> speakText());
@@ -437,6 +440,29 @@ public class MainActivity extends Activity {
         tts.setSpeechRate(rate);
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vexora_tts");
         setStatus("Speaking offline. Voice quality depends on installed Android TTS voice.");
+    }
+
+    private void confirmClearCloudConfiguration() {
+        boolean configured = !preferences.getString("azure_key_enc", "").isEmpty() ||
+                !preferences.getString("azure_region", "").isEmpty();
+        if (!configured) {
+            setStatus("No saved Azure configuration was found.");
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Disconnect Azure AI?")
+            .setMessage("This removes the encrypted Azure key and region saved on this phone and switches VEXORA back to offline mode. It does not cancel or change anything in your Microsoft account.")
+            .setNegativeButton("KEEP CONFIGURATION", null)
+            .setPositiveButton("DISCONNECT & DELETE", (dialog, which) -> {
+                preferences.edit()
+                    .remove("azure_key_enc")
+                    .remove("azure_region")
+                    .putBoolean("cloud_tts_enabled", false)
+                    .apply();
+                if (engineModeSpinner != null) engineModeSpinner.setSelection(0);
+                setStatus("Azure configuration deleted from this phone. Offline mode is active.");
+            })
+            .show();
     }
 
     private void showCloudSetupDialog() {
