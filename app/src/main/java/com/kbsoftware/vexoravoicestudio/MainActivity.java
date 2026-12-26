@@ -114,10 +114,29 @@ public class MainActivity extends Activity {
         File directory = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         if (directory == null || RecordingForegroundService.isActive) return;
         new Thread(() -> {
+            File[] existingClips = directory.listFiles((dir, name) -> {
+                String lower = name.toLowerCase(Locale.US);
+                return lower.endsWith(".wav") || lower.endsWith(".mp3");
+            });
+            File newestExisting = null;
+            if (existingClips != null) {
+                for (File clip : existingClips) {
+                    if (clip.isFile() && (newestExisting == null ||
+                            clip.lastModified() > newestExisting.lastModified()))
+                        newestExisting = clip;
+                }
+            }
             File[] pending = directory.listFiles((dir, name) ->
                     name.toLowerCase(Locale.US).endsWith(".tmp") &&
                     name.startsWith("VEXORA-"));
-            if (pending == null || pending.length == 0) return;
+            if (pending == null || pending.length == 0) {
+                final File latestExisting = newestExisting;
+                runOnUiThread(() -> {
+                    if (latestExisting != null) wavFile = latestExisting;
+                    refreshClipLibrary();
+                });
+                return;
+            }
             java.util.Arrays.sort(pending, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
             File newestRecovered = null;
             int recoveredCount = 0;
@@ -151,11 +170,15 @@ public class MainActivity extends Activity {
                     // Keep the original temporary file so a later recovery attempt remains possible.
                 }
             }
-            final File latest = newestRecovered;
+            File latest = newestRecovered;
+            if (latest == null || (newestExisting != null &&
+                    newestExisting.lastModified() > latest.lastModified()))
+                latest = newestExisting;
+            final File latestClip = latest;
             final int total = recoveredCount;
-            if (total > 0) runOnUiThread(() -> {
-                if (latest != null) wavFile = latest;
-                setStatus(total == 1
+            runOnUiThread(() -> {
+                if (latestClip != null) wavFile = latestClip;
+                if (total > 0) setStatus(total == 1
                         ? "Recovered an interrupted recording from the previous session."
                         : "Recovered " + total + " interrupted recordings from the previous session.");
                 refreshClipLibrary();
