@@ -172,3 +172,41 @@ with the downloaded paths, execute ONNX inference, transcribe audio, or validate
 runtime memory/performance. The app does not request microphone permission and
 does not upload audio. Actual download and JNI behavior still require a physical
 Galaxy A17 test.
+
+
+## WAV-to-transcript inference path (2026-12-27)
+
+The isolated POC now includes a file-to-transcript path, subject to CI and
+physical-device validation:
+
+- The user explicitly selects a local audio file through Android's document
+  picker; the POC accepts RIFF/WAVE PCM format 1, mono, signed PCM16 only.
+- The WAV reader validates the RIFF/WAVE header, format chunk, sample rate,
+  channel count, bit depth, block alignment, data size and truncation.
+- PCM is converted to normalized float samples in bounded 8,192-frame blocks;
+  the complete recording is never copied into a second in-memory audio buffer.
+- Each block is passed to the sherpa-onnx stream with its actual source sample
+  rate. The v2.0.4 OnlineStream.acceptWaveform(float[], int) API passes that
+  rate to the native feature pipeline, which can resample to the model's
+  16 kHz feature rate. The app does not falsify the sample-rate metadata.
+- The recognizer uses the 640 ms INT8 encoder, decoder, Urdu joiner, 16 kHz /
+  80-dimension features, CPU provider, one thread and greedy decoding.
+- A short silence tail is added before input completion to flush the final
+  streaming tokens. The stream and recognizer are released after processing.
+- Transcript appears as review-only diagnostic text. It is not automatically
+  spoken, rewritten, or used as a substitute for speech-to-speech VC.
+
+The POC does not request microphone permission and does not send the selected
+audio or transcript to a server. MP3, stereo, float WAV, compressed WAV and
+other encodings are deliberately rejected in this first pass rather than
+silently interpreted as PCM16.
+
+Upstream API references:
+- https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.4/sherpa-onnx/kotlin-api/OnlineStream.kt
+- https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.4/sherpa-onnx/kotlin-api/OnlineRecognizer.kt
+- https://huggingface.co/Henil1/indic-lekhan
+
+CI can verify compilation and static APK contents only. It cannot prove the
+model initializes, WAV parsing behaves on every Android content provider,
+Urdu recognition quality, or acceptable Galaxy A17 CPU/RAM/thermal performance.
+Those remain explicit device-test gates.
