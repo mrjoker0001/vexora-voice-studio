@@ -132,21 +132,15 @@ public final class WavPcm16Transcriber {
         long frames = 0L;
         while (bytesRemaining > 0L) {
             int requested = (int) Math.min(bytes.length, bytesRemaining);
-            int count = readSome(input, bytes, 0, requested);
-            if (count <= 0) {
-                throw new IOException("WAV audio data ended unexpectedly");
-            }
-            if ((count & 1) != 0) {
-                throw new IOException("WAV PCM16 block ended on a partial sample");
-            }
-            float[] samples = new float[count / 2];
-            for (int i = 0, j = 0; i < count; i += 2, j++) {
+            readFully(input, bytes, 0, requested);
+            float[] samples = new float[requested / 2];
+            for (int i = 0, j = 0; i < requested; i += 2, j++) {
                 int value = (bytes[i] & 0xff) | (bytes[i + 1] << 8);
                 samples[j] = (short) value / 32768.0f;
             }
             stream.acceptWaveform(samples, sampleRate);
             frames += samples.length;
-            bytesRemaining -= count;
+            bytesRemaining -= requested;
         }
         return frames;
     }
