@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Consent-first WAV dataset quality audit for VEXORA VOX.
 
-Standard-library only. This script inspects audio metadata and basic signal
-quality; it does not identify speakers, infer consent, or train a model.
+Standard-library only. Streams PCM in bounded chunks so long recordings do
+not need to be loaded fully into memory. This script inspects audio metadata
+and basic signal quality; it does not identify speakers, infer consent, or
+train a model.
 """
 from __future__ import annotations
 
@@ -10,11 +12,13 @@ import argparse
 import array
 import csv
 import math
+import sys
 import wave
 from pathlib import Path
 
 SILENCE_THRESHOLD = 0.015
 CLIP_THRESHOLD = 0.999
+CHUNK_FRAMES = 65536
 
 
 def inspect(path: Path) -> dict[str, object]:
@@ -56,31 +60,59 @@ def inspect(path: Path) -> dict[str, object]:
                 notes.append("Empty audio")
                 row["status"] = "REVIEW"
             elif width == 2 and compression == "NONE":
-                raw = wav.readframes(frames)
-                samples = array.array("h")
-                samples.frombytes(raw)
-                if __import__("sys").byteorder != "little":
-                    samples.byteswap()
-                if samples:
-                    scale = 32768.0
-                    peak = max(abs(v) for v in samples) / scale
-                    squares = sum((v / scale) ** 2 for v in samples)
-                    rms = math.sqrt(squares / len(samples))
-                    silent = sum(abs(v) / scale < SILENCE_THRESHOLD for v in samples)
-                    clipped = sum(abs(v) / scale >= CLIP_THRESHOLD for v in samples)
+                sample_count = 0
+                silent_count = 0
+                clipped_count = 0
+                peak = 0
+                sum_squares = 0.0
+                scale = 32768.0
+
+                while True:
+                    raw = wav.readframes(CHUNK_FRAMES)
+                    if not raw:
+                        break
+                    # A partial 16-bit sample indicates damaged PCM data.
+                    if len(raw) % 2:
+                        row["status"] = "ERROR"
+                        notes.append("Truncated PCM sample data")
+                        break
+                    samples = array.array("h")
+                    samples.frombytes(raw)
+                    if sys.byteorder != "little":
+                        samples.byteswap()
+                    sample_count += len(samples)
+                    for value in samples:
+                        magnitude = abs(value)
+                        if magnitude > peak:
+                            peak = magnitude
+                        normalized = value / scale
+                        sum_squares += normalized * normalized
+                        if magnitude / scale < SILENCE_THRESHOLD:
+                            silent_count += 1
+                        if magnitude / scale >= CLIP_THRESHOLD:
+                            clipped_count += 1
+
+                expected_samples = frames * channels
+                if sample_count != expected_samples:
+                    row["status"] = "ERROR"
+                    notes.append(
+                        f"Incomplete PCM data ({sample_count}/{expected_samples} samples)"
+                    )
+                if sample_count:
+                    rms = math.sqrt(sum_squares / sample_count)
                     row["rms_percent"] = round(rms * 100, 2)
-                    row["peak_percent"] = round(peak * 100, 2)
-                    row["silence_percent"] = round(silent * 100 / len(samples), 2)
-                    row["clipped_percent"] = round(clipped * 100 / len(samples), 4)
-                    if peak >= CLIP_THRESHOLD:
+                    row["peak_percent"] = round(peak * 100 / scale, 2)
+                    row["silence_percent"] = round(silent_count * 100 / sample_count, 2)
+                    row["clipped_percent"] = round(clipped_count * 100 / sample_count, 4)
+                    if peak / scale >= CLIP_THRESHOLD:
                         notes.append("Possible clipping")
                     if rms < 0.01:
                         notes.append("Very low overall level")
-                    if silent / len(samples) > 0.65:
+                    if silent_count / sample_count > 0.65:
                         notes.append("More than 65% near-silence")
-                    if len(samples) < rate * 3:
+                    if sample_count < rate * channels * 3:
                         notes.append("Shorter than 3 seconds")
-            if notes:
+            if notes and row["status"] == "OK":
                 row["status"] = "REVIEW"
     except (wave.Error, OSError, EOFError) as exc:
         row["status"] = "ERROR"
