@@ -40,7 +40,9 @@ class VoiceConversionManifestAuditTests(unittest.TestCase):
         self.assertTrue(any("ur-PK" in e for e in audit_manifest(self.path)))
 
     def test_modified_asset_fails_hash(self):
-        (self.root / "voice.bin").write_bytes(b"tampered")
+        target = self.root / "voice.bin"
+        original = target.read_bytes()
+        target.write_bytes(bytes([original[0] ^ 1]) + original[1:])
         self.assertTrue(any("SHA-256 mismatch" in e for e in audit_manifest(self.path)))
 
     def test_missing_asset_is_rejected(self):
