@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private volatile boolean recording = false;
     private Thread recordThread;
+    private volatile AudioRecord activeRecorder;
     private File wavFile;
     private MediaPlayer player;
     private LinearLayout clipsContainer;
@@ -620,45 +621,102 @@ public class MainActivity extends Activity {
     }
 
     private void startRecording() {
+        if (recording || (recordThread != null && recordThread.isAlive())) {
+            setStatus("Previous recording is still closing. Please wait.");
+            return;
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             return;
         }
         int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING);
-        if (min <= 0) { setStatus("Microphone initialization failed."); return; }
+        if (min <= 0) { setStatus("Microphone initialization failed. Audio format is unsupported."); return; }
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
-        if (musicDir == null) { setStatus("Phone storage is unavailable."); return; }
-        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
-        wavFile = new File(musicDir, "VEXORA-" + stamp + ".wav");
-        rawFile = new File(musicDir, "VEXORA-" + stamp + ".tmp");
+        if (musicDir == null || (!musicDir.exists() && !musicDir.mkdirs())) {
+            setStatus("Phone storage is unavailable.");
+            return;
+        }
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
+        final File targetWav = new File(musicDir, "VEXORA-" + stamp + ".wav");
+        final File targetRaw = new File(musicDir, "VEXORA-" + stamp + ".tmp");
+        wavFile = targetWav;
+        rawFile = targetRaw;
         recording = true;
-        setStatus("Recording… tap the button again to stop.");
+        setStatus("Preparing microphone…");
         recordThread = new Thread(() -> {
-            AudioRecord rec = new AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, CHANNEL, ENCODING, min*2);
-            byte[] buffer = new byte[min];
-            try (FileOutputStream rawOut = new FileOutputStream(rawFile, false)) {
-                if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new IOException("Microphone unavailable");
+            AudioRecord rec = null;
+            boolean started = false;
+            try {
+                int bufferBytes = Math.max(min * 2, SAMPLE_RATE / 5);
+                rec = new AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, CHANNEL, ENCODING, bufferBytes);
+                if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new IOException("Microphone unavailable or busy");
+                activeRecorder = rec;
                 rec.startRecording();
-                while (recording) {
-                    int n = rec.read(buffer, 0, buffer.length);
-                    if (n > 0) rawOut.write(buffer, 0, n);
-                    else if (n < 0) throw new IOException("Microphone read failed: " + n);
+                if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
+                    throw new IOException("Android did not start microphone capture");
+                started = true;
+                runOnUiThread(() -> setStatus("Recording… tap the button again to stop."));
+                byte[] buffer = new byte[Math.max(min, 4096)];
+                try (FileOutputStream rawOut = new FileOutputStream(targetRaw, false)) {
+                    while (recording) {
+                        int n = rec.read(buffer, 0, buffer.length, AudioRecord.READ_BLOCKING);
+                        if (n > 0) rawOut.write(buffer, 0, n);
+                        else if (n == 0) continue;
+                        else if (n == AudioRecord.ERROR_DEAD_OBJECT)
+                            throw new IOException("Microphone was interrupted by Android");
+                        else throw new IOException("Microphone read failed: " + n);
+                    }
+                    rawOut.flush();
+                    rawOut.getFD().sync();
                 }
-                rawOut.flush();
-                try { rec.stop(); } catch (Exception ignored) {}
-                rec.release();
-                finishWav(rawFile, wavFile);
-                runOnUiThread(() -> { setStatus("Recording saved locally. You can play or export it."); refreshClipLibrary(); });
+                if (targetRaw.length() == 0) throw new IOException("No audio was captured. Check microphone access.");
+                finishWav(targetRaw, targetWav);
+                runOnUiThread(() -> {
+                    wavFile = targetWav;
+                    setStatus("Recording saved locally. Original audio is unchanged.");
+                    refreshClipLibrary();
+                });
             } catch (Exception e) {
-                try { rec.release(); } catch(Exception ignored) {}
-                runOnUiThread(() -> setStatus("Recording error: " + e.getMessage()));
+                targetWav.delete();
+                targetRaw.delete();
+                runOnUiThread(() -> setStatus("Recording error: " +
+                        (e.getMessage() == null ? "Unknown microphone error" : e.getMessage())));
+            } finally {
+                recording = false;
+                activeRecorder = null;
+                if (rec != null) {
+                    if (started) try { rec.stop(); } catch (Exception ignored) {}
+                    try { rec.release(); } catch (Exception ignored) {}
+                }
             }
-        });
+        }, "VexoraAudioRecorder");
         recordThread.start();
     }
+
     private void stopRecording() {
         recording = false;
-        setStatus("Saving recording…");
+        AudioRecord rec = activeRecorder;
+        if (rec != null && rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
+            // A blocking read will return naturally; do not release the recorder from the UI thread.
+            setStatus("Stopping microphone and saving your clip…");
+        } else {
+            setStatus("Closing microphone…");
+        }
+    }
+
+    @Override protected void onDestroy() {
+        recording = false;
+        if (tts != null) {
+            try { tts.stop(); } catch (Exception ignored) {}
+            try { tts.shutdown(); } catch (Exception ignored) {}
+            tts = null;
+        }
+        if (player != null) {
+            try { player.stop(); } catch (Exception ignored) {}
+            try { player.release(); } catch (Exception ignored) {}
+            player = null;
+        }
+        super.onDestroy();
     }
     private void finishWav(File raw, File wav) throws IOException {
         long length = raw.length();
