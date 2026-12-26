@@ -1377,7 +1377,15 @@ public class MainActivity extends Activity {
         });
         long clipBytes = 0L;
         int clipCount = clips == null ? 0 : clips.length;
-        if (clips != null) for (File item : clips) clipBytes += item.length();
+        if (clips != null) {
+            Set<String> existingPaths = new java.util.HashSet<>();
+            for (File item : clips) {
+                clipBytes += item.length();
+                existingPaths.add(item.getAbsolutePath());
+            }
+            selectedClipPaths.retainAll(existingPaths);
+            updateClipSelectionInfo();
+        }
         long freeBytes = dir == null ? 0L : dir.getFreeSpace();
         if (clipStorageInfo != null) {
             clipStorageInfo.setText(clipCount + " CLIPS  •  " + readableSize(clipBytes) +
