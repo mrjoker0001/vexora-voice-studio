@@ -12,6 +12,7 @@ import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.StatFs;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -43,6 +44,8 @@ public class RecordingForegroundService extends Service {
     private static final int SAMPLE_RATE = 44100;
     private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
     private static final int ENCODING = AudioFormat.ENCODING_PCM_16BIT;
+    private static final long MIN_START_STORAGE_BYTES = 20L * 1024L * 1024L;
+    private static final long MIN_CONTINUE_STORAGE_BYTES = 10L * 1024L * 1024L;
 
     private volatile boolean stopRequested;
     private volatile boolean pauseRequested;
@@ -120,6 +123,16 @@ public class RecordingForegroundService extends Service {
         }
     }
 
+    private long availableStorageBytes(File directory) throws IOException {
+        if (directory == null || !directory.isDirectory())
+            throw new IOException("Phone storage is unavailable.");
+        try {
+            return new StatFs(directory.getAbsolutePath()).getAvailableBytes();
+        } catch (RuntimeException error) {
+            throw new IOException("Could not check available phone storage.", error);
+        }
+    }
+
     private void startCapture() {
         captureThread = new Thread(() -> {
             AudioRecord recorder = null;
@@ -128,6 +141,8 @@ public class RecordingForegroundService extends Service {
                 File directory = getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC);
                 if (directory == null || (!directory.exists() && !directory.mkdirs()))
                     throw new IOException("Phone storage is unavailable.");
+                if (availableStorageBytes(directory) < MIN_START_STORAGE_BYTES)
+                    throw new IOException("Not enough free storage. At least 20 MB is needed to start recording.");
                 int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING);
                 if (min <= 0) throw new IOException("Microphone audio format is unsupported.");
                 String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
@@ -148,6 +163,7 @@ public class RecordingForegroundService extends Service {
                 byte[] buffer = new byte[Math.max(min, 4096)];
                 long lastMeterUpdate = 0L;
                 long lastDiskSync = System.nanoTime();
+                long lastStorageCheck = lastDiskSync;
                 try (FileOutputStream rawOut = new FileOutputStream(rawFile, false)) {
                     while (!stopRequested) {
                         if (pauseRequested) {
@@ -165,6 +181,8 @@ public class RecordingForegroundService extends Service {
                                 while (!stopRequested && pauseRequested) pauseLock.wait(250L);
                             }
                             if (stopRequested) break;
+                            if (availableStorageBytes(directory) < MIN_CONTINUE_STORAGE_BYTES)
+                                throw new IOException("Phone storage is almost full. Recording stopped to protect the captured audio.");
                             recorder.startRecording();
                             if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
                                 throw new IOException("Microphone could not resume.");
@@ -181,6 +199,11 @@ public class RecordingForegroundService extends Service {
                             elapsedSeconds = rawFile.length() / (SAMPLE_RATE * 2L);
                             long now = System.nanoTime();
                             // Periodic durable checkpoints limit data loss if Android kills the process.
+                            if (now - lastStorageCheck >= 5_000_000_000L) {
+                                lastStorageCheck = now;
+                                if (availableStorageBytes(directory) < MIN_CONTINUE_STORAGE_BYTES)
+                                    throw new IOException("Phone storage is almost full. Recording stopped to protect the captured audio.");
+                            }
                             if (now - lastDiskSync >= 5_000_000_000L) {
                                 rawOut.flush();
                                 rawOut.getFD().sync();
@@ -230,7 +253,7 @@ public class RecordingForegroundService extends Service {
                         finishWav(rawFile, recoveredFile);
                         recovered = recoveredFile.exists() && recoveredFile.length() > 44L;
                         if (recovered) broadcast("SAVED",
-                                "Microphone was interrupted. Captured audio was recovered.",
+                                "Recording stopped safely. Captured audio was recovered. " + error.getMessage(),
                                 Math.max(0L, (recoveredFile.length() - 44L) / (SAMPLE_RATE * 2L)),
                                 recoveredFile.getAbsolutePath());
                     }
