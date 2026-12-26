@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     private Runnable playbackUpdater;
     private boolean userSeekingPlayback = false;
     private LinearLayout clipsContainer;
+    private TextView clipStorageInfo;
     private File pendingExportFile;
     private SeekBar warmthBar, brightnessBar;
     private TextView permissionStatus;
@@ -362,6 +363,11 @@ public class MainActivity extends Activity {
         Button refresh = button("REFRESH CLIPS");
         root.addView(refresh);
         refresh.setOnClickListener(v -> refreshClipLibrary());
+        clipStorageInfo = new TextView(this);
+        clipStorageInfo.setTextColor(Color.rgb(190,177,194));
+        clipStorageInfo.setTextSize(11);
+        clipStorageInfo.setPadding(dp(2), dp(5), dp(2), dp(5));
+        root.addView(clipStorageInfo);
         clipsContainer = new LinearLayout(this);
         clipsContainer.setOrientation(LinearLayout.VERTICAL);
         root.addView(clipsContainer);
@@ -1268,6 +1274,16 @@ public class MainActivity extends Activity {
             String lower = name.toLowerCase(Locale.US);
             return lower.endsWith(".wav") || lower.endsWith(".mp3");
         });
+        long clipBytes = 0L;
+        int clipCount = clips == null ? 0 : clips.length;
+        if (clips != null) for (File item : clips) clipBytes += item.length();
+        long freeBytes = dir == null ? 0L : dir.getFreeSpace();
+        if (clipStorageInfo != null) {
+            clipStorageInfo.setText(clipCount + " CLIPS  •  " + readableSize(clipBytes) +
+                    " USED  •  " + (dir == null ? "Storage unavailable" : readableSize(freeBytes) + " FREE"));
+            clipStorageInfo.setTextColor(freeBytes > 0L && freeBytes < 100L * 1024L * 1024L
+                    ? Color.rgb(235,166,112) : Color.rgb(190,177,194));
+        }
         if (clips == null || clips.length == 0) {
             TextView empty = new TextView(this);
             empty.setText("No saved clips yet. Record your first voice clip.");
