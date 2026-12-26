@@ -6,7 +6,7 @@ on:
     paths:
       - ".github/workflows/urdu-asr-model-audit.yml"
       - "tools/resolve_hf_snapshot.py"
-      - "tests/test_resolve_hf_snapshot.py"
+      - "tests/test_resolve_hf_snapshot.py"\n      - "examples/urdu-asr-pack/manifest.template.json"\n      - "tools/urdu_asr_pack_audit.py"
   workflow_dispatch:
     inputs:
       revision:
@@ -39,7 +39,7 @@ jobs:
             --output-dir "$RUNNER_TEMP/indic-lekhan-snapshot" \
             --output-json model-snapshot-report.json
 
-      - name: Upload fingerprint report only (not model weights)
+      - name: Audit downloaded assets against the pinned model-pack manifest\n        run: |\n          cp examples/urdu-asr-pack/manifest.template.json "$RUNNER_TEMP/indic-lekhan-snapshot/manifest.json"\n          python tools/urdu_asr_pack_audit.py "$RUNNER_TEMP/indic-lekhan-snapshot/manifest.json"\n\n      - name: Upload fingerprint report only (not model weights)
         uses: actions/upload-artifact@v4
         with:
           name: indic-lekhan-snapshot-fingerprint
