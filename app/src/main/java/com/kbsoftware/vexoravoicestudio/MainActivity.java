@@ -857,7 +857,9 @@ public class MainActivity extends Activity {
                         }
                     }
                 } catch (Exception recoveryError) {
-                    setStatus("Audio recovery could not be completed: " + recoveryError.getMessage());
+                    final String recoveryMessage = recoveryError.getMessage();
+                    runOnUiThread(() -> setStatus("Audio recovery could not be completed: " +
+                            (recoveryMessage == null ? "Unknown recovery error" : recoveryMessage)));
                 }
                 if (!recovered) {
                     targetWav.delete();
@@ -1042,11 +1044,6 @@ public class MainActivity extends Activity {
             player.setDataSource(selectedFile.getAbsolutePath());
             player.setOnPreparedListener(mp -> { mp.start(); setStatus("Playing last recording."); });
             player.setOnCompletionListener(mp -> setStatus("Playback complete."));
-            player.setOnInfoListener((mp, what, extra) -> {
-                if (what == MediaPlayer.MEDIA_INFO_AUDIO_RENDERING_START)
-                    setStatus("Playing: " + selectedFile.getName());
-                return false;
-            });
             player.setOnErrorListener((mp, what, extra) -> { setStatus("Playback failed. Please record again."); return true; });
             player.prepareAsync();
             setStatus("Preparing playback…");
