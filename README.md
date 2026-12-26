@@ -48,4 +48,4 @@ Private Android voice utility with offline-first fallback and explicitly enabled
 Open the project root in Code on the Go, allow Gradle sync, then build the debug APK using the Gradle task assembleDebug.
 
 ## Privacy
-Audio is stored locally in the app's external files directory. No server, account, analytics, or paid API is required by this foundation.
+Recordings and generated MP3/WAV clips are stored locally in the app's external files directory. Offline mode needs no account or network. If Online AI mode is explicitly configured and used, the entered text is sent over HTTPS to Microsoft Azure Speech; no audio recording is uploaded by the current cloud TTS feature. The app has no VEXORA-owned server or analytics.
