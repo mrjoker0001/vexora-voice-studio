@@ -49,7 +49,6 @@ public class MainActivity extends Activity {
     private static final int REQ_NOTIFICATIONS = 74;
     private boolean pendingRecordAfterNotificationPrompt = false;
     private boolean allowRecordWithoutNotificationForNextStart = false;
-    private File rawFile;
     private TextToSpeech tts;
     private EditText textInput;
     private SeekBar pitchBar, speedBar;
@@ -60,10 +59,7 @@ public class MainActivity extends Activity {
     private TextView recordingElapsed;
     private ProgressBar recordingMeter;
     private volatile boolean recordingPaused = false;
-    private volatile boolean pauseApplied = false;
-    private final Object recordingPauseLock = new Object();
-    private Thread recordThread;
-    private volatile AudioRecord activeRecorder;
+    private android.content.BroadcastReceiver recordingReceiver;
     private File wavFile;
     private MediaPlayer player;
     private SeekBar playbackSeekBar;
@@ -1071,56 +1067,9 @@ public class MainActivity extends Activity {
         return String.format(Locale.US, "%02d:%02d", minutes, seconds);
     }
 
-    private void toggleRecordingPause() {
-        if (!recording) return;
-        if (!recordingPaused) {
-            recordingPaused = true;
-            if (pauseRecordButton != null) {
-                pauseRecordButton.setText("PAUSING…");
-                pauseRecordButton.setEnabled(false);
-            }
-            setStatus("Pausing microphone safely…");
-        } else {
-            if (!pauseApplied) return;
-            recordingPaused = false;
-            pauseApplied = false;
-            if (pauseRecordButton != null) {
-                pauseRecordButton.setText("RESUMING…");
-                pauseRecordButton.setEnabled(false);
-            }
-            synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
-            setStatus("Resuming the same recording session…");
-        }
-    }
-
-    private void stopRecording() {
-        recording = false;
-        recordingPaused = false;
-        pauseApplied = false;
-        synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
-        if (recordButton != null) {
-            recordButton.setText("SAVING RECORDING…");
-            recordButton.setEnabled(false);
-        }
-        if (pauseRecordButton != null) {
-            pauseRecordButton.setText("HOLD RECORDING");
-            pauseRecordButton.setEnabled(false);
-        }
-        AudioRecord rec = activeRecorder;
-        if (rec != null && rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
-            // A blocking read will return naturally; do not release the recorder from the UI thread.
-            setStatus("Stopping microphone and saving your clip…");
-        } else {
-            setStatus("Closing microphone…");
-        }
-    }
-
     @Override protected void onDestroy() {
         waveformExecutor.shutdownNow();
-        recording = false;
-        recordingPaused = false;
-        pauseApplied = false;
-        synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
+        if (recordingReceiver != null) { try { unregisterReceiver(recordingReceiver); } catch (Exception ignored) {} recordingReceiver = null; }
         if (tts != null) {
             try { tts.stop(); } catch (Exception ignored) {}
             try { tts.shutdown(); } catch (Exception ignored) {}
