@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private Button recordButton;
     private Button pauseRecordButton;
     private volatile boolean recordingPaused = false;
+    private volatile boolean pauseApplied = false;
     private final Object recordingPauseLock = new Object();
     private Thread recordThread;
     private volatile AudioRecord activeRecorder;
@@ -682,6 +683,14 @@ public class MainActivity extends Activity {
                     while (recording) {
                         if (recordingPaused) {
                             if (rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) rec.stop();
+                            pauseApplied = true;
+                            runOnUiThread(() -> {
+                                if (recordingPaused && pauseRecordButton != null) {
+                                    pauseRecordButton.setText("RESUME RECORDING");
+                                    pauseRecordButton.setEnabled(true);
+                                }
+                                setStatus("Recording held. Press RESUME to continue this same clip.");
+                            });
                             synchronized (recordingPauseLock) {
                                 while (recording && recordingPaused) recordingPauseLock.wait();
                             }
@@ -689,7 +698,14 @@ public class MainActivity extends Activity {
                             rec.startRecording();
                             if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
                                 throw new IOException("Microphone could not resume the paused recording");
-                            runOnUiThread(() -> setStatus("Recording resumed in the same session."));
+                            pauseApplied = false;
+                            runOnUiThread(() -> {
+                                if (pauseRecordButton != null) {
+                                    pauseRecordButton.setText("HOLD RECORDING");
+                                    pauseRecordButton.setEnabled(true);
+                                }
+                                setStatus("Recording resumed in the same session.");
+                            });
                             continue;
                         }
                         int n = rec.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
@@ -721,6 +737,7 @@ public class MainActivity extends Activity {
             } finally {
                 recording = false;
                 recordingPaused = false;
+                pauseApplied = false;
                 synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
                 runOnUiThread(() -> {
                     if (recordButton != null) {
@@ -744,13 +761,21 @@ public class MainActivity extends Activity {
 
     private void toggleRecordingPause() {
         if (!recording) return;
-        recordingPaused = !recordingPaused;
-        if (pauseRecordButton != null) {
-            pauseRecordButton.setText(recordingPaused ? "RESUME RECORDING" : "HOLD RECORDING");
-        }
-        if (recordingPaused) {
-            setStatus("Holding recording… captured audio is paused; your current session is kept.");
+        if (!recordingPaused) {
+            recordingPaused = true;
+            if (pauseRecordButton != null) {
+                pauseRecordButton.setText("PAUSING…");
+                pauseRecordButton.setEnabled(false);
+            }
+            setStatus("Pausing microphone safely…");
         } else {
+            if (!pauseApplied) return;
+            recordingPaused = false;
+            pauseApplied = false;
+            if (pauseRecordButton != null) {
+                pauseRecordButton.setText("RESUMING…");
+                pauseRecordButton.setEnabled(false);
+            }
             synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
             setStatus("Resuming the same recording session…");
         }
@@ -759,6 +784,7 @@ public class MainActivity extends Activity {
     private void stopRecording() {
         recording = false;
         recordingPaused = false;
+        pauseApplied = false;
         synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
         if (recordButton != null) {
             recordButton.setText("SAVING RECORDING…");
@@ -780,6 +806,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         recording = false;
         recordingPaused = false;
+        pauseApplied = false;
         synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
         if (tts != null) {
             try { tts.stop(); } catch (Exception ignored) {}
