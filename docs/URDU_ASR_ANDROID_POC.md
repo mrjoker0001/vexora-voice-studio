@@ -107,3 +107,17 @@ The first POC should use one recording at a time and a one-thread CPU recognizer
 ## Current status update (2026-12-27)
 
 The repository's current production recorder remains 44.1 kHz mono PCM16. No resampler, sherpa-onnx dependency, model weights, or ASR screen has been integrated. This section is an implementation contract, not evidence that the adapter exists or has passed tests.
+
+## sherpa-onnx version reconciliation (2026-12-27)
+
+The official Java Android documentation page still shows the JitPack coordinate `com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.5`, while the upstream Android Java demo's current `app/build.gradle` and top-level build file show version `v2.0.4`. The current upstream Java demo uses Android Gradle Plugin 8.7.3 and Java 17, which is close to this repository's AGP 8.7.3 / Java 17 CI setup. The upstream Wear OS demo also uses `v1.13.8`, so the Java guide and demo are not synchronized.
+
+Decision: use `v2.0.4` as the first isolated dependency-build candidate because it is what the current upstream Java Android demo declares. Do not treat this as a production dependency approval. The next spike must compile a minimal Java Android project against that exact coordinate, verify that the AAR supplies the expected native ABIs, and instantiate the Java recognizer API. If JitPack resolution or native loading fails, compare `v1.13.8` as a separate pinned candidate. Do not mix Java classes, AARs, JNI libraries, or model config examples across versions.
+
+Upstream references checked:
+- https://k2-fsa.github.io/sherpa/onnx/java-api/android.html (documentation page currently says v1.13.5)
+- https://github.com/k2-fsa/sherpa-onnx/tree/master/android/SherpaOnnxJavaDemo (current Java Android demo)
+- https://github.com/k2-fsa/sherpa-onnx/blob/master/android/SherpaOnnxJavaDemo/app/build.gradle (current demo dependency v2.0.4)
+- https://github.com/k2-fsa/sherpa-onnx/blob/master/android/SherpaOnnxSimulateStreamingAsrWearOs/app/build.gradle.kts (Wear OS sample v1.13.8)
+
+This version reconciliation is research only. The production app's `:app` module remains unchanged and has no sherpa-onnx dependency.
