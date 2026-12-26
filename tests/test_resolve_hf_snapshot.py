@@ -32,7 +32,7 @@ class ResolveHfSnapshotTests(unittest.TestCase):
         )
         self.assertEqual([item["size_bytes"] for item in report["files"]], [123, 124, 125, 126, 127])
         self.assertEqual(len(report["files"][0]["sha256"]), 64)
-        self.assertIn(self.commit, fetch.call_args.args[0])
+        self.assertEqual(download.call_count, len(resolve_hf_snapshot.REQUIRED_FILES))
 
     @patch("tools.resolve_hf_snapshot.fetch_json")
     def test_rejects_unpinned_or_invalid_commit(self, fetch):
