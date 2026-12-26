@@ -50,6 +50,8 @@ Private Android voice utility with offline-first fallback and explicitly enabled
 - The recording notification can be hidden if notification permission is denied, depending on Android version; the foreground service may still be visible in Android's active-app/task controls.
 - VEXORA cannot grant WhatsApp/other apps' permissions or inject audio into their call microphone; ordinary third-party apps cannot override those protected call-audio routes.
 - Advanced pitch-preserving time stretch, formant controls, voice conversion, and real-time processing are not implemented yet.
+- Genuine offline male-to-female conversion is under research as a separate RVC pipeline. No compatible Pakistani Urdu female RVC voice model is currently bundled or selectable; do not mistake TTS or EQ for conversion.
+- Aegis is being evaluated only as a separate Pakistani Urdu female TTS model. It cannot convert existing recordings. See [Urdu voice pipeline research](docs/URDU_VOICE_PIPELINE_RESEARCH.md) for model provenance, licensing, device gates, and current blockers.
 - Android does not generally allow an ordinary app to replace the microphone input of WhatsApp or another app without privileged/system-level audio routing. No such capability is promised.
 
 
