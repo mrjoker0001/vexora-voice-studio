@@ -524,8 +524,12 @@ public class MainActivity extends Activity {
             try {
                 String key = decryptCloudKey(encryptedKey);
                 String escaped = escapeXml(text);
+                int ratePercent = Math.round((0.65f + (speedBar.getProgress() / 100f) * 0.75f) * 100f);
+                float pitchSemitones = (pitchBar.getProgress() - 50) / 10.0f;
+                String pitchValue = String.format(Locale.US, "%+.1fst", pitchSemitones);
                 String ssml = "<speak version='1.0' xml:lang='ur-PK'><voice name='ur-PK-UzmaNeural'>" +
-                        escaped + "</voice></speak>";
+                        "<prosody rate='" + ratePercent + "%' pitch='" + pitchValue + "'>" +
+                        escaped + "</prosody></voice></speak>";
                 URL url = new URL("https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1");
                 HttpURLConnection connection = (HttpURLConnection)url.openConnection();
                 connection.setRequestMethod("POST");
