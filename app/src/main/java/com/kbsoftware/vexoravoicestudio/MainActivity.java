@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private static final int REQ_BATCH_EXPORT = 73;
     private static final int REQ_NOTIFICATIONS = 74;
     private boolean pendingRecordAfterNotificationPrompt = false;
+    private boolean allowRecordWithoutNotificationForNextStart = false;
     private File rawFile;
     private TextToSpeech tts;
     private EditText textInput;
@@ -885,17 +886,24 @@ public class MainActivity extends Activity {
         }
         if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Recording notification")
-                .setMessage("Allow notifications so Android can show the active recording status and its STOP & SAVE control. If you decline, VEXORA can still attempt to record, but Android may hide the notification.")
-                .setNegativeButton("CONTINUE WITHOUT", (dialog, which) -> setStatus("Continuing without notification permission."))
-                .setPositiveButton("ALLOW NOTIFICATIONS", (dialog, which) -> {
-                    pendingRecordAfterNotificationPrompt = true;
-                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
-                })
-                .setOnCancelListener(dialog -> setStatus("Notification permission was not requested."))
-                .show();
-            return;
+            if (allowRecordWithoutNotificationForNextStart) {
+                allowRecordWithoutNotificationForNextStart = false;
+            } else {
+                new android.app.AlertDialog.Builder(this)
+                    .setTitle("Recording notification")
+                    .setMessage("Allow notifications so Android can show the active recording status and its STOP & SAVE control. If you decline, VEXORA can still attempt to record, but Android may hide the notification.")
+                    .setNegativeButton("CONTINUE WITHOUT", (dialog, which) -> {
+                        allowRecordWithoutNotificationForNextStart = true;
+                        startRecording();
+                    })
+                    .setPositiveButton("ALLOW NOTIFICATIONS", (dialog, which) -> {
+                        pendingRecordAfterNotificationPrompt = true;
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+                    })
+                    .setOnCancelListener(dialog -> setStatus("Recording was not started. Tap START RECORDING when ready."))
+                    .show();
+                return;
+            }
         }
         int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING);
         if (min <= 0) { setStatus("Microphone initialization failed. Audio format is unsupported."); return; }
@@ -2009,6 +2017,7 @@ public class MainActivity extends Activity {
                     grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (pendingRecordAfterNotificationPrompt) {
                 pendingRecordAfterNotificationPrompt = false;
+                allowRecordWithoutNotificationForNextStart = true;
                 startRecording();
             }
             setStatus(granted
