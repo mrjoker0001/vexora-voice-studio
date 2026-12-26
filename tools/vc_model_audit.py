@@ -65,7 +65,15 @@ def audit_manifest(manifest_path: Path, require_device_validation: bool = False)
             errors.append(f"{prefix}.path must be a non-empty relative path")
             continue
         posix = PurePosixPath(rel)
-        if posix.is_absolute() or ".." in posix.parts or "\\\\" in rel:
+        pack_root = manifest_path.parent.resolve()
+        asset_path = manifest_path.parent.joinpath(*posix.parts)
+        try:
+            resolved_asset = asset_path.resolve()
+            resolved_asset.relative_to(pack_root)
+        except (OSError, ValueError):
+            errors.append(f"{prefix}.path must remain inside the model-pack directory")
+            continue
+        if posix.is_absolute() or not posix.parts or ".." in posix.parts or "\\" in rel or ":" in posix.parts[0]:
             errors.append(f"{prefix}.path must not escape the model-pack directory")
             continue
         digest = asset.get("sha256")
@@ -76,14 +84,13 @@ def audit_manifest(manifest_path: Path, require_device_validation: bool = False)
         if not isinstance(expected_size, int) or isinstance(expected_size, bool) or expected_size <= 0:
             errors.append(f"{prefix}.bytes must be a positive integer")
             continue
-        asset_path = manifest_path.parent.joinpath(*posix.parts)
-        if not asset_path.is_file():
+        if not resolved_asset.is_file():
             errors.append(f"{prefix} file is missing: {rel}")
             continue
-        if asset_path.stat().st_size != expected_size:
-            errors.append(f"{prefix} size mismatch: expected {expected_size}, got {asset_path.stat().st_size}")
+        if resolved_asset.stat().st_size != expected_size:
+            errors.append(f"{prefix} size mismatch: expected {expected_size}, got {resolved_asset.stat().st_size}")
             continue
-        if hashlib.sha256(asset_path.read_bytes()).hexdigest() != digest:
+        if hashlib.sha256(resolved_asset.read_bytes()).hexdigest() != digest:
             errors.append(f"{prefix} SHA-256 mismatch: {rel}")
     missing_roles = sorted(REQUIRED_ROLES - present_roles)
     if missing_roles:
