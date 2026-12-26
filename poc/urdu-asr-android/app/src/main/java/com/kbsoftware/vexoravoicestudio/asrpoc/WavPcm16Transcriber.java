@@ -68,7 +68,7 @@ public final class WavPcm16Transcriber {
         int bitsPerSample = -1;
         int audioFormat = -1;
         boolean foundData = false;
-        OnlineStream stream = recognizer.createStream();
+        OnlineStream stream = recognizer.createStream("");
         long totalFrames = 0L;
 
         try {
