@@ -456,13 +456,23 @@ public class MainActivity extends Activity {
             .setMessage("This removes the encrypted Azure key and region saved on this phone and switches VEXORA back to offline mode. It does not cancel or change anything in your Microsoft account.")
             .setNegativeButton("KEEP CONFIGURATION", null)
             .setPositiveButton("DISCONNECT & DELETE", (dialog, which) -> {
+                boolean encryptionKeyDeleted = true;
+                try {
+                    KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+                    store.load(null);
+                    if (store.containsAlias(KEY_ALIAS)) store.deleteEntry(KEY_ALIAS);
+                } catch (Exception e) {
+                    encryptionKeyDeleted = false;
+                }
                 preferences.edit()
                     .remove("azure_key_enc")
                     .remove("azure_region")
                     .putBoolean("cloud_tts_enabled", false)
                     .apply();
                 if (engineModeSpinner != null) engineModeSpinner.setSelection(0);
-                setStatus("Azure configuration deleted from this phone. Offline mode is active.");
+                setStatus(encryptionKeyDeleted
+                    ? "Azure settings and local encryption key deleted. Offline mode is active."
+                    : "Azure disconnected and saved settings cleared, but Android could not remove the local encryption key.");
             })
             .show();
     }
