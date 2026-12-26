@@ -440,10 +440,17 @@ public class MainActivity extends Activity {
         libraryNote.setTextColor(Color.LTGRAY);
         libraryNote.setTextSize(12);
         root.addView(libraryNote);
+        section(root, "TONE SHAPING  •  EQ");
         warmthBar = slider(root, "Warmth  (left: less  •  right: more)", 50, 0, 100);
         brightnessBar = slider(root, "Brightness  (left: softer  •  right: brighter)", 50, 0, 100);
         bindPersistentSlider(warmthBar, "effect_warmth", 50);
         bindPersistentSlider(brightnessBar, "effect_brightness", 50);
+        TextView toneLimitNote = new TextView(this);
+        toneLimitNote.setText("These controls adjust tonal balance only. They do not convert a male voice into a female voice or change speaker identity.");
+        toneLimitNote.setTextColor(Color.GRAY);
+        toneLimitNote.setTextSize(11);
+        toneLimitNote.setPadding(dp(2), dp(6), dp(2), dp(4));
+        root.addView(toneLimitNote);
         addGap(root, 20);
         section(root, "04  PERMISSIONS & CALL SETTINGS");
         permissionStatus = new TextView(this);
