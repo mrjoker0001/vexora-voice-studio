@@ -121,3 +121,29 @@ Upstream references checked:
 - https://github.com/k2-fsa/sherpa-onnx/blob/master/android/SherpaOnnxSimulateStreamingAsrWearOs/app/build.gradle.kts (Wear OS sample v1.13.8)
 
 This version reconciliation is research only. The production app's `:app` module remains unchanged and has no sherpa-onnx dependency.
+
+## Isolated dependency POC result (2026-12-27)
+
+GitHub Actions run #161 passed all three jobs. The isolated POC APK compiled
+against sherpa-onnx Java v2.0.4 and passed a ZIP integrity/native-library
+presence audit. The APK contains these native libraries for each ABI:
+
+- `arm64-v8a`: `libonnxruntime.so`, `libsherpa-onnx-c-api.so`,
+  `libsherpa-onnx-cxx-api.so`, `libsherpa-onnx-jni.so`
+- `armeabi-v7a`: same four libraries
+- `x86` and `x86_64`: same four libraries
+
+This proves the AAR packages native libraries for the target 64-bit ARM ABI.
+It does not prove the JNI library loads on the Galaxy A17 or that any model
+can be initialized. The POC Activity now explicitly initializes the
+`OnlineRecognizer` Java class and displays whether its static JNI loader
+succeeds. That runtime result can only be established by installing and
+opening the POC on a physical device (or a compatible emulator); CI only
+compiles and audits the APK.
+
+POC build record:
+- https://github.com/mrjoker0001/vexora-voice-studio/actions/runs/52002291521
+- Commit audited: `c46ad055c095c091ed0e6426db5a274ba43fa4ee`
+
+The production application still has no sherpa-onnx dependency and no Urdu
+ASR model bundled or downloaded.
