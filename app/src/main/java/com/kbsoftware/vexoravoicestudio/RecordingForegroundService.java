@@ -12,11 +12,13 @@ import android.os.IBinder;
 public class RecordingForegroundService extends Service {
     public static final String ACTION_STOP = "com.kbsoftware.vexoravoicestudio.STOP_RECORDING";
     public static volatile boolean stopRequested = false;
+    public static volatile boolean isActive = false;
     private static final String CHANNEL_ID = "vexora_recording";
     private static final int NOTIFICATION_ID = 4107;
 
     @Override public void onCreate() {
         super.onCreate();
+        isActive = true;
         createNotificationChannel();
     }
 
@@ -53,9 +55,13 @@ public class RecordingForegroundService extends Service {
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent openPending = PendingIntent.getActivity(this, 4109, openIntent, pendingFlags);
         builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentTitle("VEXORA VOICE STUDIO")
                 .setContentText(message)
+                .setContentIntent(openPending)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -71,6 +77,7 @@ public class RecordingForegroundService extends Service {
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override public void onDestroy() {
+        isActive = false;
         stopRequested = false;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             stopForeground(STOP_FOREGROUND_REMOVE);
