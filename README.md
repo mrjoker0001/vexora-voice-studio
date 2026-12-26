@@ -14,7 +14,11 @@ Private Android voice utility with offline-first fallback and explicitly enabled
 - Azure Speech region and key configuration is user-entered; the key is encrypted with an Android Keystore AES-GCM key before being saved locally.
 - Cloud speech is requested only when the user selects Online AI mode and taps Generate; returned MP3 audio is saved in the local clips library and can be played/exported.
 - Speech pitch and rate controls.
-- Microphone permission and local PCM/WAV recording prototype.
+- Microphone permission and local PCM/WAV recording through an Android microphone foreground service.
+- Hold/resume continues writing into the same recording session and WAV file; it does not create separate clips.
+- Recording service can remain active when the Activity is closed or recreated; reopening the app reconnects to the service's current recording/held state.
+- Persistent recording notification provides HOLD/RESUME and STOP & SAVE actions while the service is active.
+- Live recording elapsed-time and microphone-level updates are sent from the service to the app UI.
 - Local recording playback.
 - Local Voice Clips Library: timestamped multi-clip storage, per-clip playback, rename, delete confirmation, and export.
 - Offline warmth and brightness tone filters for saved mono PCM16 WAV clips; processed audio is saved as a separate file and never overwrites the source.
@@ -24,7 +28,8 @@ Private Android voice utility with offline-first fallback and explicitly enabled
 - Voice selection prioritizes an installed Urdu (Pakistan) offline voice, then other Urdu voices, then other available offline voices.
 - Permissions panel shows VEXORA microphone permission status and opens Android's VEXORA app-permission settings page.
 - The newest saved clip is selected as the default playback/export target after reopening the app.
-- Streaming recording writes to a temporary file instead of keeping the entire recording in RAM.
+- Streaming recording writes to a temporary file instead of keeping the entire recording in RAM; completed recordings are finalized as WAV files.
+- Interrupted temporary recordings are checked and recovered when the app next opens, where possible.
 - WAV finalization and user-selected WAV export through Android's document picker.
 - Dark native Android interface.
 
@@ -40,7 +45,9 @@ Private Android voice utility with offline-first fallback and explicitly enabled
 - The voice profile selector filters out TTS voices marked as requiring a network connection. If the engine reports no offline voices, install offline voice data in Android Text-to-speech settings.
 - Pitch/rate controls affect TTS output; they do not create a new speaker identity.
 - These initial warmth/brightness filters are basic tonal EQ effects, not voice conversion, formant shifting, or a new speaker identity.
-- Android requires the user to grant each app's permissions. VEXORA cannot grant WhatsApp/other apps' permissions or inject audio into their call microphone; ordinary third-party apps cannot override those protected call-audio routes.
+- Android requires the user to grant each app's permissions. Microphone foreground-service behavior is subject to Android version, device firmware, and manufacturer background/battery policies. Samsung battery optimization may still affect long background sessions; physical-device testing is required before relying on unattended recording.
+- The recording notification can be hidden if notification permission is denied, depending on Android version; the foreground service may still be visible in Android's active-app/task controls.
+- VEXORA cannot grant WhatsApp/other apps' permissions or inject audio into their call microphone; ordinary third-party apps cannot override those protected call-audio routes.
 - Advanced pitch-preserving time stretch, formant controls, voice conversion, and real-time processing are not implemented yet.
 - Android does not generally allow an ordinary app to replace the microphone input of WhatsApp or another app without privileged/system-level audio routing. No such capability is promised.
 
