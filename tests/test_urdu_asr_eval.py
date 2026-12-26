@@ -19,6 +19,11 @@ class UrduAsrEvalTests(unittest.TestCase):
         self.assertEqual(result["deletions"], 1)
         self.assertEqual(result["insertions"], 0)
 
+    def test_all_words_deleted_are_deletions(self):
+        result = score("ایک دو تین", "", "word")
+        self.assertEqual(result["deletions"], 3)
+        self.assertEqual(result["substitutions"], 0)
+
     def test_character_error_ignores_spaces(self):
         result = score("آپ کیسے ہیں", "آپکیسے ہیں", "char")
         self.assertEqual(result["rate"], 0)
