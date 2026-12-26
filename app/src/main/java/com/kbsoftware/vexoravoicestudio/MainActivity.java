@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
     private final ExecutorService waveformExecutor = Executors.newSingleThreadExecutor();
     private LinearLayout clipsContainer;
     private EditText clipSearchInput;
-    private boolean clipsOldestFirst = false;
+    private int clipSortMode = 0;
     private final java.util.Set<String> selectedClipPaths = new java.util.HashSet<>();
     private TextView clipStorageInfo;
     private File pendingExportFile;
@@ -387,8 +387,10 @@ public class MainActivity extends Activity {
         Button sortClips = button("SORT: NEWEST FIRST");
         root.addView(sortClips);
         sortClips.setOnClickListener(v -> {
-            clipsOldestFirst = !clipsOldestFirst;
-            sortClips.setText(clipsOldestFirst ? "SORT: OLDEST FIRST" : "SORT: NEWEST FIRST");
+            clipSortMode = (clipSortMode + 1) % 4;
+            String[] labels = {"SORT: NEWEST FIRST", "SORT: OLDEST FIRST",
+                    "SORT: NAME A–Z", "SORT: LARGEST FIRST"};
+            sortClips.setText(labels[clipSortMode]);
             refreshClipLibrary();
         });
         Button exportSelected = button("EXPORT SELECTED AS ZIP");
@@ -1365,9 +1367,14 @@ public class MainActivity extends Activity {
             clipsContainer.addView(empty);
             return;
         }
-        java.util.Arrays.sort(clips, (a, b) -> clipsOldestFirst
-                ? Long.compare(a.lastModified(), b.lastModified())
-                : Long.compare(b.lastModified(), a.lastModified()));
+        java.util.Arrays.sort(clips, (a, b) -> {
+            switch (clipSortMode) {
+                case 1: return Long.compare(a.lastModified(), b.lastModified());
+                case 2: return a.getName().compareToIgnoreCase(b.getName());
+                case 3: return Long.compare(b.length(), a.length());
+                default: return Long.compare(b.lastModified(), a.lastModified());
+            }
+        });
         String query = clipSearchInput == null ? "" :
                 clipSearchInput.getText().toString().trim().toLowerCase(Locale.US);
         List<File> visibleClips = new ArrayList<>();
