@@ -2017,7 +2017,7 @@ public class MainActivity extends Activity {
                     grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (pendingRecordAfterNotificationPrompt) {
                 pendingRecordAfterNotificationPrompt = false;
-                allowRecordWithoutNotificationForNextStart = true;
+                allowRecordWithoutNotificationForNextStart = !granted;
                 startRecording();
             }
             setStatus(granted
