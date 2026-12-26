@@ -483,6 +483,9 @@ public class MainActivity extends Activity {
         Button appSettings = button("OPEN VEXORA APP PERMISSIONS");
         root.addView(appSettings);
         appSettings.setOnClickListener(v -> openAppPermissionSettings());
+        Button batterySettings = button("OPEN BATTERY OPTIMIZATION SETTINGS");
+        root.addView(batterySettings);
+        batterySettings.setOnClickListener(v -> openBatteryOptimizationSettings());
         TextView callNote = new TextView(this);
         callNote.setText("Call compatibility: Android does not let an ordinary app grant permissions to WhatsApp/other apps or replace their call microphone. This panel can open VEXORA's own Android permission page. Other apps' permissions must be enabled by you in Android Settings.");
         callNote.setTextColor(Color.GRAY);
@@ -692,6 +695,21 @@ public class MainActivity extends Activity {
         Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + getPackageName()));
         startActivity(intent);
+    }
+
+    private void openBatteryOptimizationSettings() {
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Background recording reliability")
+            .setMessage("Some Android and Samsung battery settings can stop long background recordings. In the next screen, find VEXORA and choose an unrestricted or not-optimized option if your phone offers it. This is optional and does not guarantee uninterrupted recording.")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("OPEN SETTINGS", (dialog, which) -> {
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                } catch (Exception error) {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); }
+                    catch (Exception ignored) { setStatus("Could not open Android battery settings."); }
+                }
+            }).show();
     }
 
     private void updatePermissionStatus() {
