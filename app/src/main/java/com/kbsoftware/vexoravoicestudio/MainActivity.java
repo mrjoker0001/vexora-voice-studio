@@ -1299,6 +1299,21 @@ public class MainActivity extends Activity {
             info.setTextSize(11);
             info.setPadding(0, dp(3), 0, dp(5));
             card.addView(info);
+            if (clip.getName().toLowerCase(Locale.US).endsWith(".wav")) {
+                WaveformPreview waveform = new WaveformPreview(this);
+                LinearLayout.LayoutParams waveParams = new LinearLayout.LayoutParams(-1, dp(54));
+                waveParams.topMargin = dp(5);
+                waveParams.bottomMargin = dp(7);
+                card.addView(waveform, waveParams);
+                loadWaveform(clip, waveform);
+            } else {
+                TextView waveformNote = new TextView(this);
+                waveformNote.setText("MP3 AUDIO  •  waveform preview unavailable");
+                waveformNote.setTextColor(Color.rgb(174,160,176));
+                waveformNote.setTextSize(9);
+                waveformNote.setPadding(0, dp(4), 0, dp(9));
+                card.addView(waveformNote);
+            }
             LinearLayout actions = new LinearLayout(this);
             actions.setOrientation(LinearLayout.HORIZONTAL);
             card.addView(actions);
@@ -1311,6 +1326,85 @@ public class MainActivity extends Activity {
             addSmallAction(actions, "EXPORT", () -> exportRecording(clip));
             addSmallAction(actions, "RENAME", () -> renameClip(clip));
             addSmallAction(actions, "DELETE", () -> deleteClip(clip));
+        }
+    }
+
+    private void loadWaveform(File source, WaveformPreview target) {
+        new Thread(() -> {
+            int[] peaks = new int[72];
+            try (RandomAccessFile input = new RandomAccessFile(source, "r")) {
+                if (input.length() < 46L) throw new IOException("WAV is too short");
+                input.seek(44L);
+                long dataLength = input.length() - 44L;
+                long samples = dataLength / 2L;
+                if (samples < 1L) throw new IOException("WAV has no samples");
+                byte[] buffer = new byte[8192];
+                long processed = 0L;
+                int peakIndex = 0;
+                long bucketSize = Math.max(1L, (samples + peaks.length - 1L) / peaks.length);
+                long bucketRead = 0L;
+                int bucketPeak = 0;
+                int n;
+                while ((n = input.read(buffer)) != -1) {
+                    int usable = n & ~1;
+                    for (int i = 0; i < usable; i += 2) {
+                        int sample = (short) ((buffer[i] & 255) | (buffer[i + 1] << 8));
+                        int magnitude = Math.abs(sample == Short.MIN_VALUE ? 32767 : sample);
+                        if (magnitude > bucketPeak) bucketPeak = magnitude;
+                        bucketRead++;
+                        processed++;
+                        if (bucketRead >= bucketSize && peakIndex < peaks.length) {
+                            peaks[peakIndex++] = bucketPeak;
+                            bucketPeak = 0;
+                            bucketRead = 0L;
+                        }
+                    }
+                }
+                if (peakIndex < peaks.length && bucketRead > 0L) peaks[peakIndex] = bucketPeak;
+            } catch (Exception ignored) {
+                return;
+            }
+            int max = 1;
+            for (int peak : peaks) if (peak > max) max = peak;
+            for (int i = 0; i < peaks.length; i++)
+                peaks[i] = Math.max(3, (int) (peaks[i] * 100f / max));
+            target.post(() -> {
+                if (target.getTag() == source.getAbsolutePath()) target.setPeaks(peaks);
+            });
+        }, "VexoraWaveform").start();
+        target.setTag(source.getAbsolutePath());
+    }
+
+    private class WaveformPreview extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private int[] peaks;
+        WaveformPreview(android.content.Context context) {
+            super(context);
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
+        void setPeaks(int[] values) {
+            peaks = values;
+            invalidate();
+        }
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            float center = getHeight() / 2f;
+            float gap = dp(3);
+            int count = peaks == null ? 72 : peaks.length;
+            float barWidth = Math.max(dp(1), (getWidth() - gap * (count - 1)) / count);
+            paint.setColor(Color.rgb(104,82,105));
+            canvas.drawRoundRect(0, center - dp(1), getWidth(), center + dp(1), dp(2), dp(2), paint);
+            for (int i = 0; i < count; i++) {
+                float strength = peaks == null ? 8f : peaks[i] / 100f * (getHeight() * .88f);
+                if (peaks == null) strength = dp(5) + (i % 5) * dp(2);
+                float half = Math.max(dp(2), strength / 2f);
+                float left = i * (barWidth + gap);
+                paint.setColor(peaks == null
+                        ? Color.rgb(72,62,76)
+                        : Color.rgb(220,177,204));
+                canvas.drawRoundRect(left, center - half, left + barWidth, center + half,
+                        dp(2), dp(2), paint);
+            }
         }
     }
 
