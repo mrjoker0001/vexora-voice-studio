@@ -186,6 +186,77 @@ public class MainActivity extends Activity {
         }, "VexoraCrashRecovery").start();
     }
 
+    private void registerRecordingReceiver() {
+        recordingReceiver = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context context, Intent intent) {
+                String state = intent.getStringExtra(RecordingForegroundService.EXTRA_STATE);
+                String message = intent.getStringExtra(RecordingForegroundService.EXTRA_MESSAGE);
+                long seconds = intent.getLongExtra(RecordingForegroundService.EXTRA_SECONDS, 0L);
+                if (message != null) setStatus(message);
+                if (recordingElapsed != null) {
+                    String suffix = "  •  ";
+                    if ("RECORDING".equals(state) || "METER".equals(state))
+                        suffix += "RECORDING";
+                    else if ("PAUSED".equals(state)) suffix += "HELD";
+                    else if ("SAVED".equals(state)) suffix += "SAVED";
+                    else if ("STOPPING".equals(state)) suffix += "SAVING";
+                    else suffix += "STARTING";
+                    recordingElapsed.setText(formatRecordingTime(seconds) + suffix);
+                }
+                if ("METER".equals(state) && recordingMeter != null)
+                    recordingMeter.setProgress(intent.getIntExtra(RecordingForegroundService.EXTRA_LEVEL, 0));
+                if ("PAUSED".equals(state)) {
+                    recordingPaused = true;
+                    if (pauseRecordButton != null) {
+                        pauseRecordButton.setText("RESUME RECORDING");
+                        pauseRecordButton.setEnabled(true);
+                    }
+                    if (recordingMeter != null) recordingMeter.setProgress(0);
+                } else if ("RECORDING".equals(state)) {
+                    recording = true;
+                    recordingPaused = false;
+                    if (recordButton != null) {
+                        recordButton.setText("STOP & SAVE RECORDING");
+                        recordButton.setEnabled(true);
+                    }
+                    if (pauseRecordButton != null) {
+                        pauseRecordButton.setText("HOLD RECORDING");
+                        pauseRecordButton.setEnabled(true);
+                    }
+                } else if ("PAUSING".equals(state) || "RESUMING".equals(state)) {
+                    if (pauseRecordButton != null) pauseRecordButton.setEnabled(false);
+                } else if ("STOPPING".equals(state)) {
+                    recording = true;
+                    if (recordButton != null) {
+                        recordButton.setText("SAVING RECORDING…");
+                        recordButton.setEnabled(false);
+                    }
+                    if (pauseRecordButton != null) pauseRecordButton.setEnabled(false);
+                } else if ("SAVED".equals(state) || "ERROR".equals(state)) {
+                    recording = false;
+                    recordingPaused = false;
+                    String path = intent.getStringExtra(RecordingForegroundService.EXTRA_PATH);
+                    if (path != null) wavFile = new File(path);
+                    if (recordButton != null) {
+                        recordButton.setText("START RECORDING");
+                        recordButton.setEnabled(true);
+                    }
+                    if (pauseRecordButton != null) {
+                        pauseRecordButton.setText("HOLD RECORDING");
+                        pauseRecordButton.setEnabled(false);
+                    }
+                    if (recordingMeter != null) recordingMeter.setProgress(0);
+                    refreshClipLibrary();
+                }
+            }
+        };
+        android.content.IntentFilter filter =
+                new android.content.IntentFilter(RecordingForegroundService.ACTION_UPDATE);
+        if (Build.VERSION.SDK_INT >= 33)
+            registerReceiver(recordingReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(recordingReceiver, filter);
+    }
+
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
@@ -899,8 +970,8 @@ public class MainActivity extends Activity {
     }
 
     private void startRecording() {
-        if (recording || (recordThread != null && recordThread.isAlive())) {
-            setStatus("Previous recording is still closing. Please wait.");
+        if (recording) {
+            setStatus("A recording session is already active.");
             return;
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -914,7 +985,7 @@ public class MainActivity extends Activity {
             } else {
                 new android.app.AlertDialog.Builder(this)
                     .setTitle("Recording notification")
-                    .setMessage("Allow notifications so Android can show the active recording status and its STOP & SAVE control. If you decline, VEXORA can still attempt to record, but Android may hide the notification.")
+                    .setMessage("Allow notifications so Android can show recording status and STOP & SAVE. If you decline, Android may hide the notification.")
                     .setNegativeButton("CONTINUE WITHOUT", (dialog, which) -> {
                         allowRecordWithoutNotificationForNextStart = true;
                         startRecording();
@@ -928,191 +999,70 @@ public class MainActivity extends Activity {
                 return;
             }
         }
-        int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING);
-        if (min <= 0) { setStatus("Microphone initialization failed. Audio format is unsupported."); return; }
-        File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
-        if (musicDir == null || (!musicDir.exists() && !musicDir.mkdirs())) {
-            setStatus("Phone storage is unavailable.");
-            return;
-        }
-        RecordingForegroundService.stopRequested = false;
-        Intent recordingService = new Intent(this, RecordingForegroundService.class);
+        Intent service = new Intent(this, RecordingForegroundService.class);
+        service.setAction(RecordingForegroundService.ACTION_START);
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(recordingService);
-            else startService(recordingService);
-        } catch (RuntimeException serviceError) {
-            setStatus("Background recording could not start: " +
-                    (serviceError.getMessage() == null ? "Android service restriction" : serviceError.getMessage()));
-            return;
-        }
-        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
-        final File targetWav = new File(musicDir, "VEXORA-" + stamp + ".wav");
-        final File targetRaw = new File(musicDir, "VEXORA-" + stamp + ".tmp");
-        wavFile = targetWav;
-        rawFile = targetRaw;
-        recording = true;
-        recordingPaused = false;
-        if (recordingElapsed != null) recordingElapsed.setText("00:00  •  STARTING");
-        if (recordingMeter != null) recordingMeter.setProgress(0);
-        if (recordButton != null) { recordButton.setText("STOP & SAVE RECORDING"); recordButton.setEnabled(true); }
-        if (pauseRecordButton != null) { pauseRecordButton.setText("HOLD RECORDING"); pauseRecordButton.setEnabled(true); }
-        setStatus("Preparing microphone…");
-        recordThread = new Thread(() -> {
-            AudioRecord rec = null;
-            boolean started = false;
-            try {
-                int bufferBytes = Math.max(min * 2, SAMPLE_RATE / 5);
-                rec = new AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, CHANNEL, ENCODING, bufferBytes);
-                if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new IOException("Microphone unavailable or busy");
-                activeRecorder = rec;
-                rec.startRecording();
-                if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
-                    throw new IOException("Android did not start microphone capture");
-                started = true;
-                runOnUiThread(() -> setStatus("Recording… use HOLD to pause without ending this session."));
-                byte[] buffer = new byte[Math.max(min, 4096)];
-                long lastMeterUpdate = 0L;
-                try (FileOutputStream rawOut = new FileOutputStream(targetRaw, false)) {
-                    while (recording && !RecordingForegroundService.stopRequested) {
-                        if (recordingPaused) {
-                            if (rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) rec.stop();
-                            pauseApplied = true;
-                            runOnUiThread(() -> {
-                                if (recordingPaused && pauseRecordButton != null) {
-                                    pauseRecordButton.setText("RESUME RECORDING");
-                                    pauseRecordButton.setEnabled(true);
-                                }
-                                setStatus("Recording held. Press RESUME to continue this same clip.");
-                                if (recordingMeter != null) recordingMeter.setProgress(0);
-                                if (recordingElapsed != null)
-                                    recordingElapsed.setText(formatRecordingTime(targetRaw.length() / (SAMPLE_RATE * 2L)) + "  •  HELD");
-                            });
-                            synchronized (recordingPauseLock) {
-                                while (recording && recordingPaused && !RecordingForegroundService.stopRequested) recordingPauseLock.wait(250L);
-                            }
-                            if (!recording || RecordingForegroundService.stopRequested) break;
-                            rec.startRecording();
-                            if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
-                                throw new IOException("Microphone could not resume the paused recording");
-                            pauseApplied = false;
-                            runOnUiThread(() -> {
-                                if (pauseRecordButton != null) {
-                                    pauseRecordButton.setText("HOLD RECORDING");
-                                    pauseRecordButton.setEnabled(true);
-                                }
-                                setStatus("Recording resumed in the same session.");
-                            });
-                            continue;
-                        }
-                        int n = rec.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
-                        if (n > 0) {
-                            rawOut.write(buffer, 0, n);
-                            long now = System.nanoTime();
-                            if (now - lastMeterUpdate >= 180_000_000L) {
-                                lastMeterUpdate = now;
-                                long samples = n / 2;
-                                double sum = 0.0;
-                                for (int i = 0; i < samples; i++) {
-                                    int lo = buffer[i * 2] & 0xff;
-                                    int hi = buffer[i * 2 + 1];
-                                    short sample = (short) ((hi << 8) | lo);
-                                    double normalized = sample / 32768.0;
-                                    sum += normalized * normalized;
-                                }
-                                final int level = samples == 0 ? 0 :
-                                        Math.min(100, (int) (Math.sqrt(sum / samples) * 240.0));
-                                final long seconds = targetRaw.length() / (SAMPLE_RATE * 2L);
-                                runOnUiThread(() -> {
-                                    if (recordingElapsed != null)
-                                        recordingElapsed.setText(formatRecordingTime(seconds) +
-                                                (recordingPaused ? "  •  HELD" : "  •  RECORDING"));
-                                    if (recordingMeter != null) recordingMeter.setProgress(recordingPaused ? 0 : level);
-                                });
-                            }
-                        }
-                        else if (n == 0) {
-                            try { Thread.sleep(8); } catch (InterruptedException e) {
-                                Thread.currentThread().interrupt();
-                                throw new IOException("Recording thread was interrupted");
-                            }
-                        } else if (n == AudioRecord.ERROR_DEAD_OBJECT)
-                            throw new IOException("Microphone was interrupted by Android");
-                        else throw new IOException("Microphone read failed: " + n);
-                    }
-                    rawOut.flush();
-                    rawOut.getFD().sync();
-                }
-                if (targetRaw.length() == 0) throw new IOException("No audio was captured. Check microphone access.");
-                finishWav(targetRaw, targetWav);
-                runOnUiThread(() -> {
-                    wavFile = targetWav;
-                    setStatus("Recording saved locally. Original audio is unchanged.");
-                    if (recordingElapsed != null)
-                        recordingElapsed.setText(formatRecordingTime(targetRaw.length() / (SAMPLE_RATE * 2L)) + "  •  SAVED");
-                    if (recordingMeter != null) recordingMeter.setProgress(0);
-                    refreshClipLibrary();
-                });
-            } catch (Exception e) {
-                boolean recovered = false;
-                try {
-                    if (targetRaw.exists() && targetRaw.length() >= 2L) {
-                        File recoveredWav = new File(targetWav.getParentFile(),
-                                targetWav.getName().replaceFirst("(?i)\\.wav$", "-RECOVERED.wav"));
-                        finishWav(targetRaw, recoveredWav);
-                        targetWav.delete();
-                        recovered = recoveredWav.exists() && recoveredWav.length() > 44L;
-                        if (recovered) {
-                            wavFile = recoveredWav;
-                            final File savedRecovery = recoveredWav;
-                            runOnUiThread(() -> {
-                                setStatus("Microphone was interrupted. Your captured audio was recovered as " +
-                                        savedRecovery.getName());
-                                if (recordingElapsed != null)
-                                    recordingElapsed.setText(formatRecordingTime(
-                                            Math.max(0L, (savedRecovery.length() - 44L) / (SAMPLE_RATE * 2L))) + "  •  RECOVERED");
-                                refreshClipLibrary();
-                            });
-                        }
-                    }
-                } catch (Exception recoveryError) {
-                    final String recoveryMessage = recoveryError.getMessage();
-                    runOnUiThread(() -> setStatus("Audio recovery could not be completed: " +
-                            (recoveryMessage == null ? "Unknown recovery error" : recoveryMessage)));
-                }
-                if (!recovered) {
-                    targetWav.delete();
-                    targetRaw.delete();
-                    runOnUiThread(() -> setStatus("Recording error: " +
-                            (e.getMessage() == null ? "Unknown microphone error" : e.getMessage()) +
-                            ". No recoverable audio was found."));
-                }
-            } finally {
-                recording = false;
-                recordingPaused = false;
-                pauseApplied = false;
-                synchronized (recordingPauseLock) { recordingPauseLock.notifyAll(); }
-                runOnUiThread(() -> {
-                    if (recordButton != null) {
-                        recordButton.setText("START RECORDING");
-                        recordButton.setEnabled(true);
-                    }
-                    if (pauseRecordButton != null) {
-                        pauseRecordButton.setText("HOLD RECORDING");
-                        pauseRecordButton.setEnabled(false);
-                    }
-                    if (recordingMeter != null) recordingMeter.setProgress(0);
-                    if (recordingElapsed != null && !targetWav.exists())
-                        recordingElapsed.setText("00:00  •  READY");
-                });
-                activeRecorder = null;
-                stopService(new Intent(getApplicationContext(), RecordingForegroundService.class));
-                if (rec != null) {
-                    if (started) try { rec.stop(); } catch (Exception ignored) {}
-                    try { rec.release(); } catch (Exception ignored) {}
-                }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
+            else startService(service);
+            recording = true;
+            recordingPaused = false;
+            if (recordButton != null) {
+                recordButton.setText("STOP & SAVE RECORDING");
+                recordButton.setEnabled(true);
             }
-        }, "VexoraAudioRecorder");
-        recordThread.start();
+            if (pauseRecordButton != null) {
+                pauseRecordButton.setText("HOLD RECORDING");
+                pauseRecordButton.setEnabled(true);
+            }
+            if (recordingElapsed != null) recordingElapsed.setText("00:00  •  STARTING");
+            if (recordingMeter != null) recordingMeter.setProgress(0);
+            setStatus("Starting the foreground recording engine…");
+        } catch (RuntimeException error) {
+            recording = false;
+            setStatus("Background recording could not start: " +
+                    (error.getMessage() == null ? "Android service restriction" : error.getMessage()));
+        }
+    }
+
+    private void toggleRecordingPause() {
+        if (!recording) return;
+        String action;
+        if (!recordingPaused) {
+            recordingPaused = true;
+            action = RecordingForegroundService.ACTION_PAUSE;
+            if (pauseRecordButton != null) {
+                pauseRecordButton.setText("PAUSING…");
+                pauseRecordButton.setEnabled(false);
+            }
+            setStatus("Pausing microphone safely…");
+        } else {
+            action = RecordingForegroundService.ACTION_RESUME;
+            if (pauseRecordButton != null) {
+                pauseRecordButton.setText("RESUMING…");
+                pauseRecordButton.setEnabled(false);
+            }
+            setStatus("Resuming the same recording session…");
+        }
+        Intent command = new Intent(this, RecordingForegroundService.class);
+        command.setAction(action);
+        try { startService(command); }
+        catch (RuntimeException error) { setStatus("Recording control failed: " + error.getMessage()); }
+    }
+
+    private void stopRecording() {
+        if (!recording) return;
+        if (recordButton != null) {
+            recordButton.setText("SAVING RECORDING…");
+            recordButton.setEnabled(false);
+        }
+        if (pauseRecordButton != null) {
+            pauseRecordButton.setText("HOLD RECORDING");
+            pauseRecordButton.setEnabled(false);
+        }
+        Intent command = new Intent(this, RecordingForegroundService.class);
+        command.setAction(RecordingForegroundService.ACTION_STOP);
+        try { startService(command); }
+        catch (RuntimeException error) { setStatus("Could not stop recording cleanly: " + error.getMessage()); }
     }
 
     private String formatRecordingTime(long totalSeconds) {
