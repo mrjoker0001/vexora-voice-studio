@@ -19,7 +19,7 @@ Run the standard-library-only WAV audit before any training:
 python tools/vox_dataset_audit.py /path/to/consented_wav_folder --csv audit.csv
 ```
 
-It checks WAV readability, sample rate, mono/stereo, bit depth, duration, rough RMS/peak, near-silence and clipping. It does not upload, alter, normalize, or delete source audio. It cannot verify consent, accent quality, speaker identity, pronunciation, or whether the voice sounds natural; human review is still required.
+It checks WAV readability, sample rate, mono/stereo, bit depth, duration, rough RMS/peak, near-silence and clipping. PCM is processed in bounded chunks (rather than loading an entire long recording into memory), and incomplete/truncated PCM data is reported as an error. It does not upload, alter, normalize, or delete source audio. It cannot verify consent, accent quality, speaker identity, pronunciation, or whether the voice sounds natural; human review is still required.
 
 Preferred source capture: mono PCM16 WAV at 44.1 or 48 kHz, quiet room, consistent mic distance, no reverb/noise effects. Keep raw masters immutable and use copies for preprocessing.
 
@@ -33,3 +33,7 @@ The current RVC reference workflow separates preprocessing, F0 extraction, HuBER
 5. Native Urdu listeners can evaluate unseen test sentences.
 
 No model has been trained by this repository change.
+
+## Hosted-compute screening note
+
+Kaggle offers notebook compute, but its current Terms of Use restrict use to personal, non-commercial purposes. Its published Community Guidelines cover model and dataset integrity but do not expressly grant permission for voice-cloning or voice-conversion training. Therefore Kaggle is **not approved as the project's training environment** without a separate, current policy review and confirmation that the intended use fits its terms. Do not treat the existence of a free GPU quota as authorization. Reference: https://www.kaggle.com/terms and https://www.kaggle.com/community-guidelines.
