@@ -125,13 +125,17 @@ public class MainActivity extends Activity {
                         newestExisting = clip;
                 }
             }
-            // A .part file is never a published clip. The foreground service is inactive here,
-            // so leftovers belong to an interrupted finalization/download and can be discarded.
+            // Only remove WAV-finalization leftovers paired with their original PCM temp file.
+            // Cloud TTS also uses .part files, so never sweep every partial in this directory.
             File[] partialFiles = directory.listFiles((dir, name) ->
-                    name.toLowerCase(Locale.US).endsWith(".part"));
+                    name.toLowerCase(Locale.US).endsWith(".wav.part") &&
+                    name.startsWith("VEXORA-"));
             if (partialFiles != null) {
                 for (File partial : partialFiles) {
-                    if (partial.isFile()) partial.delete();
+                    if (RecordingForegroundService.isActive) return;
+                    String rawName = partial.getName().replaceFirst("(?i)\\.wav\\.part$", ".tmp");
+                    File matchingRaw = new File(directory, rawName);
+                    if (matchingRaw.isFile() && partial.isFile()) partial.delete();
                 }
             }
             File[] pending = directory.listFiles((dir, name) ->
