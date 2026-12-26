@@ -36,6 +36,7 @@ public class RecordingForegroundService extends Service {
 
     public static volatile boolean isActive = false;
     public static volatile boolean recordingActive = false;
+    public static volatile boolean paused = false;
     private static final String CHANNEL_ID = "vexora_recording";
     private static final int NOTIFICATION_ID = 4107;
     private static final int SAMPLE_RATE = 44100;
@@ -75,6 +76,7 @@ public class RecordingForegroundService extends Service {
             if (recordingActive && pauseApplied) {
                 pauseRequested = false;
                 pauseApplied = false;
+                paused = false;
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 broadcast("RESUMING", "Resuming the same recording session…", 0, null);
             }
@@ -88,6 +90,7 @@ public class RecordingForegroundService extends Service {
             stopRequested = false;
             pauseRequested = false;
             pauseApplied = false;
+            paused = false;
             startAsForeground();
             startCapture();
             return START_NOT_STICKY;
@@ -138,6 +141,7 @@ public class RecordingForegroundService extends Service {
                             if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING)
                                 recorder.stop();
                             pauseApplied = true;
+                            paused = true;
                             broadcast("PAUSED", "Recording held. Resume to continue this same clip.",
                                     rawFile.length() / (SAMPLE_RATE * 2L), null);
                             updateNotification("Recording is on hold.");
@@ -149,6 +153,7 @@ public class RecordingForegroundService extends Service {
                             if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
                                 throw new IOException("Microphone could not resume.");
                             pauseApplied = false;
+                            paused = false;
                             broadcast("RECORDING", "Recording resumed in the same session.",
                                     rawFile.length() / (SAMPLE_RATE * 2L), null);
                             updateNotification("Recording is active in the background.");
@@ -216,6 +221,7 @@ public class RecordingForegroundService extends Service {
                 recordingActive = false;
                 pauseRequested = false;
                 pauseApplied = false;
+                paused = false;
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 activeRecorder = null;
                 if (recorder != null) {
