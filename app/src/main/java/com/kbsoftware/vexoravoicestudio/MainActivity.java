@@ -341,9 +341,15 @@ public class MainActivity extends Activity {
 
     private void openTtsSettings() {
         try {
-            startActivity(new Intent(android.provider.Settings.ACTION_TTS_SETTINGS));
+            // Public Android TTS action; opens the system voice-data screen.
+            startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));
         } catch (Exception e) {
-            setStatus("Android Text-to-speech settings are not available on this phone.");
+            try {
+                // Some devices do not expose a dedicated TTS data screen.
+                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+            } catch (Exception ignored) {
+                setStatus("Android system settings are not available on this phone.");
+            }
         }
     }
 
