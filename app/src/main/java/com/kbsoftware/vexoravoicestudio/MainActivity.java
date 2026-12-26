@@ -111,6 +111,12 @@ public class MainActivity extends Activity {
         root.addView(voiceLabel);
         voiceSpinner = new Spinner(this);
         root.addView(voiceSpinner, new LinearLayout.LayoutParams(-1, dp(52)));
+        Button androidVoiceSettings = button("OPEN ANDROID TEXT-TO-SPEECH SETTINGS");
+        root.addView(androidVoiceSettings);
+        androidVoiceSettings.setOnClickListener(v -> openTtsSettings());
+        Button refreshVoices = button("REFRESH INSTALLED VOICES");
+        root.addView(refreshVoices);
+        refreshVoices.setOnClickListener(v -> populateVoiceProfiles());
         voiceProfileStatus = new TextView(this);
         voiceProfileStatus.setText("Voice profile will load after the TTS engine starts.");
         voiceProfileStatus.setTextColor(Color.LTGRAY);
@@ -295,6 +301,14 @@ public class MainActivity extends Activity {
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
+    }
+
+    private void openTtsSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_TTS_SETTINGS));
+        } catch (Exception e) {
+            setStatus("Android Text-to-speech settings are not available on this phone.");
+        }
     }
 
     private void requestMicPermission() {
