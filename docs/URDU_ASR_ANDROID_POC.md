@@ -147,3 +147,28 @@ POC build record:
 
 The production application still has no sherpa-onnx dependency and no Urdu
 ASR model bundled or downloaded.
+
+
+## Explicit Wi-Fi-only model import POC (2026-12-27)
+
+The isolated Android POC now has an explicit **Download verified model (Wi-Fi only)**
+button. It does not fetch weights at startup. Before starting, the app checks that
+the active network is Wi-Fi; if it is not, no request is made.
+
+The installer downloads the five assets from the immutable Hugging Face revision
+`d13a34654cf84f5db266d3e36737f9f22e1183f4` into an app-private staging folder.
+It checks each exact byte count and SHA-256 while streaming in bounded 64 KiB
+chunks. Only after all five files pass does it activate the completed model
+directory. A partial or mismatched pack is not activated. Model weights are not
+bundled into the APK and are not uploaded to any service.
+
+The CI metadata test compares every embedded installer fingerprint and size
+against `examples/urdu-asr-pack/manifest.template.json`. The model snapshot
+workflow also downloads the exact assets and runs `tools/urdu_asr_pack_audit.py`
+against that manifest before reporting success.
+
+This is still a **model-import POC only**. It does not instantiate the recognizer
+with the downloaded paths, execute ONNX inference, transcribe audio, or validate
+runtime memory/performance. The app does not request microphone permission and
+does not upload audio. Actual download and JNI behavior still require a physical
+Galaxy A17 test.
