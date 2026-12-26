@@ -1,6 +1,12 @@
 name: Urdu ASR Model Snapshot Audit
 
 on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - ".github/workflows/urdu-asr-model-audit.yml"
+      - "tools/resolve_hf_snapshot.py"
+      - "tests/test_resolve_hf_snapshot.py"
   workflow_dispatch:
     inputs:
       revision:
@@ -29,7 +35,7 @@ jobs:
         run: |
           python tools/resolve_hf_snapshot.py \
             --model-id Henil1/indic-lekhan \
-            --revision "${{ inputs.revision }}" \
+            --revision "${{ inputs.revision || 'main' }}" \
             --output-dir "$RUNNER_TEMP/indic-lekhan-snapshot" \
             --output-json model-snapshot-report.json
 
