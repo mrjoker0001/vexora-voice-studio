@@ -47,7 +47,7 @@ Do not silently label TTS as voice conversion.
 
 ## ZONOS3-Mini evaluation plan
 
-Current status: top research candidate, not Android-approved.
+Current status: parallel original-voice TTS candidate, not Android-approved.
 
 1. Pin the official model card and runtime to immutable revisions.
 2. Inspect every GGUF/quantized artifact size, tokenizer, text normalizer and dependency license.
@@ -60,10 +60,16 @@ Current status: top research candidate, not Android-approved.
 
 The upstream project documents CPU/CUDA/Metal/Vulkan ggml runtimes and WebGPU, but does not document a supported Android app target. Desktop/browser support is not proof of Android compatibility.
 
-## Separate future feature: speech-to-speech conversion
+## Primary product requirement: speech-to-speech conversion
 
-Male recording to female voice conversion requires a dedicated VC model that preserves words, timing and expressive intent while changing speaker timbre. It is not implemented by the reference-voice TTS workflow above. Do not show a working conversion UI until a separately licensed Urdu-capable VC model passes the same consent, language, quality and device gates.
+Male recording to an original fictional Pakistani female voice is the release-critical feature. It requires a dedicated speech-to-speech VC model that preserves the spoken words, timing, emotion and expressive intent while changing speaker timbre. It is not implemented by reference-voice TTS.
+
+Required user flow: import or record the user's own voice; preview and confirm the source; select the built-in original fictional female target voice; run conversion locally where feasible; compare source and converted playback; export with a synthetic-audio label. Never require a celebrity reference clip. The original target voice must have documented model/data provenance and be distinct from identifiable real speakers.
+
+The VC engine adapter must expose: source audio input; target speaker/model ID; language profile (Pakistani Urdu plus Urdu-English mixing); cancellation/progress; output WAV; word/speech preservation metrics; and bounded RAM/thermal behavior. It must not silently upload audio. Conversion must be disabled when the model pack is missing or device capability checks fail.
+
+Current candidates remain research-only until checkpoint and feature-extractor licenses, target-voice data rights, Urdu quality, Android runtime compatibility and actual A17 performance are proven. No RVC Android implementation or weight bundle has yet passed these gates.
 
 ## Current release decision
 
-NO-GO for shipping voice cloning or voice conversion in the Android app. Continue research and tests only. Existing recording, playback, clip management and offline TTS remain independent and must continue to work without model downloads or network access.
+NO-GO for shipping voice cloning or voice conversion in the Android app. The primary milestone is now explicitly speech-to-speech conversion; reference-voice TTS remains a secondary feature. Continue research and tests only. Existing recording, playback, clip management and offline TTS remain independent and must continue to work without model downloads or network access.
