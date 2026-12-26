@@ -38,6 +38,7 @@ public class RecordingForegroundService extends Service {
     public static volatile boolean isActive = false;
     public static volatile boolean recordingActive = false;
     public static volatile boolean paused = false;
+    public static volatile boolean stopping = false;
     public static volatile long elapsedSeconds = 0L;
     private static final String CHANNEL_ID = "vexora_recording";
     private static final int NOTIFICATION_ID = 4107;
@@ -70,14 +71,14 @@ public class RecordingForegroundService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_PAUSE.equals(action)) {
-            if (recordingActive) {
+            if (recordingActive && !stopping) {
                 pauseRequested = true;
                 broadcast("PAUSING", "Pausing microphone safely…", 0, null);
             }
             return START_NOT_STICKY;
         }
         if (ACTION_RESUME.equals(action)) {
-            if (recordingActive && pauseApplied) {
+            if (recordingActive && !stopping && pauseApplied) {
                 pauseRequested = false;
                 pauseApplied = false;
                 paused = false;
@@ -92,6 +93,7 @@ public class RecordingForegroundService extends Service {
                 return START_NOT_STICKY;
             }
             stopRequested = false;
+            stopping = false;
             elapsedSeconds = 0L;
             pauseRequested = false;
             pauseApplied = false;
@@ -101,6 +103,7 @@ public class RecordingForegroundService extends Service {
                 startCapture();
             } catch (RuntimeException startError) {
                 recordingActive = false;
+                stopping = false;
                 paused = false;
                 stopForegroundCompat();
                 broadcast("ERROR", "Android could not start microphone recording: " +
@@ -265,6 +268,7 @@ public class RecordingForegroundService extends Service {
                 }
             } finally {
                 recordingActive = false;
+                stopping = false;
                 pauseRequested = false;
                 pauseApplied = false;
                 paused = false;
@@ -283,6 +287,7 @@ public class RecordingForegroundService extends Service {
 
     private void requestStop() {
         stopRequested = true;
+        stopping = true;
         pauseRequested = false;
         synchronized (pauseLock) { pauseLock.notifyAll(); }
         broadcast("STOPPING", "Stopping microphone and saving your clip…", 0, null);
@@ -333,7 +338,7 @@ public class RecordingForegroundService extends Service {
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true);
-        if (recordingActive) {
+        if (recordingActive && !stopping) {
             builder.addAction(paused ? android.R.drawable.ic_media_play :
                     android.R.drawable.ic_media_pause,
                     paused ? "RESUME" : "HOLD", holdPending);
