@@ -15,6 +15,13 @@ REQUIRED_TEXT = ("model_id", "revision", "source_url", "code_license", "weights_
 def _nonempty(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 def audit_manifest(manifest_path: Path, require_device_validation: bool = False) -> list[str]:
     errors: list[str] = []
     try:
@@ -57,6 +64,8 @@ def audit_manifest(manifest_path: Path, require_device_validation: bool = False)
             continue
         role = asset.get("role")
         if _nonempty(role):
+            if role in present_roles:
+                errors.append(f"{prefix}.role is duplicated: {role}")
             present_roles.add(role)
         else:
             errors.append(f"{prefix}.role must be a non-empty string")
@@ -90,7 +99,7 @@ def audit_manifest(manifest_path: Path, require_device_validation: bool = False)
         if resolved_asset.stat().st_size != expected_size:
             errors.append(f"{prefix} size mismatch: expected {expected_size}, got {resolved_asset.stat().st_size}")
             continue
-        if hashlib.sha256(resolved_asset.read_bytes()).hexdigest() != digest:
+        if _sha256_file(resolved_asset) != digest:
             errors.append(f"{prefix} SHA-256 mismatch: {rel}")
     missing_roles = sorted(REQUIRED_ROLES - present_roles)
     if missing_roles:
