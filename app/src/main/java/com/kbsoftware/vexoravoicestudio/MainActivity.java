@@ -726,7 +726,22 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         updatePermissionStatus();
-        if (RecordingForegroundService.isActive && RecordingForegroundService.recordingActive) {
+        if (RecordingForegroundService.isActive && RecordingForegroundService.stopping) {
+            recording = true;
+            recordingPaused = false;
+            if (recordButton != null) {
+                recordButton.setText("SAVING RECORDING…");
+                recordButton.setEnabled(false);
+            }
+            if (pauseRecordButton != null) {
+                pauseRecordButton.setText("HOLD RECORDING");
+                pauseRecordButton.setEnabled(false);
+            }
+            if (recordingElapsed != null)
+                recordingElapsed.setText(formatRecordingTime(RecordingForegroundService.elapsedSeconds) +
+                        "  •  SAVING");
+            setStatus("Finishing and saving your recording…");
+        } else if (RecordingForegroundService.isActive && RecordingForegroundService.recordingActive) {
             recording = true;
             recordingPaused = RecordingForegroundService.paused;
             if (recordButton != null) {
