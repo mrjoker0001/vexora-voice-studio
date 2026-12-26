@@ -70,6 +70,8 @@ public class MainActivity extends Activity {
     private boolean userSeekingPlayback = false;
     private final ExecutorService waveformExecutor = Executors.newSingleThreadExecutor();
     private LinearLayout clipsContainer;
+    private EditText clipSearchInput;
+    private boolean clipsOldestFirst = false;
     private TextView clipStorageInfo;
     private File pendingExportFile;
     private SeekBar warmthBar, brightnessBar;
@@ -363,6 +365,29 @@ public class MainActivity extends Activity {
         callNote.setTextSize(12);
         callNote.setPadding(0, dp(8), 0, 0);
         root.addView(callNote);
+        clipSearchInput = new EditText(this);
+        clipSearchInput.setSingleLine(true);
+        clipSearchInput.setTextSize(13);
+        clipSearchInput.setTextColor(Color.WHITE);
+        clipSearchInput.setHintTextColor(Color.GRAY);
+        clipSearchInput.setHint("Search clips by name…");
+        clipSearchInput.setPadding(dp(13), dp(8), dp(13), dp(8));
+        clipSearchInput.setBackground(roundedPanel(Color.rgb(34,32,44), Color.rgb(75,62,78), 12));
+        root.addView(clipSearchInput, new LinearLayout.LayoutParams(-1, dp(48)));
+        clipSearchInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
+                refreshClipLibrary();
+            }
+            @Override public void afterTextChanged(android.text.Editable value) {}
+        });
+        Button sortClips = button("SORT: NEWEST FIRST");
+        root.addView(sortClips);
+        sortClips.setOnClickListener(v -> {
+            clipsOldestFirst = !clipsOldestFirst;
+            sortClips.setText(clipsOldestFirst ? "SORT: OLDEST FIRST" : "SORT: NEWEST FIRST");
+            refreshClipLibrary();
+        });
         Button refresh = button("REFRESH CLIPS");
         root.addView(refresh);
         refresh.setOnClickListener(v -> refreshClipLibrary());
@@ -1296,9 +1321,26 @@ public class MainActivity extends Activity {
             clipsContainer.addView(empty);
             return;
         }
-        java.util.Arrays.sort(clips, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        java.util.Arrays.sort(clips, (a, b) -> clipsOldestFirst
+                ? Long.compare(a.lastModified(), b.lastModified())
+                : Long.compare(b.lastModified(), a.lastModified()));
+        String query = clipSearchInput == null ? "" :
+                clipSearchInput.getText().toString().trim().toLowerCase(Locale.US);
+        List<File> visibleClips = new ArrayList<>();
+        for (File item : clips) {
+            if (query.isEmpty() || item.getName().toLowerCase(Locale.US).contains(query))
+                visibleClips.add(item);
+        }
+        if (visibleClips.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(query.isEmpty() ? "No saved clips yet." : "No clips match your search.");
+            empty.setTextColor(Color.GRAY);
+            empty.setPadding(0, dp(12), 0, dp(12));
+            clipsContainer.addView(empty);
+            return;
+        }
         if (wavFile == null || !wavFile.exists()) wavFile = clips[0];
-        for (File clip : clips) {
+        for (File clip : visibleClips) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(14), dp(13), dp(14), dp(13));
