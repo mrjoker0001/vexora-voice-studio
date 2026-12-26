@@ -3,6 +3,7 @@ package com.kbsoftware.vexoravoicestudio;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
+import android.content.Intent;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -19,6 +20,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final int REQ_MIC = 71;
+    private static final int REQ_EXPORT = 72;
+    private File rawFile;
     private TextToSpeech tts;
     private EditText textInput;
     private SeekBar pitchBar, speedBar;
@@ -104,6 +107,9 @@ public class MainActivity extends Activity {
         Button play = button("PLAY LAST RECORDING");
         root.addView(play);
         play.setOnClickListener(v -> playRecording());
+        Button export = button("EXPORT WAV FILE");
+        root.addView(export);
+        export.setOnClickListener(v -> exportRecording());
         addGap(root, 18);
         status = new TextView(this);
         status.setText("Starting voice engine…");
@@ -180,22 +186,25 @@ public class MainActivity extends Activity {
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         if (musicDir == null) { setStatus("Phone storage is unavailable."); return; }
         wavFile = new File(musicDir, "vexora-last-recording.wav");
+        rawFile = new File(musicDir, "vexora-recording.tmp");
         recording = true;
         setStatus("Recording… tap the button again to stop.");
         recordThread = new Thread(() -> {
             AudioRecord rec = new AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, CHANNEL, ENCODING, min*2);
             byte[] buffer = new byte[min];
-            ByteArrayOutputStream pcm = new ByteArrayOutputStream();
-            try {
+            try (FileOutputStream rawOut = new FileOutputStream(rawFile, false)) {
+                if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new IOException("Microphone unavailable");
                 rec.startRecording();
                 while (recording) {
                     int n = rec.read(buffer, 0, buffer.length);
-                    if (n > 0) pcm.write(buffer, 0, n);
+                    if (n > 0) rawOut.write(buffer, 0, n);
+                    else if (n < 0) throw new IOException("Microphone read failed: " + n);
                 }
-                rec.stop();
+                rawOut.flush();
+                try { rec.stop(); } catch (Exception ignored) {}
                 rec.release();
-                writeWav(wavFile, pcm.toByteArray());
-                runOnUiThread(() -> setStatus("Recording saved on this phone."));
+                finishWav(rawFile, wavFile);
+                runOnUiThread(() -> setStatus("Recording saved locally. You can play or export it."));
             } catch (Exception e) {
                 try { rec.release(); } catch(Exception ignored) {}
                 runOnUiThread(() -> setStatus("Recording error: " + e.getMessage()));
@@ -207,23 +216,54 @@ public class MainActivity extends Activity {
         recording = false;
         setStatus("Saving recording…");
     }
-    private void writeWav(File f, byte[] pcm) throws IOException {
-        FileOutputStream out = new FileOutputStream(f);
-        int dataLen = pcm.length;
-        out.write(new byte[]{'R','I','F','F'});
-        writeInt(out, 36 + dataLen);
-        out.write(new byte[]{'W','A','V','E','f','m','t',' '});
-        writeInt(out, 16); writeShort(out, 1); writeShort(out, 1);
-        writeInt(out, SAMPLE_RATE); writeInt(out, SAMPLE_RATE*2);
-        writeShort(out, 2); writeShort(out, 16);
-        out.write(new byte[]{'d','a','t','a'}); writeInt(out, dataLen);
-        out.write(pcm); out.close();
+    private void finishWav(File raw, File wav) throws IOException {
+        long length = raw.length();
+        if (length > 0x7fffffffL - 36) throw new IOException("Recording is too large for standard WAV");
+        try (RandomAccessFile out = new RandomAccessFile(wav, "rw");
+             FileInputStream in = new FileInputStream(raw)) {
+            out.setLength(0);
+            out.writeBytes("RIFF"); writeInt(out, (int) length + 36);
+            out.writeBytes("WAVE"); out.writeBytes("fmt ");
+            writeInt(out, 16); writeShort(out, 1); writeShort(out, 1);
+            writeInt(out, SAMPLE_RATE); writeInt(out, SAMPLE_RATE * 2);
+            writeShort(out, 2); writeShort(out, 16);
+            out.writeBytes("data"); writeInt(out, (int) length);
+            byte[] copy = new byte[8192];
+            int n;
+            while ((n = in.read(copy)) != -1) out.write(copy, 0, n);
+        }
+        raw.delete();
     }
-    private void writeInt(OutputStream o, int v) throws IOException {
-        o.write(v & 255); o.write((v>>8)&255); o.write((v>>16)&255); o.write((v>>24)&255);
+    private void writeInt(RandomAccessFile o, int v) throws IOException {
+        o.write(v & 255); o.write((v >> 8) & 255); o.write((v >> 16) & 255); o.write((v >> 24) & 255);
     }
-    private void writeShort(OutputStream o, int v) throws IOException {
-        o.write(v & 255); o.write((v>>8)&255);
+    private void writeShort(RandomAccessFile o, int v) throws IOException {
+        o.write(v & 255); o.write((v >> 8) & 255);
+    }
+    private void exportRecording() {
+        if (recording) { setStatus("Pehle recording stop karein."); return; }
+        if (wavFile == null || !wavFile.exists()) { setStatus("Export ke liye pehle recording banayein."); return; }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("audio/wav");
+        intent.putExtra(Intent.EXTRA_TITLE, "VEXORA-Voice-Recording.wav");
+        startActivityForResult(intent, REQ_EXPORT);
+    }
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_EXPORT && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            try (InputStream in = new FileInputStream(wavFile);
+                 OutputStream out = getContentResolver().openOutputStream(data.getData(), "w")) {
+                if (out == null) throw new IOException("Could not open destination");
+                byte[] buffer = new byte[8192];
+                int n;
+                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                out.flush();
+                setStatus("WAV exported successfully.");
+            } catch (Exception e) {
+                setStatus("Export failed: " + e.getMessage());
+            }
+        }
     }
     private void playRecording() {
         if (wavFile == null || !wavFile.exists()) { setStatus("Abhi koi recording nahi hai."); return; }
