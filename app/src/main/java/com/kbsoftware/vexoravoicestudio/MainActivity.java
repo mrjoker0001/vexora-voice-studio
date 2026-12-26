@@ -91,24 +91,43 @@ public class MainActivity extends Activity {
         root.setPadding(dp(22), dp(28), dp(22), dp(24));
         root.setBackgroundColor(Color.rgb(16,16,24));
         scroll.addView(root);
+        LinearLayout brandPanel = new LinearLayout(this);
+        brandPanel.setGravity(Gravity.CENTER_VERTICAL);
+        brandPanel.setOrientation(LinearLayout.HORIZONTAL);
+        brandPanel.setPadding(dp(16), dp(16), dp(16), dp(16));
+        brandPanel.setBackground(roundedPanel(Color.rgb(30,27,39), Color.rgb(105,78,101), 20));
+        TextView brandMark = new TextView(this);
+        brandMark.setText("V");
+        brandMark.setGravity(Gravity.CENTER);
+        brandMark.setTextColor(Color.rgb(24,20,29));
+        brandMark.setTextSize(25);
+        brandMark.setTypeface(null, 1);
+        brandMark.setBackground(roundedPanel(Color.rgb(222,190,211), Color.rgb(222,190,211), 16));
+        brandPanel.addView(brandMark, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        LinearLayout brandText = new LinearLayout(this);
+        brandText.setOrientation(LinearLayout.VERTICAL);
+        brandText.setPadding(dp(14), 0, 0, 0);
         TextView brand = new TextView(this);
-        brand.setText("VEXORA");
-        brand.setTextColor(Color.rgb(235,205,226));
-        brand.setTextSize(13);
-        brand.setLetterSpacing(.22f);
-        root.addView(brand);
+        brand.setText("V E X O R A");
+        brand.setTextColor(Color.rgb(232,205,222));
+        brand.setTextSize(12);
+        brand.setLetterSpacing(.18f);
+        brandText.addView(brand);
         TextView title = new TextView(this);
         title.setText("VOICE STUDIO");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(27);
+        title.setTextSize(23);
         title.setTypeface(null, 1);
-        title.setPadding(0, dp(5), 0, dp(4));
-        root.addView(title);
+        title.setPadding(0, dp(3), 0, dp(2));
+        brandText.addView(title);
         TextView sub = new TextView(this);
-        sub.setText("Personal voice lab  •  Prototype 0.1");
-        sub.setTextColor(Color.LTGRAY);
-        sub.setTextSize(13);
-        root.addView(sub);
+        sub.setText("PERSONAL AUDIO WORKSPACE  •  v0.1.0");
+        sub.setTextColor(Color.rgb(178,169,185));
+        sub.setTextSize(9);
+        sub.setLetterSpacing(.06f);
+        brandText.addView(sub);
+        brandPanel.addView(brandText, new LinearLayout.LayoutParams(0, -2, 1f));
+        root.addView(brandPanel, new LinearLayout.LayoutParams(-1, -2));
         addGap(root, 22);
         section(root, "01  TEXT TO VOICE");
         textInput = new EditText(this);
@@ -407,22 +426,56 @@ public class MainActivity extends Activity {
     private void section(LinearLayout root, String s) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextColor(Color.rgb(215,167,200));
-        t.setTextSize(13);
+        t.setTextColor(Color.rgb(224,190,213));
+        t.setTextSize(11);
+        t.setLetterSpacing(.10f);
         t.setTypeface(null, 1);
+        t.setPadding(dp(2), dp(5), 0, dp(9));
         root.addView(t);
+        View line = new View(this);
+        line.setBackgroundColor(Color.rgb(75,61,79));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(1));
+        lp.bottomMargin = dp(10);
+        root.addView(line, lp);
+    }
+    private android.graphics.drawable.GradientDrawable roundedPanel(int fill, int stroke, int radius) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(dp(radius));
+        d.setStroke(dp(1), stroke);
+        return d;
     }
     private Button button(String label) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(13);
-        b.setTextColor(Color.WHITE);
+        b.setTextSize(12);
+        b.setLetterSpacing(.035f);
+        b.setTypeface(null, 1);
+        b.setTextColor(Color.rgb(250,246,250));
         b.setAllCaps(false);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(67,49,69)));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(52));
-        p.topMargin = dp(7);
+        b.setPadding(dp(14), dp(5), dp(14), dp(5));
+        b.setBackground(roundedPanel(Color.rgb(66,48,69), Color.rgb(105,78,105), 14));
+        b.setElevation(dp(1));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(54));
+        p.topMargin = dp(8);
         b.setLayoutParams(p);
         return b;
+    }
+    private void showAboutDialog() {
+        String details = "VEXORA VOICE STUDIO\\nPersonal audio workspace\\n\\n"
+                + "Developed by\\nKB SOFTWARE GROUP\\n\\n"
+                + "Application: VEXORA VOICE STUDIO\\n"
+                + "Version: 0.1.0 (Private Build)\\n"
+                + "Package: " + getPackageName() + "\\n\\n"
+                + "Designed for on-device recording, voice playback and clip management.\\n\\n"
+                + "Online AI is optional and requires your own separately configured provider account. "
+                + "No automatic paid fallback is enabled.\\n\\n"
+                + "WhatsApp and cellular-call microphone replacement is not supported by standard Android app permissions.";
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("VEXORA  •  ABOUT")
+                .setMessage(details)
+                .setPositiveButton("CLOSE", null)
+                .show();
     }
     private void addGap(LinearLayout l, int h) {
         View v = new View(this);
