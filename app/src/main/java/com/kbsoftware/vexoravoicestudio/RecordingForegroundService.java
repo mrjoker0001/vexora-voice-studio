@@ -37,6 +37,7 @@ public class RecordingForegroundService extends Service {
     public static volatile boolean isActive = false;
     public static volatile boolean recordingActive = false;
     public static volatile boolean paused = false;
+    public static volatile long elapsedSeconds = 0L;
     private static final String CHANNEL_ID = "vexora_recording";
     private static final int NOTIFICATION_ID = 4107;
     private static final int SAMPLE_RATE = 44100;
@@ -88,6 +89,7 @@ public class RecordingForegroundService extends Service {
                 return START_NOT_STICKY;
             }
             stopRequested = false;
+            elapsedSeconds = 0L;
             pauseRequested = false;
             pauseApplied = false;
             paused = false;
@@ -176,6 +178,7 @@ public class RecordingForegroundService extends Service {
                         int count = recorder.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
                         if (count > 0) {
                             rawOut.write(buffer, 0, count);
+                            elapsedSeconds = rawFile.length() / (SAMPLE_RATE * 2L);
                             long now = System.nanoTime();
                             // Periodic durable checkpoints limit data loss if Android kills the process.
                             if (now - lastDiskSync >= 5_000_000_000L) {
