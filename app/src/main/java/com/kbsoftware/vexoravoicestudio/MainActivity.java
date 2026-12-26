@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
         if (permissionStatus == null) return;
         boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         permissionStatus.setText("VEXORA microphone: " + (mic ? "Allowed" : "Not allowed") +
-                "\\nVoice settings: Saved automatically on this phone.");
+                "\nVoice settings: Saved automatically on this phone.");
     }
 
     @Override protected void onResume() {
