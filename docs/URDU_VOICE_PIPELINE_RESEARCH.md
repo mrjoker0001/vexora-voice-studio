@@ -184,3 +184,23 @@ Before any model download is exposed in the app:
 - Download to a temporary file, verify SHA-256, then atomically publish into the model directory.
 - Never delete a previously working model until the replacement passes verification.
 - Do not silently fetch multi-hundred-megabyte support networks on launch.
+
+
+
+## Third-party Urdu model audit: additional TTS candidate (26 December 2026)
+
+A further search found `steptu/tiny-voca-urdu` and `oddadmix/tiny-voca-urdu`:
+- Model card: https://huggingface.co/steptu/tiny-voca-urdu
+- Model repository: https://huggingface.co/oddadmix/tiny-voca-urdu
+- The model card describes male and female Urdu text-to-speech speakers, 4.54M parameters, 24 kHz output, and an Apache-2.0 model repository.
+- It is text-conditioned speech synthesis, not speech-to-speech conversion. It cannot preserve a user's recorded voice performance or convert a recording into a female voice.
+- The described training data is synthetic speech, and the inference path includes an eSpeak NG Urdu phonemizer. The phonemizer/package and model licenses must be audited independently before redistribution or native integration.
+- No target Galaxy A17 Android benchmark or validated Java/Kotlin runtime path was established in this search. Treat it as another TTS research candidate only; do not add it to the production selector yet.
+
+Aegis asset-size discrepancy also needs resolving before download: its source repository reports a 63,515,589-byte ONNX file, while a separate Piper quantized catalog lists an INT8 variant around 19.3 MB. These are different artifacts. Pin the exact repository/revision and compute SHA-256 for the exact file actually selected; do not copy the smaller catalog size onto the full-precision source asset or assume the quantized file is interchangeable without testing.
+
+### RVC search outcome
+
+A fresh targeted search for Hugging Face Urdu / `ur_PK` RVC models did not reveal a documented, rights-cleared Pakistani Urdu female RVC Synth. The surfaced Urdu assets were TTS-only. Shared HuBERT/ContentVec and RMVPE ONNX files remain generic pipeline components, not target-speaker models. The Android reference still requires a compatible RVC Synth with embedded metadata, plus matching feature and F0 models.
+
+**Decision remains unchanged:** no RVC dependency, no fake conversion UI, and no arbitrary English/celebrity model in the production app. Continue searching for a properly licensed Pakistani Urdu female Synth, or a model owner willing to grant redistribution permission. Keep the recorder and clip library stable while the model gate remains open.
