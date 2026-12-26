@@ -1,0 +1,69 @@
+# VEXORA VOICE PROFILE — architecture proposal
+
+Status: research/design only. No model is integrated and no cloning capability is currently shipped.
+
+## Product goal
+
+Allow a user to create a reusable synthetic speaker profile from a voice sample only when the speaker has explicitly authorized voice replication. The initial goal is Urdu text-to-speech with a selected reference voice. This is distinct from speech-to-speech voice conversion.
+
+## User journey
+
+1. Open Voice Profiles and choose Create profile.
+2. Select Record sample or Import audio. Explain that a clean, single-speaker sample is needed; never scrape films, dramas, interviews, social accounts or other public recordings.
+3. Complete an explicit authorization declaration:
+   - I am the speaker; OR
+   - I have the speaker's explicit permission for synthetic voice generation.
+   - I am authorized for the intended personal/commercial use and distribution.
+   - I understand outputs are synthetic and must not be presented as authentic recordings.
+4. Give the profile a user-chosen label that does not falsely imply a celebrity identity.
+5. Run audio-quality checks (duration, clipping, silence, sample rate, mono conversion as needed). Do not upload automatically.
+6. Generate a short preview from neutral Urdu text.
+7. Review intelligibility, Urdu accent, voice similarity, prosody, artifacts and disclosure. Save the profile only after review.
+8. Generate text-to-speech, playback, trim, rename and export. Store model version and profile creation date with the profile.
+9. Provide Delete profile and embedding and Delete source recording controls. If the profile is backed by a cloud provider, provide provider-side deletion instructions/API where available.
+
+## Safety and consent gates
+
+- A public recording is not consent. Do not create profiles of actresses, actors, politicians, influencers, private people or other identifiable speakers without explicit permission from the speaker and rights clearance for the intended use.
+- Do not support deceptive impersonation, fake endorsements, fraudulent calls, or making synthetic speech appear to be an authentic recording.
+- Keep a visible AI-generated voice disclosure in exported metadata and optional audible disclosure for public-facing content.
+- Never upload reference audio to a cloud service without a separate, explicit per-operation confirmation.
+- No automatic paid fallback, subscription, or cloud upload. Cloud provider use must be opt-in and cost/retention terms shown first.
+- The local consent declaration is a product safeguard, not legal proof or identity verification. Do not store identity documents or private consent forms in this public Git repository.
+
+## Model adapter contract
+
+Each adapter must expose:
+- immutable model ID, revision and SHA-256 manifest;
+- code, weights, tokenizer, normalizer and third-party licenses;
+- accepted reference audio formats, durations and sample rates;
+- createSpeakerProfile(referenceAudio) returning a versioned local profile/embedding;
+- synthesize(text, profile, language, controls) returning audio and generation metadata;
+- cancellation, progress and bounded memory behavior;
+- no hidden network calls;
+- clear capability declaration: reference_voice_tts versus speech_to_speech_conversion.
+
+Do not silently label TTS as voice conversion.
+
+## ZONOS3-Mini evaluation plan
+
+Current status: top research candidate, not Android-approved.
+
+1. Pin the official model card and runtime to immutable revisions.
+2. Inspect every GGUF/quantized artifact size, tokenizer, text normalizer and dependency license.
+3. Run an Urdu-script test suite with clean, consented reference audio.
+4. Evaluate Urdu text normalization, numbers, names, Urdu-English code switching, aspirated/retroflex consonants, nasalization and local pronunciation.
+5. Compare voice similarity and naturalness with native Urdu listeners; include blind A/B tests.
+6. Benchmark C++/ggml CPU/Vulkan on an actual Galaxy A17 4G: cold load, warm synthesis, real-time factor, peak RAM, thermal throttling, battery and long-session stability.
+7. Test airplane mode after first explicit model download; ensure the model never downloads silently over mobile data.
+8. Only after all gates pass, add an optional model pack to the Android app.
+
+The upstream project documents CPU/CUDA/Metal/Vulkan ggml runtimes and WebGPU, but does not document a supported Android app target. Desktop/browser support is not proof of Android compatibility.
+
+## Separate future feature: speech-to-speech conversion
+
+Male recording to female voice conversion requires a dedicated VC model that preserves words, timing and expressive intent while changing speaker timbre. It is not implemented by the reference-voice TTS workflow above. Do not show a working conversion UI until a separately licensed Urdu-capable VC model passes the same consent, language, quality and device gates.
+
+## Current release decision
+
+NO-GO for shipping voice cloning or voice conversion in the Android app. Continue research and tests only. Existing recording, playback, clip management and offline TTS remain independent and must continue to work without model downloads or network access.
