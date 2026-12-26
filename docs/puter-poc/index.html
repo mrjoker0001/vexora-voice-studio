@@ -82,7 +82,8 @@ el("models").onclick=async()=>{
  const [models,providers]=await Promise.all([puter.ai.listModels(),puter.ai.listModelProviders()]);status("modelstatus","MODELS\n"+JSON.stringify(models,null,2).slice(0,8000)+"\n\nPROVIDERS\n"+JSON.stringify(providers,null,2).slice(0,4000));
  }catch(e){status("modelstatus",errorText(e))}
 };
-el("usage").onclick=async()=>{try{if(!await checkAuth())return;const u=await puter.auth.getMonthlyUsage();status("modelstatus","MONTHLY USAGE\n"+JSON.stringify(u,null,2))}catch(e){status("modelstatus",errorText(e))}};\nel("chat").onclick=async()=>{
+el("usage").onclick=async()=>{try{if(!await checkAuth())return;const u=await puter.auth.getMonthlyUsage();status("modelstatus","MONTHLY USAGE\n"+JSON.stringify(u,null,2))}catch(e){status("modelstatus",errorText(e))}};
+el("chat").onclick=async()=>{
  try{if(!await checkAuth())return;status("chatstatus","Sending request…");
  const result=await puter.ai.chat(el("prompt").value);status("chatstatus",typeof result==="string"?result:JSON.stringify(result,null,2));
  }catch(e){status("chatstatus",errorText(e))}
