@@ -5,18 +5,48 @@
   "architecture": "zipformer_transducer",
   "sample_rate_hz": 16000,
   "language_joiner": "ur",
-  "model_revision": "PINNED_HUGGING_FACE_COMMIT_SHA",
+  "model_revision": "d13a34654cf84f5db266d3e36737f9f22e1183f4",
   "license": {
     "model_license": "CC-BY-4.0",
-    "attribution": "Replace with exact required model and dataset attribution",
-    "training_datasets": ["IndicVoices", "Kathbath", "Shrutilipi"]
+    "attribution": "Henilsinh Raj (Henil1), indic-lekhan, https://huggingface.co/Henil1/indic-lekhan (CC BY 4.0). Training datasets: AI4Bharat IndicVoices (https://huggingface.co/datasets/ai4bharat/IndicVoices), AI4Bharat Kathbath (https://huggingface.co/datasets/ai4bharat/Kathbath), and AI4Bharat Shrutilipi (https://huggingface.co/datasets/ai4bharat/Shrutilipi), each cited per its dataset card. Selected 640 ms INT8 Urdu-specific files; no model weights modified.",
+    "training_datasets": [
+      "IndicVoices",
+      "Kathbath",
+      "Shrutilipi"
+    ],
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
   },
   "assets": [
-    {"role": "encoder", "path": "640ms/encoder.int8.onnx", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"},
-    {"role": "decoder", "path": "640ms/decoder.int8.onnx", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"},
-    {"role": "urdu_joiner", "path": "640ms/joiner-ur.int8.onnx", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"},
-    {"role": "tokens", "path": "tokens.txt", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"},
-    {"role": "bpe", "path": "bpe.model", "size_bytes": 1, "sha256": "REPLACE_WITH_64_HEX_SHA256"}
+    {
+      "role": "encoder",
+      "path": "640ms/encoder.int8.onnx",
+      "size_bytes": 26600262,
+      "sha256": "ff41c9251933ae3623b014ce42b502b9ade32d7646330286bdf3992d6aee85b9"
+    },
+    {
+      "role": "decoder",
+      "path": "640ms/decoder.int8.onnx",
+      "size_bytes": 1052689,
+      "sha256": "ffd6830adb9da04c91dfea514a8a5b546ee55dd3b0d61e82cb61ed1966db4100"
+    },
+    {
+      "role": "urdu_joiner",
+      "path": "640ms/joiner-ur.int8.onnx",
+      "size_bytes": 781479,
+      "sha256": "efa060b0ab8e8bdef184584445931b39d6f8a22b20d3796950a18dd655da9711"
+    },
+    {
+      "role": "tokens",
+      "path": "640ms/tokens.txt",
+      "size_bytes": 20578,
+      "sha256": "7b954984d94ed30f54a41e1f24e397f97c81d77bf0436f1102b05fe2d5605c67"
+    },
+    {
+      "role": "bpe",
+      "path": "bpe.model",
+      "size_bytes": 266347,
+      "sha256": "d5eed0cf4ddfbd8afa7a435b6c9e575df6810efdd6569b17b62f0920803a540b"
+    }
   ],
   "device_validation": "not_tested"
 }
