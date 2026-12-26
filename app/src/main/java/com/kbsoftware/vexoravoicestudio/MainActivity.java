@@ -1,0 +1,254 @@
+package com.kbsoftware.vexoravoicestudio;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.media.MediaPlayer;
+import android.os.Bundle;
+import android.os.Environment;
+import android.speech.tts.TextToSpeech;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.*;
+import android.graphics.Color;
+import java.io.*;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    private static final int REQ_MIC = 71;
+    private TextToSpeech tts;
+    private EditText textInput;
+    private SeekBar pitchBar, speedBar;
+    private TextView status;
+    private volatile boolean recording = false;
+    private Thread recordThread;
+    private File wavFile;
+    private MediaPlayer player;
+    private static final int SAMPLE_RATE = 44100;
+    private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
+    private static final int ENCODING = AudioFormat.ENCODING_PCM_16BIT;
+
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        buildUi();
+        File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        if (musicDir != null) wavFile = new File(musicDir, "vexora-last-recording.wav");
+        tts = new TextToSpeech(this, result -> {
+            if (result == TextToSpeech.SUCCESS) {
+                int r = tts.setLanguage(new Locale("ur", "PK"));
+                if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts.setLanguage(Locale.US);
+                    setStatus("Urdu voice unavailable. Phone TTS fallback selected.");
+                } else setStatus("Voice engine ready. Available voice depends on phone settings.");
+            } else setStatus("Text-to-speech engine could not start.");
+        });
+    }
+
+    private void buildUi() {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(22), dp(28), dp(22), dp(24));
+        root.setBackgroundColor(Color.rgb(16,16,24));
+        scroll.addView(root);
+        TextView brand = new TextView(this);
+        brand.setText("VEXORA");
+        brand.setTextColor(Color.rgb(235,205,226));
+        brand.setTextSize(13);
+        brand.setLetterSpacing(.22f);
+        root.addView(brand);
+        TextView title = new TextView(this);
+        title.setText("VOICE STUDIO");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(27);
+        title.setTypeface(null, 1);
+        title.setPadding(0, dp(5), 0, dp(4));
+        root.addView(title);
+        TextView sub = new TextView(this);
+        sub.setText("Personal voice lab  •  Prototype 0.1");
+        sub.setTextColor(Color.LTGRAY);
+        sub.setTextSize(13);
+        root.addView(sub);
+        addGap(root, 22);
+        section(root, "01  TEXT TO VOICE");
+        textInput = new EditText(this);
+        textInput.setHint("Yahan Urdu ya Roman Urdu text likhein…");
+        textInput.setHintTextColor(Color.GRAY);
+        textInput.setTextColor(Color.WHITE);
+        textInput.setTextSize(16);
+        textInput.setGravity(Gravity.TOP);
+        textInput.setMinLines(4);
+        textInput.setPadding(dp(14), dp(12), dp(14), dp(12));
+        textInput.setBackgroundColor(Color.rgb(34,34,47));
+        root.addView(textInput, new LinearLayout.LayoutParams(-1, dp(130)));
+        addGap(root, 10);
+        pitchBar = slider(root, "Voice pitch", 50, 0, 100);
+        speedBar = slider(root, "Speaking speed", 50, 0, 100);
+        Button speak = button("GENERATE & PLAY VOICE");
+        root.addView(speak);
+        speak.setOnClickListener(v -> speakText());
+        addGap(root, 22);
+        section(root, "02  MICROPHONE RECORDING");
+        TextView note = new TextView(this);
+        note.setText("Apni awaaz record karein, phir recording sun sakte hain. Is prototype mein recording abhi original voice hoti hai.");
+        note.setTextColor(Color.LTGRAY);
+        note.setTextSize(13);
+        root.addView(note);
+        addGap(root, 8);
+        Button record = button("START RECORDING");
+        root.addView(record);
+        record.setOnClickListener(v -> { if (!recording) startRecording(); else stopRecording(); });
+        Button play = button("PLAY LAST RECORDING");
+        root.addView(play);
+        play.setOnClickListener(v -> playRecording());
+        addGap(root, 18);
+        status = new TextView(this);
+        status.setText("Starting voice engine…");
+        status.setTextColor(Color.rgb(215,167,200));
+        status.setTextSize(13);
+        root.addView(status);
+        TextView footer = new TextView(this);
+        footer.setText("\nVEXORA VOICE STUDIO  •  PRIVATE BUILD\nLive calls and external-app microphone routing are not enabled in this prototype.");
+        footer.setTextColor(Color.GRAY);
+        footer.setTextSize(11);
+        root.addView(footer);
+        setContentView(scroll);
+    }
+
+    private SeekBar slider(LinearLayout root, String label, int initial, int min, int max) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(14);
+        t.setPadding(0, dp(12), 0, 0);
+        root.addView(t);
+        SeekBar s = new SeekBar(this);
+        s.setMax(max-min);
+        s.setProgress(initial-min);
+        root.addView(s);
+        return s;
+    }
+    private void section(LinearLayout root, String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(Color.rgb(215,167,200));
+        t.setTextSize(13);
+        t.setTypeface(null, 1);
+        root.addView(t);
+    }
+    private Button button(String label) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(13);
+        b.setTextColor(Color.WHITE);
+        b.setAllCaps(false);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(67,49,69)));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(52));
+        p.topMargin = dp(7);
+        b.setLayoutParams(p);
+        return b;
+    }
+    private void addGap(LinearLayout l, int h) {
+        View v = new View(this);
+        l.addView(v, new LinearLayout.LayoutParams(1, dp(h)));
+    }
+    private int dp(int x) { return (int)(x * getResources().getDisplayMetrics().density + .5f); }
+    private void setStatus(String s) { if (status != null) status.setText(s); }
+
+    private void speakText() {
+        if (tts == null) { setStatus("Voice engine is still starting."); return; }
+        String text = textInput.getText().toString().trim();
+        if (text.isEmpty()) { textInput.setError("Pehle text likhein"); return; }
+        float pitch = 0.65f + (pitchBar.getProgress()/100f)*0.9f;
+        float rate = 0.65f + (speedBar.getProgress()/100f)*0.75f;
+        tts.setPitch(pitch);
+        tts.setSpeechRate(rate);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vexora_tts");
+        setStatus("Speaking. Voice/accent quality depends on installed Android TTS voice.");
+    }
+
+    private void startRecording() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            return;
+        }
+        int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING);
+        if (min <= 0) { setStatus("Microphone initialization failed."); return; }
+        File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        if (musicDir == null) { setStatus("Phone storage is unavailable."); return; }
+        wavFile = new File(musicDir, "vexora-last-recording.wav");
+        recording = true;
+        setStatus("Recording… tap the button again to stop.");
+        recordThread = new Thread(() -> {
+            AudioRecord rec = new AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, CHANNEL, ENCODING, min*2);
+            byte[] buffer = new byte[min];
+            ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+            try {
+                rec.startRecording();
+                while (recording) {
+                    int n = rec.read(buffer, 0, buffer.length);
+                    if (n > 0) pcm.write(buffer, 0, n);
+                }
+                rec.stop();
+                rec.release();
+                writeWav(wavFile, pcm.toByteArray());
+                runOnUiThread(() -> setStatus("Recording saved on this phone."));
+            } catch (Exception e) {
+                try { rec.release(); } catch(Exception ignored) {}
+                runOnUiThread(() -> setStatus("Recording error: " + e.getMessage()));
+            }
+        });
+        recordThread.start();
+    }
+    private void stopRecording() {
+        recording = false;
+        setStatus("Saving recording…");
+    }
+    private void writeWav(File f, byte[] pcm) throws IOException {
+        FileOutputStream out = new FileOutputStream(f);
+        int dataLen = pcm.length;
+        out.write(new byte[]{'R','I','F','F'});
+        writeInt(out, 36 + dataLen);
+        out.write(new byte[]{'W','A','V','E','f','m','t',' '});
+        writeInt(out, 16); writeShort(out, 1); writeShort(out, 1);
+        writeInt(out, SAMPLE_RATE); writeInt(out, SAMPLE_RATE*2);
+        writeShort(out, 2); writeShort(out, 16);
+        out.write(new byte[]{'d','a','t','a'}); writeInt(out, dataLen);
+        out.write(pcm); out.close();
+    }
+    private void writeInt(OutputStream o, int v) throws IOException {
+        o.write(v & 255); o.write((v>>8)&255); o.write((v>>16)&255); o.write((v>>24)&255);
+    }
+    private void writeShort(OutputStream o, int v) throws IOException {
+        o.write(v & 255); o.write((v>>8)&255);
+    }
+    private void playRecording() {
+        if (wavFile == null || !wavFile.exists()) { setStatus("Abhi koi recording nahi hai."); return; }
+        try {
+            if (player != null) { player.release(); player = null; }
+            player = new MediaPlayer();
+            player.setDataSource(wavFile.getAbsolutePath());
+            player.setOnPreparedListener(mp -> { mp.start(); setStatus("Playing last recording."); });
+            player.setOnCompletionListener(mp -> setStatus("Playback complete."));
+            player.setOnErrorListener((mp, what, extra) -> { setStatus("Playback failed. Please record again."); return true; });
+            player.prepareAsync();
+            setStatus("Preparing playback…");
+        } catch(Exception e) { setStatus("Playback error: " + e.getMessage()); }
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_MIC) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startRecording();
+            else setStatus("Microphone permission is required for recording.");
+        }
+    }
+    @Override protected void onDestroy() {
+        recording = false;
+        if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
+        if (player != null) { player.release(); player = null; }
+        super.onDestroy();
+    }
+}
