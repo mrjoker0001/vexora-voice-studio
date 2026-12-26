@@ -74,3 +74,23 @@ Before integrating any candidate:
 - Keep the feature optional and removeable if it harms app performance.
 - Never claim direct voice conversion when the implementation is ASR + TTS.
 - No automatic cloud fallback, purchase, top-up, or paid provider switch.
+
+
+## Android runtime implementation checkpoint
+
+Official ONNX Runtime documentation confirms that Android Java/Kotlin apps can use the `com.microsoft.onnxruntime:onnxruntime-android` Maven artifact. Maven Central currently exposes the 1.32.0 artifact; pin an explicit tested version rather than using `latest.release`. The Android package is distinct from the desktop JVM artifact. See:
+- Android installation: https://onnxruntime.ai/docs/install/
+- Java API concepts and session/tensor flow: https://onnxruntime.ai/docs/get-started/with-java
+- Maven Central Android artifact: https://central.sonatype.com/artifact/com.microsoft.onnxruntime/onnxruntime-android
+
+This confirms a supported Android runtime path, but does **not** prove that this particular Nawa graph runs on the target phone. The integration spike must remain isolated until all of these checks pass:
+
+1. Pin a specific Nawa model repository revision and enumerate the exact ONNX, tokenizer, normalizer, and config files with SHA-256 values.
+2. Inspect ONNX graph input/output names, dtypes, ranks, and dynamic dimensions from the pinned snapshot; do not assume the Python wrapper's argument names match graph node names.
+3. Port tokenizer and normalizer with golden test cases generated from upstream Python. Compare token IDs exactly for Urdu Unicode, diacritics, aspirates, punctuation, numerals, and unsupported Latin/code-mixed text.
+4. Add the Android ONNX dependency only in a temporary branch/POC, load the model from app-private storage, and run one short fixed sentence with CPU execution first. NNAPI acceleration is a later experiment, not a prerequisite.
+5. Measure cold-start and warm inference latency, peak memory, output duration, audio clipping, and battery on the Galaxy A17. Do not infer phone performance from desktop benchmark figures.
+6. Keep model acquisition explicit, Wi-Fi-preferred, resumable, hash-verified, and cancellable. Never download on first app launch or silently use mobile data. Delete partial downloads after cancellation or failed verification.
+7. Only after a real on-device audio sample is intelligible and stable should the Nawa option appear in the production voice selector. Keep Android system TTS as the fallback.
+
+The current production project intentionally has **no ONNX Runtime dependency and no Nawa model download yet**. This avoids adding a large native runtime or presenting an untested voice option as working.
