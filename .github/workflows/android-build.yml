@@ -34,6 +34,14 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
+      - name: Set up Python 3.11 for APK audit
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Audit APK structure
+        run: python tools/apk_audit.py app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -53,5 +61,5 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run WAV audit unit tests
+      - name: Run WAV and APK audit unit tests
         run: python -m unittest discover -s tests -v
