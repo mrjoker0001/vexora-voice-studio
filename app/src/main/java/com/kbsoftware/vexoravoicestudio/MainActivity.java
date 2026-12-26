@@ -45,6 +45,7 @@ import java.text.SimpleDateFormat;
 public class MainActivity extends Activity {
     private static final int REQ_MIC = 71;
     private static final int REQ_EXPORT = 72;
+    private static final int REQ_BATCH_EXPORT = 73;
     private File rawFile;
     private TextToSpeech tts;
     private EditText textInput;
@@ -75,6 +76,7 @@ public class MainActivity extends Activity {
     private final java.util.Set<String> selectedClipPaths = new java.util.HashSet<>();
     private TextView clipStorageInfo;
     private File pendingExportFile;
+    private List<File> pendingBatchExportFiles = new ArrayList<>();
     private SeekBar warmthBar, brightnessBar;
     private TextView permissionStatus;
     private Spinner voiceSpinner;
@@ -389,6 +391,9 @@ public class MainActivity extends Activity {
             sortClips.setText(clipsOldestFirst ? "SORT: OLDEST FIRST" : "SORT: NEWEST FIRST");
             refreshClipLibrary();
         });
+        Button exportSelected = button("EXPORT SELECTED AS ZIP");
+        root.addView(exportSelected);
+        exportSelected.setOnClickListener(v -> exportSelectedClips());
         Button deleteSelected = button("DELETE SELECTED CLIPS");
         root.addView(deleteSelected);
         deleteSelected.setOnClickListener(v -> deleteSelectedClips());
@@ -1158,11 +1163,46 @@ public class MainActivity extends Activity {
                 int n;
                 while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                 out.flush();
-                setStatus("WAV exported successfully.");
+                setStatus("Audio exported successfully.");
                 pendingExportFile = null;
             } catch (Exception e) {
                 setStatus("Export failed: " + e.getMessage());
             }
+        } else if (requestCode == REQ_BATCH_EXPORT && resultCode == RESULT_OK &&
+                data != null && data.getData() != null) {
+            final android.net.Uri destination = data.getData();
+            final List<File> batch = new ArrayList<>(pendingBatchExportFiles);
+            new Thread(() -> {
+                int added = 0;
+                try (OutputStream rawOut = getContentResolver().openOutputStream(destination, "w")) {
+                    if (rawOut == null) throw new IOException("Could not open ZIP destination");
+                    java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(rawOut);
+                    byte[] buffer = new byte[8192];
+                    for (File file : batch) {
+                        if (!file.exists() || !file.isFile()) continue;
+                        zip.putNextEntry(new java.util.zip.ZipEntry(file.getName()));
+                        try (InputStream in = new FileInputStream(file)) {
+                            int n;
+                            while ((n = in.read(buffer)) != -1) zip.write(buffer, 0, n);
+                        }
+                        zip.closeEntry();
+                        added++;
+                    }
+                    zip.finish();
+                    zip.flush();
+                } catch (Exception e) {
+                    final String message = e.getMessage() == null ? "Unknown export error" : e.getMessage();
+                    runOnUiThread(() -> setStatus("ZIP export failed: " + message));
+                    return;
+                }
+                final int exported = added;
+                runOnUiThread(() -> {
+                    setStatus(exported + " audio clips exported into one ZIP archive.");
+                    selectedClipPaths.clear();
+                    pendingBatchExportFiles.clear();
+                    refreshClipLibrary();
+                });
+            }, "VexoraBatchExport").start();
         }
     }
     private void stopPlayback() {
@@ -1731,6 +1771,29 @@ public class MainActivity extends Activity {
         if (bytes < 1024 * 1024) return String.format(Locale.US, "%.1f KB", bytes / 1024f);
         return String.format(Locale.US, "%.1f MB", bytes / (1024f * 1024f));
     }
+    private void exportSelectedClips() {
+        List<File> selected = new ArrayList<>();
+        for (String path : selectedClipPaths) {
+            File file = new File(path);
+            if (file.isFile() && file.exists()) selected.add(file);
+        }
+        if (selected.isEmpty()) {
+            setStatus("Select one or more clips before exporting.");
+            return;
+        }
+        if (recording) {
+            setStatus("Stop recording before exporting clips.");
+            return;
+        }
+        pendingBatchExportFiles = selected;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_TITLE, "VEXORA-VOICE-CLIPS-" +
+                new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".zip");
+        startActivityForResult(intent, REQ_BATCH_EXPORT);
+    }
+
     private void deleteSelectedClips() {
         List<File> selected = new ArrayList<>();
         for (String path : new ArrayList<>(selectedClipPaths)) {
