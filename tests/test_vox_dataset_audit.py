@@ -36,7 +36,7 @@ class VoxDatasetAuditTests(unittest.TestCase):
     def test_long_recording_is_processed_across_chunks(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "long.wav"
-            samples = [int(7000 * math.sin(2 * math.pi * 180 * i / 44100)) for i in range(AUDIT.CHUNK_FRAMES + 44100)]
+            samples = [int(7000 * math.sin(2 * math.pi * 180 * i / 44100)) for i in range(AUDIT.CHUNK_FRAMES + (2 * 44100))]
             write_wav(path, samples)
             result = AUDIT.inspect(path)
             self.assertEqual(result["status"], "OK")
