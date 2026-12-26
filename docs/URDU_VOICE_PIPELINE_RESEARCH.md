@@ -204,3 +204,42 @@ Aegis asset-size discrepancy also needs resolving before download: its source re
 A fresh targeted search for Hugging Face Urdu / `ur_PK` RVC models did not reveal a documented, rights-cleared Pakistani Urdu female RVC Synth. The surfaced Urdu assets were TTS-only. Shared HuBERT/ContentVec and RMVPE ONNX files remain generic pipeline components, not target-speaker models. The Android reference still requires a compatible RVC Synth with embedded metadata, plus matching feature and F0 models.
 
 **Decision remains unchanged:** no RVC dependency, no fake conversion UI, and no arbitrary English/celebrity model in the production app. Continue searching for a properly licensed Pakistani Urdu female Synth, or a model owner willing to grant redistribution permission. Keep the recorder and clip library stable while the model gate remains open.
+
+## VEXORA VOX: custom Pakistani Urdu model strategy (26 December 2026)
+
+The project decision is to pursue an original, consent-based Pakistani Urdu female target voice rather than ship an unrelated third-party speaker model. The work is split into two separate data tracks:
+
+### 1. Urdu language/acoustic evaluation data (not speaker cloning)
+
+- Mozilla Common Voice Urdu 28.0 is listed as CC0-1.0 and contains 295.16 hours / 251,090 clips / 509 contributors, including self-declared female and male groups. However, its dataset page explicitly forbids using the corpus to clone or imitate any speaker's voice. Therefore **do not use Common Voice recordings to train a target-speaker voice clone or RVC Synth**. It may be considered only for permitted language/ASR evaluation tasks, subject to its dataset terms. Source: https://mozilladatacollective.com/datasets/cmxnw61t500ct07o06hxm91cr
+- Google FLEURS `ur_pk` is published under CC-BY-4.0 and is a small Pakistani Urdu speech/transcript resource. It can support pronunciation and language evaluation with attribution, after checking the upstream dataset card and split details. It is multispeaker and is **not** a substitute for a single consenting female target-speaker recording set. Source: https://huggingface.co/datasets/google/fleurs/tree/main/data/ur_pk
+- The 156-hour UrduSpeech dataset declares CC-BY-4.0 and includes Pakistani Urdu, Urdu-English code-switching, gender and paralinguistic metadata. Its stated source mix includes YouTube and PTV archival material; despite the dataset's declared license, do not use it to clone a particular source speaker. It may be evaluated as general linguistic research data only after checking the upstream paper, dataset card, attribution and permitted-use boundaries. Source: https://huggingface.co/datasets/ASLP-lab/UrduSpeech
+- The 2026 Common Voice Urdu Female Voices TTS Corpus is listed as a paid dataset (36.86 GB; $29,400 plus platform fee) and is out of scope for this free-first project. Source: https://mozilladatacollective.com/datasets/cmw6od0qp01pe06mo3ot0unri
+
+### 2. Target-speaker data for the actual RVC voice
+
+A genuine RVC target voice needs recordings from one speaker who has explicitly agreed to this use and to the intended distribution of the resulting model. Do not infer cloning permission from a dataset's general CC0/CC-BY label. RVC's own FAQ recommends roughly 10–50 minutes of clean, consistent target-speaker audio; quality and low background noise matter more than raw duration. Source: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/wiki/FAQ-%28Frequently-Asked-Questions%29
+
+Proposed recording specification once a consenting speaker is available:
+- Aim initially for 30–45 minutes of clean, dry, mono speech, 44.1 or 48 kHz WAV; retain original masters.
+- Capture varied but natural Pakistani Urdu: conversational statements, questions, longer sentences, aspirated consonants, retroflex sounds, nasalization, numbers, names, and a small Urdu-English code-switch set.
+- Use multiple natural speaking styles and moderate pitch/emotion variation without shouting, whisper-only takes, music, reverb, compression, or background noise.
+- Prepare exact Urdu-script transcripts and a speaker consent/release record covering training, model export, app use, and distribution. Keep the recordings private; do not upload without explicit consent.
+- Split train/validation/test by utterance before training; never evaluate on memorized training lines.
+- Train a research checkpoint first; compare against pitch-only and source audio using blinded native Urdu listeners. Check pronunciation, consonants, sibilants, breath, resonance, identity leakage, artifacts and intelligibility.
+- Keep the model private until the speaker has approved the resulting voice and the license/consent permits the intended distribution.
+
+### 3. Compute and training path
+
+- First prototype the training recipe in a reproducible notebook using a free GPU runtime only when actually available. Free notebook GPU access is variable, can disconnect, and is not a guaranteed service; save checkpoints to user-controlled storage and make runs resumable.
+- Do not make a paid GPU, paid API, or mandatory cloud account a product dependency. If no free GPU is available, pause training rather than silently incur charges.
+- Use the RVC training pipeline for the target-speaker conversion model, then export the Synth and verify its metadata against the chosen Android runtime. Pin exact revisions, licenses and SHA-256 for all base networks and generated model files.
+- Android integration remains a separate gate: test ONNX CPU inference, peak RAM, latency, thermal behavior and audio quality on the actual Galaxy A17 before enabling any production conversion feature.
+
+### 4. Separate Urdu TTS research candidate
+
+`AhsanTalal/urdu-matcha-tts-female` is an Apache-2.0 single-speaker Urdu female TTS checkpoint fine-tuned on a reported 4.73-hour female dataset. It may be a useful separate TTS baseline, but it synthesizes speech from text and does not convert the user's recorded speech. Audit its training-data rights, exact ONNX assets, dependencies and Android performance before integration. Source: https://huggingface.co/AhsanTalal/urdu-matcha-tts-female
+
+### Decision and current state
+
+The immediate path is to build the reproducible dataset-preparation/training specification and a consent-first target-speaker recording workflow. Public Urdu datasets can help evaluate language coverage, but they do not grant blanket permission to clone their contributors. No model has been trained yet; no RVC conversion feature is claimed to work. The first model is a research prototype until native-speaker tests and Galaxy A17 benchmarks pass.
