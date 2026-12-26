@@ -44,6 +44,15 @@ Private Android voice utility with offline-first fallback and explicitly enabled
 - Advanced pitch-preserving time stretch, formant controls, voice conversion, and real-time processing are not implemented yet.
 - Android does not generally allow an ordinary app to replace the microphone input of WhatsApp or another app without privileged/system-level audio routing. No such capability is promised.
 
+
+## Optional Puter AI integration (planned)
+- Puter.js is being evaluated as a user-account AI gateway for chat, TTS, and speech-to-speech voice conversion.
+- Puter sign-in is separate from Gmail, Gemini, and ChatGPT subscriptions; signing into Puter with Google does not transfer those subscriptions.
+- Puter uses a user-pays model with a free monthly allowance, not unlimited free AI. Voice conversion and other model calls may consume allowance/credits.
+- No Puter integration is active in the APK yet. A standalone HTTPS proof of concept and Galaxy A17 authentication test must pass before native-app integration.
+- VEXORA will not automatically upgrade, top up, purchase credits, or fall back to a paid provider. Each text/audio upload requires an explicit user action and consent.
+- See [Puter AI Integration Plan](docs/PUTER_AI_INTEGRATION.md) for the staged plan and security constraints.
+
 ## Build
 Open the project root in Code on the Go, allow Gradle sync, then build the debug APK using the Gradle task assembleDebug.
 
