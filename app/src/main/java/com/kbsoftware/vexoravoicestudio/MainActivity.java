@@ -706,7 +706,23 @@ public class MainActivity extends Activity {
             setStatus(recordingPaused
                     ? "Recording is held in the background. Resume to continue the same clip."
                     : "Recording is active in the foreground service.");
-        } else if (!RecordingForegroundService.isActive) {
+        } else if (RecordingForegroundService.isActive) {
+            // The service has started but AudioRecord is still initializing.
+            // Keep the UI in a startup state so a recreated Activity cannot launch a duplicate session.
+            recording = true;
+            recordingPaused = false;
+            if (recordButton != null) {
+                recordButton.setText("STOP & SAVE RECORDING");
+                recordButton.setEnabled(true);
+            }
+            if (pauseRecordButton != null) {
+                pauseRecordButton.setText("HOLD RECORDING");
+                pauseRecordButton.setEnabled(false);
+            }
+            if (recordingElapsed != null)
+                recordingElapsed.setText("00:00  •  STARTING");
+            setStatus("Recording service is initializing the microphone…");
+        } else {
             recording = false;
             recordingPaused = false;
             if (recordButton != null) {
