@@ -6,15 +6,50 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.IBinder;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 public class RecordingForegroundService extends Service {
+    public static final String ACTION_START = "com.kbsoftware.vexoravoicestudio.START_RECORDING";
+    public static final String ACTION_PAUSE = "com.kbsoftware.vexoravoicestudio.PAUSE_RECORDING";
+    public static final String ACTION_RESUME = "com.kbsoftware.vexoravoicestudio.RESUME_RECORDING";
     public static final String ACTION_STOP = "com.kbsoftware.vexoravoicestudio.STOP_RECORDING";
-    public static volatile boolean stopRequested = false;
+    public static final String ACTION_UPDATE = "com.kbsoftware.vexoravoicestudio.RECORDING_UPDATE";
+    public static final String EXTRA_STATE = "state";
+    public static final String EXTRA_MESSAGE = "message";
+    public static final String EXTRA_SECONDS = "seconds";
+    public static final String EXTRA_LEVEL = "level";
+    public static final String EXTRA_PATH = "path";
+
     public static volatile boolean isActive = false;
+    public static volatile boolean recordingActive = false;
     private static final String CHANNEL_ID = "vexora_recording";
     private static final int NOTIFICATION_ID = 4107;
+    private static final int SAMPLE_RATE = 44100;
+    private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
+    private static final int ENCODING = AudioFormat.ENCODING_PCM_16BIT;
+
+    private volatile boolean stopRequested;
+    private volatile boolean pauseRequested;
+    private volatile boolean pauseApplied;
+    private final Object pauseLock = new Object();
+    private Thread captureThread;
+    private AudioRecord activeRecorder;
+    private File rawFile;
+    private File wavFile;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -23,14 +58,193 @@ public class RecordingForegroundService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            stopRequested = true;
+        String action = intent == null ? null : intent.getAction();
+        if (ACTION_STOP.equals(action)) {
+            requestStop();
             updateNotification("Finishing and saving your recording…");
             return START_NOT_STICKY;
         }
-        stopRequested = false;
-        startForeground(NOTIFICATION_ID, buildNotification("Recording is active in the background."));
+        if (ACTION_PAUSE.equals(action)) {
+            if (recordingActive) {
+                pauseRequested = true;
+                broadcast("PAUSING", "Pausing microphone safely…", 0, null);
+            }
+            return START_NOT_STICKY;
+        }
+        if (ACTION_RESUME.equals(action)) {
+            if (recordingActive && pauseApplied) {
+                pauseRequested = false;
+                pauseApplied = false;
+                synchronized (pauseLock) { pauseLock.notifyAll(); }
+                broadcast("RESUMING", "Resuming the same recording session…", 0, null);
+            }
+            return START_NOT_STICKY;
+        }
+        if (ACTION_START.equals(action)) {
+            if (captureThread != null && captureThread.isAlive()) {
+                broadcast("ERROR", "A recording session is already active.", 0, null);
+                return START_NOT_STICKY;
+            }
+            stopRequested = false;
+            pauseRequested = false;
+            pauseApplied = false;
+            startAsForeground();
+            startCapture();
+            return START_NOT_STICKY;
+        }
         return START_NOT_STICKY;
+    }
+
+    private void startAsForeground() {
+        Notification notification = buildNotification("Preparing microphone…");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+    }
+
+    private void startCapture() {
+        captureThread = new Thread(() -> {
+            AudioRecord recorder = null;
+            boolean started = false;
+            try {
+                File directory = getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC);
+                if (directory == null || (!directory.exists() && !directory.mkdirs()))
+                    throw new IOException("Phone storage is unavailable.");
+                int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING);
+                if (min <= 0) throw new IOException("Microphone audio format is unsupported.");
+                String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
+                wavFile = new File(directory, "VEXORA-" + stamp + ".wav");
+                rawFile = new File(directory, "VEXORA-" + stamp + ".tmp");
+                recorder = new AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE,
+                        CHANNEL, ENCODING, Math.max(min * 2, SAMPLE_RATE / 5));
+                if (recorder.getState() != AudioRecord.STATE_INITIALIZED)
+                    throw new IOException("Microphone unavailable or busy.");
+                activeRecorder = recorder;
+                recorder.startRecording();
+                if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
+                    throw new IOException("Android did not start microphone capture.");
+                started = true;
+                recordingActive = true;
+                broadcast("RECORDING", "Recording… use HOLD to pause without ending this clip.", 0, null);
+                updateNotification("Recording is active in the background.");
+                byte[] buffer = new byte[Math.max(min, 4096)];
+                long lastMeterUpdate = 0L;
+                try (FileOutputStream rawOut = new FileOutputStream(rawFile, false)) {
+                    while (!stopRequested) {
+                        if (pauseRequested) {
+                            if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING)
+                                recorder.stop();
+                            pauseApplied = true;
+                            broadcast("PAUSED", "Recording held. Resume to continue this same clip.",
+                                    rawFile.length() / (SAMPLE_RATE * 2L), null);
+                            updateNotification("Recording is on hold.");
+                            synchronized (pauseLock) {
+                                while (!stopRequested && pauseRequested) pauseLock.wait(250L);
+                            }
+                            if (stopRequested) break;
+                            recorder.startRecording();
+                            if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
+                                throw new IOException("Microphone could not resume.");
+                            pauseApplied = false;
+                            broadcast("RECORDING", "Recording resumed in the same session.",
+                                    rawFile.length() / (SAMPLE_RATE * 2L), null);
+                            updateNotification("Recording is active in the background.");
+                            continue;
+                        }
+                        int count = recorder.read(buffer, 0, buffer.length, AudioRecord.READ_NON_BLOCKING);
+                        if (count > 0) {
+                            rawOut.write(buffer, 0, count);
+                            long now = System.nanoTime();
+                            if (now - lastMeterUpdate >= 180_000_000L) {
+                                lastMeterUpdate = now;
+                                int samples = count / 2;
+                                double sum = 0.0;
+                                for (int i = 0; i < samples; i++) {
+                                    int lo = buffer[i * 2] & 255;
+                                    int hi = buffer[i * 2 + 1];
+                                    double sample = (short)((hi << 8) | lo) / 32768.0;
+                                    sum += sample * sample;
+                                }
+                                int level = samples == 0 ? 0 :
+                                        Math.min(100, (int)(Math.sqrt(sum / samples) * 240.0));
+                                broadcast("METER", null,
+                                        rawFile.length() / (SAMPLE_RATE * 2L), level);
+                            }
+                        } else if (count == 0) {
+                            try { Thread.sleep(8L); }
+                            catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                throw new IOException("Recording worker was interrupted.");
+                            }
+                        } else if (count == AudioRecord.ERROR_DEAD_OBJECT) {
+                            throw new IOException("Microphone was interrupted by Android.");
+                        } else {
+                            throw new IOException("Microphone read failed: " + count);
+                        }
+                    }
+                    rawOut.flush();
+                    rawOut.getFD().sync();
+                }
+                if (rawFile.length() < 2L) throw new IOException("No audio was captured.");
+                finishWav(rawFile, wavFile);
+                broadcast("SAVED", "Recording saved locally. Original audio is unchanged.",
+                        Math.max(0L, (wavFile.length() - 44L) / (SAMPLE_RATE * 2L)),
+                        wavFile.getAbsolutePath());
+            } catch (Exception error) {
+                boolean recovered = false;
+                try {
+                    if (rawFile != null && rawFile.exists() && rawFile.length() >= 2L) {
+                        File recoveredFile = new File(rawFile.getParentFile(),
+                                rawFile.getName().replaceFirst("(?i)\\.tmp$", "-RECOVERED.wav"));
+                        finishWav(rawFile, recoveredFile);
+                        recovered = recoveredFile.exists() && recoveredFile.length() > 44L;
+                        if (recovered) broadcast("SAVED",
+                                "Microphone was interrupted. Captured audio was recovered.",
+                                Math.max(0L, (recoveredFile.length() - 44L) / (SAMPLE_RATE * 2L)),
+                                recoveredFile.getAbsolutePath());
+                    }
+                } catch (Exception ignored) { }
+                if (!recovered) {
+                    broadcast("ERROR", "Recording error: " +
+                            (error.getMessage() == null ? "Unknown microphone error." : error.getMessage()),
+                            0, null);
+                }
+            } finally {
+                recordingActive = false;
+                pauseRequested = false;
+                pauseApplied = false;
+                synchronized (pauseLock) { pauseLock.notifyAll(); }
+                activeRecorder = null;
+                if (recorder != null) {
+                    if (started) try { recorder.stop(); } catch (Exception ignored) { }
+                    try { recorder.release(); } catch (Exception ignored) { }
+                }
+                stopForegroundCompat();
+                stopSelf();
+            }
+        }, "VexoraServiceRecorder");
+        captureThread.start();
+    }
+
+    private void requestStop() {
+        stopRequested = true;
+        pauseRequested = false;
+        synchronized (pauseLock) { pauseLock.notifyAll(); }
+        broadcast("STOPPING", "Stopping microphone and saving your clip…", 0, null);
+    }
+
+    private void broadcast(String state, String message, long seconds, Object levelOrPath) {
+        Intent update = new Intent(ACTION_UPDATE);
+        update.setPackage(getPackageName());
+        update.putExtra(EXTRA_STATE, state);
+        if (message != null) update.putExtra(EXTRA_MESSAGE, message);
+        update.putExtra(EXTRA_SECONDS, seconds);
+        if (levelOrPath instanceof Integer) update.putExtra(EXTRA_LEVEL, (Integer) levelOrPath);
+        if (levelOrPath instanceof String) update.putExtra(EXTRA_PATH, (String) levelOrPath);
+        sendBroadcast(update);
     }
 
     private void createNotificationChannel() {
@@ -51,7 +265,6 @@ public class RecordingForegroundService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
             pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent stopPending = PendingIntent.getService(this, 4108, stopIntent, pendingFlags);
-
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
@@ -74,14 +287,51 @@ public class RecordingForegroundService extends Service {
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification(message));
     }
 
+    private void finishWav(File raw, File wav) throws IOException {
+        long length = raw.length() & ~1L;
+        if (length < 2L) throw new IOException("No audio data was captured.");
+        if (length > 0x7fffffffL - 36) throw new IOException("Recording is too large for standard WAV.");
+        try (RandomAccessFile out = new RandomAccessFile(wav, "rw");
+             FileInputStream in = new FileInputStream(raw)) {
+            out.setLength(0);
+            out.writeBytes("RIFF"); writeInt(out, (int) length + 36);
+            out.writeBytes("WAVE"); out.writeBytes("fmt ");
+            writeInt(out, 16); writeShort(out, 1); writeShort(out, 1);
+            writeInt(out, SAMPLE_RATE); writeInt(out, SAMPLE_RATE * 2);
+            writeShort(out, 2); writeShort(out, 16);
+            out.writeBytes("data"); writeInt(out, (int) length);
+            byte[] buffer = new byte[8192];
+            long remaining = length;
+            while (remaining > 0L) {
+                int count = in.read(buffer, 0, (int)Math.min(buffer.length, remaining));
+                if (count < 0) throw new IOException("Temporary recording ended unexpectedly.");
+                out.write(buffer, 0, count);
+                remaining -= count;
+            }
+            out.getFD().sync();
+        }
+        if (!raw.delete()) raw.deleteOnExit();
+    }
+
+    private void writeInt(RandomAccessFile out, int value) throws IOException {
+        out.write(value & 255); out.write((value >> 8) & 255);
+        out.write((value >> 16) & 255); out.write((value >> 24) & 255);
+    }
+    private void writeShort(RandomAccessFile out, int value) throws IOException {
+        out.write(value & 255); out.write((value >> 8) & 255);
+    }
+
+    private void stopForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
+        else stopForeground(true);
+    }
+
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override public void onDestroy() {
         isActive = false;
-        stopRequested = false;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-            stopForeground(STOP_FOREGROUND_REMOVE);
-        else stopForeground(true);
+        if (recordingActive) requestStop();
+        stopForegroundCompat();
         super.onDestroy();
     }
 }
