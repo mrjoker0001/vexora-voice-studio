@@ -243,3 +243,14 @@ Proposed recording specification once a consenting speaker is available:
 ### Decision and current state
 
 The immediate path is to build the reproducible dataset-preparation/training specification and a consent-first target-speaker recording workflow. Public Urdu datasets can help evaluate language coverage, but they do not grant blanket permission to clone their contributors. No model has been trained yet; no RVC conversion feature is claimed to work. The first model is a research prototype until native-speaker tests and Galaxy A17 benchmarks pass.
+
+## RVC training framework license and compute policy review (26 December 2026)
+
+- The current upstream `RVC-Project/Retrieval-based-Voice-Conversion-WebUI` repository declares MIT licensing. Preserve the upstream copyright and license notice if its code is incorporated. Source: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/LICENSE
+- The RVC project documents the training stages as preprocessing, F0 extraction, HuBERT feature extraction, model training, and index building. It starts from pretrained weights rather than training the complete network from random initialization. Source: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/docs/en/cli.md and https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/docs/en/training_tips_en.md
+- MIT licensing of the RVC source does **not** automatically license every pretrained checkpoint, feature extractor, target-speaker recording, dataset, or exported voice model. Audit and pin each asset separately, including transitive libraries and model cards.
+- Google Colab's current managed-runtime FAQ explicitly lists creating deepfakes among prohibited activities. Because voice conversion can produce synthetic impersonation media, do not use Colab managed runtimes for this project's RVC training. Its free GPU resources are also not guaranteed. Source: https://research.google.com/colaboratory/faq.html
+- Therefore the current training route is **not** “run it on Colab by default.” Use only a compute provider whose current written terms explicitly permit consent-based voice-conversion research, with no paid/automatic billing, or wait until suitable hardware/compute is available. Never bypass provider restrictions.
+- The repository's new `tools/vox_dataset_audit.py` is a local, standard-library-only WAV metadata/signal audit. It is a preparation utility, not an AI model and not a substitute for manual listening or speaker consent.
+
+This review confirms the software framework is a plausible open-source starting point, but does not establish that a trained Pakistani Urdu model exists or that the Galaxy A17 can run it in real time.
