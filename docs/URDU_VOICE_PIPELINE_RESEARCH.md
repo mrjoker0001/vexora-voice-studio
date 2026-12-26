@@ -343,3 +343,16 @@ Official weights: https://huggingface.co/Plachta/Seed-VC
 4. Create one original Pakistani female target voice through a consenting voice actor or original licensed synthetic design; evaluate it as a reference prompt or as a trained RVC speaker only after rights and technical checks.
 5. Product acceptance: source words remain intelligible and unchanged; timing and emotional delivery remain acceptably close; target timbre is clearly female and natural; no robotic/pitch-only effect; airplane-mode operation after explicit model download; bounded RAM/heat; no automatic cloud upload or billing.
 6. No claim of live microphone injection into WhatsApp/Snapchat. The first conversion milestone is file-to-file conversion inside VEXORA, then save/share the converted recording using Android's normal share sheet.
+
+### Candidate D: MeanVC2 — new lightweight zero-shot VC lead (27 December 2026)
+
+Official repository: https://github.com/ASLP-lab/MeanVC2  
+Official model card and weights: https://huggingface.co/ASLP-lab/MeanVC2
+
+- This is genuine zero-shot speech-to-speech voice conversion: the documented end-to-end inference takes a source WAV and a target-reference WAV and writes a converted WAV. It is therefore a direct functional match for the required file-to-file conversion flow.
+- The authors report an 18M-parameter VC network, 110 ms first-packet latency, and full-pipeline real-time factor below 0.633 on a single CPU core. These are upstream-reported results, not independent VEXORA benchmarks and not Galaxy A17 measurements.
+- The public HF repository currently lists 669 MB total assets: two Fast-U2++ JIT ASR encoders (246 MB each), two VC safetensors checkpoints (70.8 MB each), and a Vocos JIT vocoder (33.2 MB), plus configs/docs. A single selected configuration would use one ASR encoder, one VC checkpoint and the vocoder (roughly 350 MB from listed assets), but the speaker-embedding stack and all runtime dependencies still need a complete dependency/size audit.
+- Model card tags list English and Chinese, not Urdu. The pipeline's recognition encoder is a critical language-dependent component; no Pakistani Urdu or Urdu-English evaluation is published in the inspected model card. This is the central blocker for our use case: a fast VC model that fails to preserve Urdu words is not acceptable.
+- The repository declares Apache-2.0 for MeanVC2. The upstream runtime is Python/PyTorch-based (Torch 2.5.1 / torchaudio 2.5.1 in the documented setup), and the repo's Windows CPU executable guidance asks for Windows 10+, 8 GB RAM and about 4 GB free disk. There is no documented Android/ONNX/MediaTek deployment path. The small 18M decoder does not represent total runtime memory or model-pack size.
+- The model card lists safetensors for the VC checkpoints, but also JIT .pt ASR/vocoder assets. Audit upstream code and every component dependency/model license separately before distribution.
+- Status: HIGH-PRIORITY RESEARCH CANDIDATE; NOT APPROVED FOR URDU OR ANDROID. Next validation should first test Urdu speech preservation on a permitted CPU environment, then inspect the ASR encoder replacement/finetuning route, and only then investigate Android runtime feasibility. Do not download the full pack to the user's phone or bundle it until the language and memory gates are passed.
