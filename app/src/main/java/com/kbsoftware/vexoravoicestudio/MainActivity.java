@@ -17,6 +17,17 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import android.graphics.Color;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 import java.io.*;
 import java.util.Locale;
 import java.util.ArrayList;
@@ -46,6 +57,8 @@ public class MainActivity extends Activity {
     private TextView voiceProfileStatus;
     private final List<Voice> availableOfflineVoices = new ArrayList<>();
     private boolean loadingVoiceProfiles = false;
+    private Spinner engineModeSpinner;
+    private static final String KEY_ALIAS = "VexoraCloudKeyV1";
     private SharedPreferences preferences;
     private static final int SAMPLE_RATE = 44100;
     private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
@@ -126,6 +139,29 @@ public class MainActivity extends Activity {
         speedBar = slider(root, "Speaking speed", 50, 0, 100);
         bindPersistentSlider(pitchBar, "tts_pitch", 50);
         bindPersistentSlider(speedBar, "tts_speed", 50);
+        TextView modeLabel = new TextView(this);
+        modeLabel.setText("Voice generation mode");
+        modeLabel.setTextColor(Color.WHITE);
+        modeLabel.setTextSize(14);
+        modeLabel.setPadding(0, dp(12), 0, dp(5));
+        root.addView(modeLabel);
+        engineModeSpinner = new Spinner(this);
+        ArrayAdapter<String> modeAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item,
+                new String[]{"Offline • on this phone", "Online AI • Azure free tier resource"});
+        modeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        engineModeSpinner.setAdapter(modeAdapter);
+        engineModeSpinner.setSelection(preferences.getBoolean("cloud_tts_enabled", false) ? 1 : 0);
+        engineModeSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                preferences.edit().putBoolean("cloud_tts_enabled", position == 1).apply();
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+        root.addView(engineModeSpinner, new LinearLayout.LayoutParams(-1, dp(52)));
+        Button cloudSetup = button("CONFIGURE ONLINE AI (AZURE)");
+        root.addView(cloudSetup);
+        cloudSetup.setOnClickListener(v -> showCloudSetupDialog());
         Button speak = button("GENERATE & PLAY VOICE");
         root.addView(speak);
         speak.setOnClickListener(v -> speakText());
@@ -377,15 +413,169 @@ public class MainActivity extends Activity {
     private void setStatus(String s) { if (status != null) status.setText(s); }
 
     private void speakText() {
-        if (tts == null) { setStatus("Voice engine is still starting."); return; }
         String text = textInput.getText().toString().trim();
         if (text.isEmpty()) { textInput.setError("Pehle text likhein"); return; }
+        if (preferences.getBoolean("cloud_tts_enabled", false)) {
+            generateAzureSpeech(text);
+            return;
+        }
+        if (tts == null) { setStatus("Voice engine is still starting."); return; }
         float pitch = 0.65f + (pitchBar.getProgress()/100f)*0.9f;
         float rate = 0.65f + (speedBar.getProgress()/100f)*0.75f;
         tts.setPitch(pitch);
         tts.setSpeechRate(rate);
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vexora_tts");
-        setStatus("Speaking. Voice/accent quality depends on installed Android TTS voice.");
+        setStatus("Speaking offline. Voice quality depends on installed Android TTS voice.");
+    }
+
+    private void showCloudSetupDialog() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(18), dp(8), dp(18), 0);
+        EditText region = new EditText(this);
+        region.setSingleLine(true);
+        region.setHint("Azure resource region, e.g. eastus");
+        region.setText(preferences.getString("azure_region", ""));
+        form.addView(region);
+        EditText key = new EditText(this);
+        key.setSingleLine(true);
+        key.setHint("Azure Speech resource key (stored encrypted)");
+        key.setInputType(129);
+        form.addView(key);
+        TextView warning = new TextView(this);
+        warning.setText("IMPORTANT: Create/configure a Microsoft Azure Speech F0 (Free) resource only. VEXORA cannot verify your billing tier. Do not enter an S0/paid resource key. Cloud text is sent to Microsoft for speech generation.");
+        warning.setTextColor(Color.DKGRAY);
+        warning.setTextSize(12);
+        form.addView(warning);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Online AI • Azure Speech")
+            .setView(form)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("SAVE CONFIG", (dialog, which) -> {
+                String regionValue = region.getText().toString().trim().toLowerCase(Locale.US);
+                String keyValue = key.getText().toString().trim();
+                if (!regionValue.matches("[a-z0-9-]{2,40}") || keyValue.length() < 16) {
+                    setStatus("Enter a valid Azure region and resource key.");
+                    return;
+                }
+                try {
+                    String encrypted = encryptCloudKey(keyValue);
+                    preferences.edit().putString("azure_region", regionValue)
+                        .putString("azure_key_enc", encrypted).putBoolean("cloud_tts_enabled", true).apply();
+                    if (engineModeSpinner != null) engineModeSpinner.setSelection(1);
+                    setStatus("Azure settings saved. Cloud generation only starts when you press Generate.");
+                } catch (Exception e) {
+                    setStatus("Could not securely store the key: " + e.getMessage());
+                }
+            }).show();
+    }
+
+    private SecretKey getOrCreateCloudKey() throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (store.containsAlias(KEY_ALIAS)) {
+            return ((KeyStore.SecretKeyEntry)store.getEntry(KEY_ALIAS, null)).getSecretKey();
+        }
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true).build());
+        return generator.generateKey();
+    }
+
+    private String encryptCloudKey(String plain) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateCloudKey());
+        byte[] encrypted = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+        byte[] iv = cipher.getIV();
+        byte[] combined = new byte[iv.length + encrypted.length];
+        System.arraycopy(iv, 0, combined, 0, iv.length);
+        System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
+        return Base64.encodeToString(combined, Base64.NO_WRAP);
+    }
+
+    private String decryptCloudKey(String encoded) throws Exception {
+        byte[] combined = Base64.decode(encoded, Base64.NO_WRAP);
+        byte[] iv = java.util.Arrays.copyOfRange(combined, 0, 12);
+        byte[] encrypted = java.util.Arrays.copyOfRange(combined, 12, combined.length);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateCloudKey(), new GCMParameterSpec(128, iv));
+        return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
+    }
+
+    private void generateAzureSpeech(String text) {
+        String region = preferences.getString("azure_region", "");
+        String encryptedKey = preferences.getString("azure_key_enc", "");
+        if (region.isEmpty() || encryptedKey.isEmpty()) {
+            setStatus("Online AI is not configured. Open Configure Online AI first.");
+            showCloudSetupDialog();
+            return;
+        }
+        setStatus("Connecting to Azure AI Speech…");
+        new Thread(() -> {
+            File output = null;
+            try {
+                String key = decryptCloudKey(encryptedKey);
+                String escaped = escapeXml(text);
+                String ssml = "<speak version='1.0' xml:lang='ur-PK'><voice name='ur-PK-UzmaNeural'>" +
+                        escaped + "</voice></speak>";
+                URL url = new URL("https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1");
+                HttpURLConnection connection = (HttpURLConnection)url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(45000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Ocp-Apim-Subscription-Key", key);
+                connection.setRequestProperty("Content-Type", "application/ssml+xml");
+                connection.setRequestProperty("X-Microsoft-OutputFormat", "audio-24khz-48kbitrate-mono-mp3");
+                connection.setRequestProperty("User-Agent", "VEXORA-VOICE-STUDIO");
+                byte[] body = ssml.getBytes(StandardCharsets.UTF_8);
+                connection.setFixedLengthStreamingMode(body.length);
+                try (OutputStream out = connection.getOutputStream()) { out.write(body); }
+                int code = connection.getResponseCode();
+                if (code != 200) {
+                    String error = readError(connection);
+                    throw new IOException("Azure response " + code + ": " + error);
+                }
+                File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+                if (dir == null) throw new IOException("App audio folder unavailable");
+                String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+                output = new File(dir, "VEXORA-AI-" + stamp + ".mp3");
+                try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(output)) {
+                    byte[] buffer = new byte[8192];
+                    int n;
+                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                } finally { connection.disconnect(); }
+                File ready = output;
+                runOnUiThread(() -> {
+                    wavFile = ready;
+                    refreshClipLibrary();
+                    playRecording(ready);
+                    setStatus("Online Urdu Pakistan female voice generated. Audio saved locally.");
+                });
+            } catch (Exception e) {
+                if (output != null && output.exists()) output.delete();
+                runOnUiThread(() -> setStatus("Online AI failed: " + e.getMessage() + ". Offline mode is still available."));
+            }
+        }, "VexoraAzureTTS").start();
+    }
+
+    private String readError(HttpURLConnection connection) {
+        try (InputStream in = connection.getErrorStream()) {
+            if (in == null) return "No error details";
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[2048];
+            int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Exception ignored) { return "Could not read error response"; }
+    }
+
+    private String escapeXml(String value) {
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&apos;");
     }
 
     private void startRecording() {
@@ -460,7 +650,7 @@ public class MainActivity extends Activity {
         pendingExportFile = selectedFile;
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("audio/wav");
+        intent.setType(selectedFile.getName().toLowerCase(Locale.US).endsWith(".mp3") ? "audio/mpeg" : "audio/wav");
         intent.putExtra(Intent.EXTRA_TITLE, selectedFile.getName());
         startActivityForResult(intent, REQ_EXPORT);
     }
@@ -500,7 +690,10 @@ public class MainActivity extends Activity {
         if (clipsContainer == null) return;
         clipsContainer.removeAllViews();
         File dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
-        File[] clips = dir == null ? null : dir.listFiles((d, name) -> name.toLowerCase(Locale.US).endsWith(".wav"));
+        File[] clips = dir == null ? null : dir.listFiles((d, name) -> {
+            String lower = name.toLowerCase(Locale.US);
+            return lower.endsWith(".wav") || lower.endsWith(".mp3");
+        });
         if (clips == null || clips.length == 0) {
             TextView empty = new TextView(this);
             empty.setText("No saved clips yet. Record your first voice clip.");
@@ -535,7 +728,8 @@ public class MainActivity extends Activity {
             actions.setOrientation(LinearLayout.HORIZONTAL);
             card.addView(actions);
             addSmallAction(actions, "PLAY", () -> playRecording(clip));
-            addSmallAction(actions, "EFFECT", () -> applyVoiceEffects(clip));
+            if (clip.getName().toLowerCase(Locale.US).endsWith(".wav"))
+                addSmallAction(actions, "EFFECT", () -> applyVoiceEffects(clip));
             addSmallAction(actions, "EXPORT", () -> exportRecording(clip));
             addSmallAction(actions, "RENAME", () -> renameClip(clip));
             addSmallAction(actions, "DELETE", () -> deleteClip(clip));
