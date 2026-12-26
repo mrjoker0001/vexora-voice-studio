@@ -38,6 +38,8 @@ import java.util.List;
 import java.util.Set;
 import android.speech.tts.Voice;
 import java.util.Date;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.text.SimpleDateFormat;
 
 public class MainActivity extends Activity {
@@ -66,6 +68,7 @@ public class MainActivity extends Activity {
     private Handler playbackHandler;
     private Runnable playbackUpdater;
     private boolean userSeekingPlayback = false;
+    private final ExecutorService waveformExecutor = Executors.newSingleThreadExecutor();
     private LinearLayout clipsContainer;
     private TextView clipStorageInfo;
     private File pendingExportFile;
@@ -1060,6 +1063,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        waveformExecutor.shutdownNow();
         recording = false;
         recordingPaused = false;
         pauseApplied = false;
@@ -1347,7 +1351,7 @@ public class MainActivity extends Activity {
 
     private void loadWaveform(File source, WaveformPreview target) {
         target.setTag(source.getAbsolutePath());
-        new Thread(() -> {
+        waveformExecutor.execute(() -> {
             int[] peaks = new int[72];
             try (RandomAccessFile input = new RandomAccessFile(source, "r")) {
                 if (input.length() < 46L) throw new IOException("WAV is too short");
@@ -1386,7 +1390,7 @@ public class MainActivity extends Activity {
             target.post(() -> {
                 if (target.getTag() == source.getAbsolutePath()) target.setPeaks(peaks);
             });
-        }, "VexoraWaveform").start();
+        });
     }
 
     private class WaveformPreview extends View {
