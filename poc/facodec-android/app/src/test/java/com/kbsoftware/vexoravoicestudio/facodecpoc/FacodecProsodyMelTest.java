@@ -24,6 +24,21 @@ public final class FacodecProsodyMelTest {
     }
 
     @Test
+    public void supportsMultipleDurationsWithExpectedFrameCounts() {
+        int[] lengths = {1600, 4000, 16000, 32000};
+        for (int length : lengths) {
+            float[][] mel = FacodecProsodyMel.compute(syntheticSpeechLikeSignal(length));
+            int expectedFrames = 1 + (length + 24) / FacodecProsodyMel.HOP;
+            assertEquals(20, mel.length);
+            assertEquals(expectedFrames, mel[0].length);
+            for (float[] band : mel) {
+                assertEquals(expectedFrames, band.length);
+                for (float value : band) assertTrue(Float.isFinite(value));
+            }
+        }
+    }
+
+    @Test
     public void silenceUsesLogFloorAndProducesFiniteValues() {
         float[][] mel = FacodecProsodyMel.compute(new float[1600]);
         for (float[] band : mel) {
