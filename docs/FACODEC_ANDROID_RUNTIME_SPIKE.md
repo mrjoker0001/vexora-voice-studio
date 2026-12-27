@@ -48,6 +48,7 @@ The FACodec Android runtime POC now includes a four-graph Java inference pipelin
 - No Android session has yet been validated against the exact pinned Q8 graphs on the Galaxy A17.
 - WAV import/resampling/export is wired into the isolated lab screen, not the production app. It accepts PCM16 mono/stereo WAV, downmixes stereo, linearly resamples to 16 kHz, and exports mono PCM16 WAV. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work.
 - Source/reference alignment, high-quality anti-alias resampling, and upstream tensor parity remain incomplete; linear interpolation is only a baseline.
+- The inference pipeline independently enforces the 60-second/16 kHz input ceiling and rejects silent, non-finite or out-of-range samples, even if called outside the WAV adapter. Unit tests cover these guards.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
 - No FACodec weights are committed to the repository or embedded in the production app.
 - Production app remains unchanged.
