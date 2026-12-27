@@ -122,7 +122,7 @@ public final class MainActivity extends Activity {
                         throw new IllegalStateException("Could not recover interrupted model import: " + modelName);
                     }
                 }
-                OrtEnvironment env = OrtEnvironment.getEnvironment();
+                OrtEnvironment env = FacodecOrtRuntime.createOfflineEnvironment();
                 result = "Native ONNX Runtime loaded. Version: " + env.getVersion()
                         + "\nRuntime ready. Select a local FACodec graph.";
             } catch (Throwable error) {
