@@ -14,39 +14,54 @@ This is a separate Android feasibility app at `poc/facodec-android/`. It does no
 - No model is downloaded, no network permission is declared, and no audio is recorded, uploaded or converted.
 - The selected graph is inspected individually; the four-graph conversion pipeline is not implemented.
 
-## Why this first step
+## Verified pinned Q8 model assets
 
-The FACodec adapter documents four graph contracts, but these declarations must be checked against the actual pinned ONNX files. This spike establishes whether the Android ONNX Runtime package loads and can parse a selected graph on a supported device. CI additionally checks that the APK contains the ARM64 runtime libraries.
+The opt-in GitHub Actions inspection completed successfully for immutable revision `14d48bc77685c763692015f4518007d30eb4bcb1`. The four files were downloaded, byte-counted, SHA-256 hashed, parsed with ONNX 1.19.1, and checked against the adapter's tensor contracts. The exact values are now recorded in `examples/facodec-model-pack/manifest.template.json`.
 
-The official ONNX Runtime Java documentation describes session creation and inspection through `getInputInfo()` / `getOutputInfo()`; Microsoft publishes Java artifacts through Maven Central. See:
-- https://onnxruntime.ai/docs/get-started/with-java.html
-- https://central.sonatype.com/artifact/com.microsoft.onnxruntime/onnxruntime-android
+| Graph | Bytes | SHA-256 |
+|---|---:|---|
+| Encoder | 4,979,562 | `db6c42b9d5e0ad10353ba5a193d7794ba6dfe039c958571ede56c1eb2777a658` |
+| Timbre | 12,659,511 | `7102d36a9621de25a52a46c9b3ec1e7c731429d7140d7de22de8e57d0dcef73f` |
+| Quantizer | 13,061,686 | `0db5c5243d08285f4609e623df202936a4bfab04bf1b338ba275b6e49132f8b2` |
+| Decoder | 38,604,746 | `75316291882b9d14653ffc6da4c3f85ad724fe8a71f40f8096b039cdd09bda69` |
+
+Total model weights: 67,305,505 bytes (about 64.2 MiB). These are actual pinned Q8 file sizes, not model-card estimates.
+
+Actual graph metadata matched the adapter contract:
+- Encoder: `wav FLOAT [batch,1,samples]` → `enc_feats FLOAT [batch,256,frames]`.
+- Timbre: `enc_feats FLOAT [batch,256,frames]` → `spk_embs FLOAT [batch,256]`.
+- Quantizer: `enc_feats FLOAT [batch,256,frames]` + `mel_20 FLOAT [batch,20,frames]` → `vq_ids INT64 [6,batch,frames]`.
+- Decoder: `vq_ids INT64 [6,batch,frames]` + `spk_embs FLOAT [batch,256]` → `wav FLOAT [batch,1,samples]`.
+
+The exported graphs use a symbolic batch dimension; validators permit that axis only and keep all feature/channel/codebook dimensions strict.
+
+## Runtime compatibility risk
+
+The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The Android ONNX Runtime 1.32.0 session-creation result on an ARM64 Android device remains unknown.
+
+The FACodec Android runtime POC currently loads ONNX Runtime and can inspect one user-selected graph. CI verifies compilation, ARM64 native library packaging and Java contract tests. CI is not physical-device runtime proof.
 
 ## Current limits
 
-The first downloaded encoder graph declares a symbolic `batch` dimension instead of a static `1`. The Python and Android contract validators now permit symbolic batch axes only and continue enforcing all fixed channel, feature and codebook dimensions.
-
-
-- CI compilation and APK ABI inspection are not physical-device runtime proof.
-- No FACodec weights are included or downloaded by this POC.
-- The adapter-contract validator is now extracted into a pure Java class and covered by 9 JUnit test methods for all four roles, dynamic dimensions, fixed-axis enforcement on inputs and outputs, missing/extra inputs, type/rank mismatches, non-tensor nodes and output-count failures. CI runs these tests. Actual pinned graph metadata still must be checked on real model files.
+- No Android session has yet been validated against the exact pinned Q8 graphs on the Galaxy A17.
 - No preprocessing, mel feature extraction, quantizer tensor handling, decoder inference, WAV output or source/reference alignment is implemented.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
+- No FACodec weights are committed to the repository or embedded in the production app.
 - Production app remains unchanged.
 
 ## Next engineering gates
 
-1. Obtain the exact four Q8 graph files from the pinned immutable model revision; record exact byte counts and SHA-256 hashes from the downloaded file contents, never from approximate model-card sizes or Git LFS pointer hashes.
-2. Run the Android graph inspector against each exact pinned graph and compare its real input/output metadata with the adapter contract; reject mismatches and reconcile the contract before proceeding.
-3. Reproduce the upstream audio preprocessing and compare intermediate tensors against a pinned upstream reference fixture, including mel alignment and quantizer inputs.
-4. Implement one offline source-plus-reference conversion pass only after graph and preprocessing parity pass.
-5. Validate output WAV integrity and listening quality, then measure memory, latency, thermal behavior and battery impact on the Galaxy A17; do not infer device results from CI.
+1. **Complete:** obtain exact pinned Q8 graphs and verify file bytes and SHA-256; recorded above.
+2. **Complete for metadata only:** parse the real four ONNX graphs and verify their tensor contracts. Still pending: open each exact graph through Android ONNX Runtime 1.32.0 on ARM64, and establish whether `ConvInteger` is supported.
+3. Reproduce upstream preprocessing exactly and compare intermediate tensors against a pinned reference fixture, including 16 kHz waveform normalization, mel extraction, frame alignment and quantizer inputs.
+4. Implement one offline source-plus-reference conversion pass only after runtime and preprocessing parity pass.
+5. Validate output WAV integrity and listening quality, then measure memory, latency, thermal behavior and battery impact on the Galaxy A17. Do not infer device results from CI.
 
 ## Opt-in exact-model inspection
 
-The repository now includes `tools/facodec_model_fetch.py`. It downloads only the four allowlisted Q8 ONNX files from the immutable revision above, checks the final HTTPS download host, enforces an 80 MiB per-file limit, computes SHA-256 from the downloaded bytes, parses actual graph metadata and operator inventories from ONNX protobufs, and fills a local model-pack manifest. It runs the existing local model-pack integrity audit afterward. Metadata parsing does not execute the graph or prove that ONNX Runtime has kernels for every operator.
+`tools/facodec_model_fetch.py` downloads only the four allowlisted Q8 ONNX files from the immutable revision above, checks the final HTTPS download host, enforces an 80 MiB per-file limit, computes SHA-256 from downloaded bytes, parses actual graph metadata and operator inventories from ONNX protobufs, and runs the local model-pack integrity audit. It does not execute graph inference.
 
-The acquisition is deliberately excluded from ordinary push CI. It can be run manually from GitHub Actions → Android Build → Run workflow by enabling `inspect_facodec_models`; the repository also has a one-time, commit-message-gated run to validate this acquisition path. The job uploads the model pack and graph report as a short-lived seven-day artifact; it does not commit model weights. The inspection executes no audio inference and is not Android-device validation. An initial CPU ONNX Runtime session attempt failed on a `ConvInteger(10)` node with `NOT_IMPLEMENTED`; the inspector was changed to metadata-only ONNX parsing so graph contracts can be verified independently. This runtime-kernel failure remains an explicit compatibility risk to investigate before Android inference.
+The acquisition is excluded from ordinary push CI. It can be run manually from GitHub Actions → Android Build → Run workflow by enabling `inspect_facodec_models`. The successful one-time run uploaded a seven-day artifact and did not commit model weights. The artifact is a temporary engineering output, not a production model release.
 
 ## Safety and privacy
 
