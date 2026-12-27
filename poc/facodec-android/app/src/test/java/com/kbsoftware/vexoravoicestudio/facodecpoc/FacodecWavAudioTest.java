@@ -44,6 +44,12 @@ public final class FacodecWavAudioTest {
     }
 
     @Test(expected = IOException.class)
+    public void rejectsAudioLongerThanSixtySeconds() throws Exception {
+        FacodecWavAudio.decode(FacodecWavAudio.encodePcm16Mono(
+                new float[16000 * 60 + 1], 16000));
+    }
+
+    @Test(expected = IOException.class)
     public void rejectsNonWavBytes() throws Exception {
         FacodecWavAudio.decode(new byte[128]);
     }
