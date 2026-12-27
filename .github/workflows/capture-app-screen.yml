@@ -2,6 +2,11 @@ name: Capture VEXORA app screen
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths:
+      - ".github/workflows/capture-app-screen.yml"
+      - "app/**"
 
 jobs:
   capture-main-app:
