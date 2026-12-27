@@ -23,4 +23,5 @@ android {
 dependencies {
     // Isolated CPU runtime compatibility spike. Production app remains unchanged.
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
+    testImplementation 'junit:junit:4.13.2'
 }
