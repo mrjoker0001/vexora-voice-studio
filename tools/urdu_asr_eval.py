@@ -56,7 +56,7 @@ def score(reference, hypothesis, unit):
     n = len(ref_units)
     return {"reference_units": n, "substitutions": s, "deletions": d,
             "insertions": i, "errors": s + d + i,
-            "rate": (s + d + i) / n if n else (0.0 if not hyp_units else 1.0)}
+            "rate": (s + d + i) / n if n else None}
 
 
 def evaluate(path):
