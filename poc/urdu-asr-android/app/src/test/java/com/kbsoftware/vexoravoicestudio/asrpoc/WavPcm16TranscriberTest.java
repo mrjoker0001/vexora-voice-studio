@@ -52,14 +52,14 @@ public class WavPcm16TranscriberTest {
     }
 
     @Test
-    public void rejectsStereoAudio() {
+    public void rejectsStereoAudio() throws Exception {
         byte[] wav = wav(16000, 2, 16, new short[] {1, 2});
         assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
                 new ByteArrayInputStream(wav), (samples, rate) -> {}));
     }
 
     @Test
-    public void rejectsEightBitPcm() {
+    public void rejectsEightBitPcm() throws Exception {
         byte[] wav = wav(16000, 1, 8, new short[] {1, 2});
         assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
                 new ByteArrayInputStream(wav), (samples, rate) -> {}));
