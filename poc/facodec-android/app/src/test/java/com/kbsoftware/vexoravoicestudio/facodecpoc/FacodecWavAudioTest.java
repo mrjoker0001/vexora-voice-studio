@@ -40,6 +40,17 @@ public final class FacodecWavAudioTest {
     }
 
     @Test
+    public void nativeSixteenKhzInputPreservesDecodedPcmSamples() throws Exception {
+        float[] source = new float[]{-0.75f, -0.25f, 0.0f, 0.25f, 0.75f};
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(source, 16000);
+        FacodecWavAudio.Audio decoded = FacodecWavAudio.decode(wav);
+        assertEquals(source.length, decoded.samples16k.length);
+        for (int i = 0; i < source.length; i++) {
+            assertEquals(source[i], decoded.samples16k[i], 1.0f / 32768.0f);
+        }
+    }
+
+    @Test
     public void bandLimitedResamplerPreservesSpeechBandTone() {
         float[] input = tone(44100, 1000.0, 44100);
         float[] output = FacodecWavAudio.resampleSinc(input, 44100, 16000);
