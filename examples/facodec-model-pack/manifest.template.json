@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "model_id": "OpenVoiceOS-Model-Exports/facodec",
+  "revision": "14d48bc77685c763692015f4518007d30eb4bcb1",
+  "task": "speech_to_speech_voice_conversion",
+  "languages": [
+    "ur-PK"
+  ],
+  "source_url": "https://huggingface.co/OpenVoiceOS-Model-Exports/facodec",
+  "code_license": "Apache-2.0",
+  "weights_license": "Apache-2.0",
+  "required_asset_roles": [
+    "content_encoder",
+    "timbre_encoder",
+    "prosody_quantizer",
+    "waveform_decoder"
+  ],
+  "target_voice": {
+    "voice_id": "original-urdu-female-01",
+    "description": "Original fictional synthetic Pakistani Urdu feminine voice",
+    "provenance": "Record independently created voice and dataset provenance before release",
+    "rights_basis": "original_synthetic_voice"
+  },
+  "assets": [
+    {
+      "role": "content_encoder",
+      "path": "facodec_encoder_q8.onnx",
+      "bytes": 1,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "role": "timbre_encoder",
+      "path": "facodec_timbre_q8.onnx",
+      "bytes": 1,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "role": "prosody_quantizer",
+      "path": "facodec_quantize_q8.onnx",
+      "bytes": 1,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "role": "waveform_decoder",
+      "path": "facodec_decoder_q8.onnx",
+      "bytes": 1,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "device_validation": {
+    "status": "not_tested"
+  }
+}
