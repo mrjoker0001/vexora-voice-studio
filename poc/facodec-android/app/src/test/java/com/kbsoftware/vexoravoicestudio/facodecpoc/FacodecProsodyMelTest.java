@@ -99,4 +99,43 @@ public final class FacodecProsodyMelTest {
         assertTrue("Expected " + expected + " but was " + actual,
                 Math.abs(expected - actual) <= tolerance);
     }
+
+    @Test
+    public void comparesEveryMelValueAgainstPinnedNumpyReference() throws Exception {
+        java.io.InputStream stream = getClass().getResourceAsStream(
+                "/facodec_mel_numpy_reference_1600.csv");
+        assertTrue("Missing pinned NumPy Mel fixture.", stream != null);
+        float[][] expected = new float[20][];
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8))) {
+            for (int band = 0; band < 20; band++) {
+                String line = reader.readLine();
+                assertTrue("Missing Mel reference band " + band, line != null);
+                String[] values = line.split(",");
+                assertEquals(9, values.length);
+                expected[band] = new float[values.length];
+                for (int frame = 0; frame < values.length; frame++) {
+                    expected[band][frame] = Float.parseFloat(values[frame]);
+                }
+            }
+            assertTrue("Unexpected extra fixture rows.", reader.readLine() == null);
+        }
+        float[][] actual = FacodecProsodyMel.compute(syntheticSpeechLikeSignal(1600));
+        double squaredError = 0.0;
+        double maxAbs = 0.0;
+        int count = 0;
+        for (int band = 0; band < 20; band++) {
+            assertEquals(9, actual[band].length);
+            for (int frame = 0; frame < 9; frame++) {
+                double error = Math.abs(actual[band][frame] - expected[band][frame]);
+                maxAbs = Math.max(maxAbs, error);
+                squaredError += error * error;
+                count++;
+            }
+        }
+        double rms = Math.sqrt(squaredError / count);
+        assertTrue("Full Mel tensor max absolute error too high: " + maxAbs, maxAbs <= 0.02);
+        assertTrue("Full Mel tensor RMS error too high: " + rms, rms <= 0.005);
+    }
+
 }
