@@ -35,7 +35,8 @@ adb -s emulator-5554 shell rm -f /data/local/tmp/facodec_encoder_q8.onnx /data/l
 adb logcat -c
 test_status=0
 timeout --signal=TERM --kill-after=30s 18m gradle --no-daemon -p poc/facodec-android connectedDebugAndroidTest || test_status=$?
-echo "===== FACodec Android instrumentation logcat ====="
-adb -s emulator-5554 logcat -d -s VEXORA_FACODEC_TEST:I || true
-echo "===== End FACodec Android instrumentation logcat ====="
+echo "===== FACodec Android instrumentation diagnostics ====="
+adb -s emulator-5554 logcat -d -b all -v time > /tmp/facodec-emulator-logcat.txt || true
+grep -E "VEXORA_FACODEC_TEST|FATAL EXCEPTION|AndroidRuntime|Fatal signal|SIGABRT|SIGSEGV|libonnxruntime|onnxruntime|am_crash|am_anr|lowmemorykiller|lmkd|OutOfMemory|Process .*crashed|INSTRUMENTATION_RESULT|INSTRUMENTATION_CODE" /tmp/facodec-emulator-logcat.txt | tail -n 300 || tail -n 300 /tmp/facodec-emulator-logcat.txt
+echo "===== End FACodec Android instrumentation diagnostics ====="
 exit "$test_status"
