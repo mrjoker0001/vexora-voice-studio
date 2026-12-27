@@ -114,4 +114,27 @@ public class FacodecGraphContractTest {
 
         assertTrue(FacodecGraphContract.validate(99, nodes(), nodes()).contains("Unknown"));
     }
+
+    @Test
+    public void rejectsUnknownAndIncorrectFixedOutputDimensions() {
+        String unknown = FacodecGraphContract.validate(FacodecGraphContract.TIMBRE,
+                nodes(tensor("enc_feats", "FLOAT", 1, 256, -1)),
+                nodes(tensor("speaker", "FLOAT", 1, -1)));
+        assertNotNull(unknown);
+        assertTrue(unknown.contains("dimension 1"));
+
+        String incorrect = FacodecGraphContract.validate(FacodecGraphContract.TIMBRE,
+                nodes(tensor("enc_feats", "FLOAT", 1, 256, -1)),
+                nodes(tensor("speaker", "FLOAT", 1, 192)));
+        assertTrue(incorrect.contains("dimension 1"));
+    }
+
+    @Test
+    public void rejectsOutputRankMismatch() {
+        String issue = FacodecGraphContract.validate(FacodecGraphContract.ENCODER,
+                nodes(tensor("wav", "FLOAT", 1, 1, -1)),
+                nodes(tensor("encoded", "FLOAT", 1, 256)));
+        assertTrue(issue.contains("rank mismatch"));
+    }
+
 }
