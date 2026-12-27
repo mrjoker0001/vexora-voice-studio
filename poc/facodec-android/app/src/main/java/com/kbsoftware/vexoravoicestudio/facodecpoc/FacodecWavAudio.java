@@ -112,7 +112,10 @@ final class FacodecWavAudio {
                 mono[i] = ((left / 32768.0f) + (right / 32768.0f)) * 0.5f;
             }
         }
-        return new Audio(resampleSinc(mono, sampleRate, TARGET_RATE), sampleRate, channels);
+        // At the model's native rate, the mono buffer is already the final input; avoid cloning it.
+        float[] modelRateSamples = sampleRate == TARGET_RATE
+                ? mono : resampleSinc(mono, sampleRate, TARGET_RATE);
+        return new Audio(modelRateSamples, sampleRate, channels);
     }
 
     static byte[] encodePcm16Mono(float[] samples, int sampleRate) throws IOException {
