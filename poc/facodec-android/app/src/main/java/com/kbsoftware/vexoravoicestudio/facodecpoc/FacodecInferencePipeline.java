@@ -52,6 +52,12 @@ final class FacodecInferencePipeline implements AutoCloseable {
             t = environment.createSession(tim.getAbsolutePath(), options);
             q = environment.createSession(quant.getAbsolutePath(), options);
             d = environment.createSession(dec.getAbsolutePath(), options);
+            // Validate while sessions are still local so every partially constructed
+            // session is closed if any graph contract fails.
+            validateSession(e, FacodecGraphContract.ENCODER);
+            validateSession(t, FacodecGraphContract.TIMBRE);
+            validateSession(q, FacodecGraphContract.QUANTIZER);
+            validateSession(d, FacodecGraphContract.DECODER);
         } catch (Exception error) {
             closeQuietly(d); closeQuietly(q); closeQuietly(t); closeQuietly(e);
             throw error;
@@ -59,10 +65,6 @@ final class FacodecInferencePipeline implements AutoCloseable {
             options.close();
         }
         encoder = e; timbre = t; quantizer = q; decoder = d;
-        validateSession(encoder, FacodecGraphContract.ENCODER);
-        validateSession(timbre, FacodecGraphContract.TIMBRE);
-        validateSession(quantizer, FacodecGraphContract.QUANTIZER);
-        validateSession(decoder, FacodecGraphContract.DECODER);
     }
 
     Conversion convert(float[] source16k, float[] reference16k) throws Exception {
