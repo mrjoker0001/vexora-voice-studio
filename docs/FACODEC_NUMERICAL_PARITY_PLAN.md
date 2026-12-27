@@ -48,3 +48,14 @@ Create deterministic, non-personal synthetic input fixtures in the pinned Python
 ## Current gate
 
 No production-ready voice-conversion claim and no final APK release until full numerical parity is understood, consented Pakistani Urdu speech is evaluated, and target-device performance and stability are measured.
+
+
+### Full-tensor Mel regression fixture
+
+A deterministic synthetic input (1,600 samples at 16 kHz, composed of 220 Hz and 713 Hz sine components) now has a pinned NumPy reference fixture at:
+
+`poc/facodec-android/app/src/test/resources/facodec_mel_numpy_reference_1600.csv`
+
+The Android unit test compares all 20 output bands × 9 frames (180 float values), not only selected coordinates. It currently gates maximum absolute error at 0.02 and RMS error at 0.005. The test also validates the expected row/column dimensions. This is a stronger regression check for this one synthetic fixture, but it is not full-duration, multi-input parity and does not prove that the upstream model's complete production preprocessing is equivalent for speech.
+
+The initial run that added the test before the CSV resource was present failed with a missing-reference assertion. The follow-up run containing the fixture completed successfully, including the FACodec Android unit-test job. Do not count the failed run as a model or runtime failure; it was a test-fixture ordering issue.
