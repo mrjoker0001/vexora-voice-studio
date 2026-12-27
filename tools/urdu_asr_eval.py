@@ -67,6 +67,10 @@ def evaluate(path):
         item = json.loads(line)
         if not isinstance(item, dict) or not all(k in item for k in ("reference", "hypothesis")):
             raise ValueError(f"line {line_no}: expected reference and hypothesis fields")
+        if not isinstance(item["reference"], str) or not isinstance(item["hypothesis"], str):
+            raise ValueError(f"line {line_no}: reference and hypothesis must be strings")
+        if "category" in item and not isinstance(item["category"], str):
+            raise ValueError(f"line {line_no}: category must be a string")
         category = str(item.get("category", "unspecified")).strip() or "unspecified"
         rows.append({"id": str(item.get("id", line_no)), "category": category,
                      "wer": score(item["reference"], item["hypothesis"], "word"),
@@ -81,7 +85,9 @@ def evaluate(path):
         errors = total["substitutions"] + total["deletions"] + total["insertions"]
         total["errors"] = errors
         n = total["reference_units"]
-        total["rate"] = errors / n if n else 0.0
+        # WER/CER are undefined when the reference contains no units.
+        # None avoids presenting an insertion-only corpus as a perfect 0% score.
+        total["rate"] = errors / n if n else None
         return total
 
     def aggregate(key):
