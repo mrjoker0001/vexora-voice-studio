@@ -68,15 +68,17 @@ final class FacodecInferencePipeline implements AutoCloseable {
     Conversion convert(float[] source16k, float[] reference16k) throws Exception {
         validateAudio(source16k, "source");
         validateAudio(reference16k, "reference");
-        float[] sourceFeatures = runFloat(encoder, "wav",
+        FloatOutput sourceEncoded = runFloatOutput(encoder, "wav",
                 tensor(source16k, new long[]{1, 1, source16k.length}));
-        float[] referenceFeatures = runFloat(encoder, "wav",
+        FloatOutput referenceEncoded = runFloatOutput(encoder, "wav",
                 tensor(reference16k, new long[]{1, 1, reference16k.length}));
-        int sourceFrames = inferFeatureFrames(encoder, source16k.length);
-        int referenceFrames = inferFeatureFrames(encoder, reference16k.length);
+        int sourceFrames = checkedFrames(sourceEncoded.shape, "source encoder");
+        int referenceFrames = checkedFrames(referenceEncoded.shape, "reference encoder");
+        float[] sourceFeatures = sourceEncoded.values;
+        float[] referenceFeatures = referenceEncoded.values;
         if (sourceFeatures.length != 256 * sourceFrames
                 || referenceFeatures.length != 256 * referenceFrames) {
-            throw new IllegalStateException("Encoder output size does not match reported frame dimensions.");
+            throw new IllegalStateException("Encoder output size does not match its actual tensor shape.");
         }
 
         float[][] mel = FacodecProsodyMel.compute(source16k);
@@ -99,14 +101,28 @@ final class FacodecInferencePipeline implements AutoCloseable {
         return new Conversion(waveform, sourceFrames, referenceFrames);
     }
 
-    private float[] runFloat(OrtSession session, String inputName, OnnxTensor input) throws Exception {
+    private static final class FloatOutput {
+        final float[] values;
+        final long[] shape;
+        FloatOutput(float[] values, long[] shape) { this.values = values; this.shape = shape; }
+    }
+
+    private FloatOutput runFloatOutput(OrtSession session, String inputName, OnnxTensor input) throws Exception {
         Map<String, OnnxTensor> inputs = Collections.singletonMap(inputName, input);
         try (OrtSession.Result result = session.run(inputs)) {
-            Object value = result.get(0).getValue();
-            return flattenFloat(value);
+            TensorInfo info = (TensorInfo) result.get(0).getInfo();
+            return new FloatOutput(flattenFloat(result.get(0).getValue()), info.getShape());
         } finally {
             input.close();
         }
+    }
+
+    private static int checkedFrames(long[] shape, String label) {
+        if (shape.length != 3 || shape[0] != 1 || shape[1] != 256 || shape[2] < 1
+                || shape[2] > Integer.MAX_VALUE) {
+            throw new IllegalStateException(label + " returned unexpected shape " + java.util.Arrays.toString(shape));
+        }
+        return (int) shape[2];
     }
 
     private float[] runFloat(OrtSession session, Map<String, OnnxTensor> inputs) throws Exception {
@@ -186,11 +202,6 @@ final class FacodecInferencePipeline implements AutoCloseable {
             System.arraycopy(mel[band], 0, aligned, band * targetFrames, copyFrames);
         }
         return aligned;
-    }
-
-    private static int inferFeatureFrames(OrtSession session, int sampleCount) throws Exception {
-        // FACodec V2 uses a 200-sample encoder hop. Confirmed again against actual output tensor.
-        return Math.max(1, (sampleCount + 100) / 200);
     }
 
     private static void validateAudio(float[] audio, String label) {
