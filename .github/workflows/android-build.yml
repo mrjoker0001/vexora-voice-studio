@@ -230,12 +230,12 @@ jobs:
           python-version: "3.11"
 
       - name: Install ONNX metadata parser
-        run: python -m pip install --disable-pip-version-check onnx==1.19.1
+        run: python -m pip install --disable-pip-version-check onnx==1.19.1 onnxruntime==1.32.0
 
       - name: Download pinned graphs, hash bytes and inspect real graph contracts
         run: python tools/facodec_model_fetch.py --output-dir facodec-pack
 
-      - name: Upload verified FACodec model pack and inspection report
+      - name: Probe ONNX Runtime 1.32 CPU session creation (no inference)\n        run: python tools/facodec_ort_session_probe.py facodec-pack\n\n      - name: Upload verified FACodec model pack and inspection report
         uses: actions/upload-artifact@v4
         with:
           name: FACodec-Q8-pinned-model-pack-and-report
