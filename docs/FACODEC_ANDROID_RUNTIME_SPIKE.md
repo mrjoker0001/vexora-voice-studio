@@ -2,7 +2,7 @@
 
 Updated: 2026-12-27
 
-Current CI evidence: host ONNX Runtime 1.32.0 creates all four pinned Q8 sessions; the isolated FACodec POC, expanded multi-duration Java mel-reference tests, WAV adapter tests and main app build pass in CI run #332. Exact-model Android API 35 emulator instrumentation from run #331 is still running; no physical-device result exists.
+Current CI evidence (27 Dec 2026): CI run #341 passed the main Android build/APK audit, FACodec Android POC compile and graph-contract tests, ARM64 native-library audit, Urdu ASR POC tests, and dataset/APK audit tests. Run #340 also passed all standard jobs. Exact-model Android API 35 emulator run #331 booted and staged the pinned graphs, but its instrumentation step timed out after 35 minutes: the graph-session test completed and the second synthetic end-to-end inference test did not finish before timeout; no test failure was reported before timeout. This is not an Android inference pass. No physical Galaxy A17 result exists.
 
 ## Scope
 
@@ -145,3 +145,10 @@ The graph-import activation path now uses a same-directory transaction helper. A
 CI run #337 initially failed because `MainActivity` referenced the transaction helper before that helper had been added to the POC source set. The helper was added in run #338; the FACodec POC compile, graph-contract tests, and ARM64 native-library audit passed. Run #339 added automated transaction tests for replacing an existing graph, restoring after an interrupted swap, removing a stale backup, and first-time activation; the complete FACodec POC job passed again. The main app build/APK audit, Urdu ASR POC and dataset/APK audit jobs also passed in run #339.
 
 The older exact-model API 35 emulator run #331 remains reported as in progress at the latest status check, with the connected instrumentation step still running. Its job-log endpoint currently returns a missing log blob, so no emulator pass or failure can be established. This does not block the successful compile and unit-test results above, but exact-graph Android inference remains unverified until that instrumentation job returns a final result. Galaxy A17 ARM64 testing and Pakistani Urdu speech-quality evaluation remain separate pending gates.
+
+
+### Startup recovery and CI run #341 (27 Dec 2026)
+
+The app now runs graph-import recovery during startup before loading ONNX Runtime. A final guard also fails clearly if the FACodec app-private storage directory cannot be obtained or prepared, instead of silently skipping recovery. Commit `40655c0` passed CI run #341 for the main build, FACodec POC compile, graph-contract tests and ARM64 native-library audit, Urdu ASR POC, and dataset/APK audit. The additional storage-availability guard was committed separately after run #341; its CI verification is pending.
+
+The exact-model emulator test in run #331 did not complete. The runner booted, staged the pinned graphs, and reported 1 of 2 instrumentation tests completed with zero failures before the 35-minute action timeout. The remaining synthetic end-to-end inference test exceeded the available time on the software-emulated x86_64 runner. Next validation should reduce test workload or use a faster supported emulator/physical ARM64 device; the timeout must not be represented as a model failure or a successful inference result.
