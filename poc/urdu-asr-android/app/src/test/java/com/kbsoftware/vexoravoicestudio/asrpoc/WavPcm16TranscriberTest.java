@@ -30,12 +30,29 @@ public class WavPcm16TranscriberTest {
 
         assertEquals(44100, info.sampleRate);
         assertEquals(4L, info.frames);
+        assertEquals(4.0 * 1000.0 / 44100.0, info.getDurationMs(), 0.000001);
         assertEquals(4, received.size());
         assertEquals(-1.0f, received.get(0), 0.00001f);
         assertEquals(0.0f, received.get(1), 0.00001f);
         assertEquals(32767.0f / 32768.0f, received.get(2), 0.00001f);
         assertEquals(0.5f, received.get(3), 0.00001f);
         assertEquals(Integer.valueOf(44100), rates.get(0));
+    }
+
+    @Test
+    public void calculatesRealTimeFactorForDeviceBenchmark() {
+        WavPcm16Transcriber.TranscriptionResult result =
+                new WavPcm16Transcriber.TranscriptionResult("السلام", 4000.0, 1500L);
+        assertEquals(0.375, result.realTimeFactor, 0.000001);
+        assertEquals(4000.0, result.audioDurationMs, 0.0);
+        assertEquals(1500L, result.processingDurationMs);
+    }
+
+    @Test
+    public void undefinedRealTimeFactorForZeroDuration() {
+        WavPcm16Transcriber.TranscriptionResult result =
+                new WavPcm16Transcriber.TranscriptionResult("", 0.0, 20L);
+        org.junit.Assert.assertTrue(Double.isNaN(result.realTimeFactor));
     }
 
     @Test
