@@ -69,12 +69,14 @@ public final class FacodecRuntimeSessionInstrumentedTest {
         File directory = InstrumentationRegistry.getInstrumentation()
                 .getTargetContext().getExternalFilesDir("facodec");
         assertNotNull("External app files directory unavailable", directory);
-        float[] source = tone(2.0, 220.0, 0.12f);
-        float[] reference = tone(2.0, 173.0, 0.12f);
+        float[] source = tone(1.5, 220.0, 0.12f);
+        float[] reference = tone(2.25, 173.0, 0.12f);
         try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(directory)) {
             FacodecInferencePipeline.Conversion result = pipeline.convert(source, reference);
             assertTrue("Source encoder frames must be positive", result.sourceFrames > 0);
             assertTrue("Reference encoder frames must be positive", result.referenceFrames > 0);
+            assertTrue("Different source/reference durations should produce independent frame counts",
+                    result.sourceFrames != result.referenceFrames);
             assertTrue("Decoder output must contain audio samples", result.waveform.length > 1600);
             double energy = 0.0;
             for (float sample : result.waveform) {
