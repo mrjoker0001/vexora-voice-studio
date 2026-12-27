@@ -36,6 +36,26 @@ public final class WavPcm16Transcriber {
         public boolean isEffectivelySilent() {
             return peak < 0.001f && rms < 0.0001f;
         }
+
+        public double getDurationMs() {
+            return frames * 1000.0 / sampleRate;
+        }
+    }
+
+    public static final class TranscriptionResult {
+        public final String transcript;
+        public final double audioDurationMs;
+        public final long processingDurationMs;
+        public final double realTimeFactor;
+
+        TranscriptionResult(String transcript, double audioDurationMs,
+                            long processingDurationMs) {
+            this.transcript = transcript;
+            this.audioDurationMs = audioDurationMs;
+            this.processingDurationMs = processingDurationMs;
+            this.realTimeFactor = audioDurationMs <= 0.0
+                    ? Double.NaN : processingDurationMs / audioDurationMs;
+        }
     }
 
     private WavPcm16Transcriber() {}
@@ -154,10 +174,17 @@ public final class WavPcm16Transcriber {
 
     public static String transcribe(InputStream input, OnlineRecognizer recognizer)
             throws IOException {
+        return transcribeDetailed(input, recognizer).transcript;
+    }
+
+    /** Measures end-to-end WAV reading and decoding time for on-device RTF reporting. */
+    public static TranscriptionResult transcribeDetailed(
+            InputStream input, OnlineRecognizer recognizer) throws IOException {
         if (input == null || recognizer == null) {
             throw new IllegalArgumentException("Audio input and recognizer are required");
         }
 
+        long startedAt = System.nanoTime();
         OnlineStream stream = recognizer.createStream("");
         try {
             WavInfo info = readPcm16Wav(input,
@@ -173,7 +200,10 @@ public final class WavPcm16Transcriber {
             while (recognizer.isReady(stream)) {
                 recognizer.decode(stream);
             }
-            return recognizer.getResult(stream).getText().replace("<ur>", "").trim();
+            String transcript = recognizer.getResult(stream)
+                    .getText().replace("<ur>", "").trim();
+            long elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L;
+            return new TranscriptionResult(transcript, info.getDurationMs(), elapsedMs);
         } finally {
             stream.release();
         }
