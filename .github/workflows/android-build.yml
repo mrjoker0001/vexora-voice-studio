@@ -283,8 +283,9 @@ jobs:
             adb shell rm -f /data/local/tmp/facodec_encoder_q8.onnx /data/local/tmp/facodec_timbre_q8.onnx /data/local/tmp/facodec_quantize_q8.onnx /data/local/tmp/facodec_decoder_q8.onnx
             # Keep a bounded test window so emulator diagnostics are printed before the job timeout.
             adb logcat -c
-            test_status=0
-            if ! timeout --signal=TERM --kill-after=30s 18m gradle --no-daemon -p poc/facodec-android connectedDebugAndroidTest; then
+            if timeout --signal=TERM --kill-after=30s 18m gradle --no-daemon -p poc/facodec-android connectedDebugAndroidTest; then
+              test_status=0
+            else
               test_status=$?
             fi
             echo "===== FACodec Android instrumentation logcat ====="
