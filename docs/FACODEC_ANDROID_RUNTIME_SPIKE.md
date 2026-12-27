@@ -2,6 +2,8 @@
 
 Updated: 2026-12-27
 
+Current CI evidence: host ONNX Runtime 1.32.0 creates all four pinned Q8 sessions; Android API 35 emulator instrumentation is now the next gate. This is not yet a device result.
+
 ## Scope
 
 This is a separate Android feasibility app at `poc/facodec-android/`. It does not alter the production app or the existing Urdu ASR POC.
