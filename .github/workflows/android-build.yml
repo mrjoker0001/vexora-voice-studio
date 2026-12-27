@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
+    inputs:
+      inspect_facodec_models:
+        description: "Download pinned FACodec Q8 graphs and inspect their real ONNX metadata"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -210,3 +216,29 @@ jobs:
               for name in native:
                   print(name)
           PY
+
+  facodec-model-inspection:
+    if: github.event_name == 'workflow_dispatch' && inputs.inspect_facodec_models == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU ONNX Runtime inspector
+        run: python -m pip install --disable-pip-version-check onnxruntime==1.23.2
+
+      - name: Download pinned graphs, hash bytes and inspect real graph contracts
+        run: python tools/facodec_model_fetch.py --output-dir facodec-pack
+
+      - name: Upload verified FACodec model pack and inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: FACodec-Q8-pinned-model-pack-and-report
+          path: facodec-pack/
+          if-no-files-found: error
+          retention-days: 7
