@@ -131,3 +131,8 @@ The isolated FACodec POC screen offers separate source-WAV and target-reference-
 ### Multi-duration Java mel reference coverage (27 Dec 2026)
 
 The Java mel tests now compare selected output bins and frames against independently generated NumPy reference values for 4,000-, 16,000- and 32,000-sample synthetic inputs, in addition to the original 1,600-sample fixture. The new selected-value fixtures were cross-checked against the upstream-style NumPy calculation and passed in CI run #332. This increases confidence in the Java STFT/mel port across durations, but does not yet establish full intermediate-tensor parity, speech quality, or target-device performance.
+
+
+### Manual model import workflow hardening (27 Dec 2026)
+
+The FACodec lab's graph picker previously inspected a selected ONNX file in a temporary cache location and then deleted it. That meant a graph could pass inspection but would not be available to the conversion screen. The picker now copies a graph into the app-private `getExternalFilesDir("facodec")` directory only after the selected role's graph contract passes, verifies the copied byte count, and activates the file from a staged `.part` path. The conversion button remains disabled until all four expected graph files and both audio selections are present. This makes the manual lab flow usable without automatic downloads or network access. The latest change is queued for CI run #335; it is not yet build-verified.
