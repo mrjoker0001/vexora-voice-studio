@@ -120,33 +120,51 @@ final class FacodecWavAudio {
 
     static byte[] encodePcm16Mono(float[] samples, int sampleRate) throws IOException {
         if (samples == null || samples.length < 1) throw new IllegalArgumentException("No audio samples to export.");
+        long dataBytes = (long) samples.length * 2L;
+        if (dataBytes > Integer.MAX_VALUE - 44L) throw new IOException("Output WAV is too large.");
+        ByteArrayOutputStream output = new ByteArrayOutputStream(44 + (int) dataBytes);
+        writePcm16Mono(output, samples, sampleRate);
+        return output.toByteArray();
+    }
+
+    /** Writes bounded PCM chunks so file export does not allocate a second full-size audio array. */
+    static void writePcm16Mono(java.io.OutputStream output, float[] samples, int sampleRate)
+            throws IOException {
+        if (output == null) throw new IllegalArgumentException("No WAV output stream.");
+        if (samples == null || samples.length < 1) throw new IllegalArgumentException("No audio samples to export.");
         if (sampleRate < 8000 || sampleRate > 96000) throw new IllegalArgumentException("Unsupported output sample rate.");
         long dataBytes = (long) samples.length * 2L;
         if (dataBytes > 0x7fffffffL - 36L) throw new IOException("Output WAV is too large.");
         int dataLength = (int) dataBytes;
-        byte[] wav = new byte[44 + dataLength];
-        putAscii(wav, 0, "RIFF");
-        put32(wav, 4, 36L + dataLength);
-        putAscii(wav, 8, "WAVE");
-        putAscii(wav, 12, "fmt ");
-        put32(wav, 16, 16);
-        put16(wav, 20, 1);
-        put16(wav, 22, 1);
-        put32(wav, 24, sampleRate);
-        put32(wav, 28, (long) sampleRate * 2L);
-        put16(wav, 32, 2);
-        put16(wav, 34, 16);
-        putAscii(wav, 36, "data");
-        put32(wav, 40, dataLength);
-        int offset = 44;
+        byte[] header = new byte[44];
+        putAscii(header, 0, "RIFF");
+        put32(header, 4, 36L + dataLength);
+        putAscii(header, 8, "WAVE");
+        putAscii(header, 12, "fmt ");
+        put32(header, 16, 16);
+        put16(header, 20, 1);
+        put16(header, 22, 1);
+        put32(header, 24, sampleRate);
+        put32(header, 28, (long) sampleRate * 2L);
+        put16(header, 32, 2);
+        put16(header, 34, 16);
+        putAscii(header, 36, "data");
+        put32(header, 40, dataLength);
+        output.write(header);
+        byte[] chunk = new byte[16 * 1024];
+        int used = 0;
         for (float sample : samples) {
             if (!Float.isFinite(sample)) throw new IllegalArgumentException("Audio contains non-finite samples.");
             float clipped = Math.max(-1.0f, Math.min(1.0f, sample));
             int value = clipped <= -1.0f ? -32768 : Math.round(clipped * 32767.0f);
-            put16(wav, offset, value);
-            offset += 2;
+            chunk[used++] = (byte) value;
+            chunk[used++] = (byte) (value >>> 8);
+            if (used == chunk.length) {
+                output.write(chunk, 0, used);
+                used = 0;
+            }
         }
-        return wav;
+        if (used > 0) output.write(chunk, 0, used);
     }
 
     /**
