@@ -67,14 +67,15 @@ def evaluate(path):
         item = json.loads(line)
         if not isinstance(item, dict) or not all(k in item for k in ("reference", "hypothesis")):
             raise ValueError(f"line {line_no}: expected reference and hypothesis fields")
-        rows.append({"id": str(item.get("id", line_no)),
+        category = str(item.get("category", "unspecified")).strip() or "unspecified"
+        rows.append({"id": str(item.get("id", line_no)), "category": category,
                      "wer": score(item["reference"], item["hypothesis"], "word"),
                      "cer": score(item["reference"], item["hypothesis"], "char")})
     if not rows:
         raise ValueError("input contains no evaluation rows")
-    def aggregate(key):
+    def aggregate_rows(source_rows, key):
         total = {"reference_units": 0, "substitutions": 0, "deletions": 0, "insertions": 0}
-        for row in rows:
+        for row in source_rows:
             for field in total:
                 total[field] += row[key][field]
         errors = total["substitutions"] + total["deletions"] + total["insertions"]
@@ -82,8 +83,20 @@ def evaluate(path):
         n = total["reference_units"]
         total["rate"] = errors / n if n else 0.0
         return total
+
+    def aggregate(key):
+        return aggregate_rows(rows, key)
+    categories = {}
+    for category in sorted({row["category"] for row in rows}):
+        subset = [row for row in rows if row["category"] == category]
+        categories[category] = {
+            "utterances": len(subset),
+            "wer": aggregate_rows(subset, "wer"),
+            "cer": aggregate_rows(subset, "cer"),
+        }
     return {"utterances": len(rows), "normalization": "NFC; remove tatweel, combining marks and punctuation; collapse whitespace; CER excludes spaces",
-            "corpus_wer": aggregate("wer"), "corpus_cer": aggregate("cer"), "per_utterance": rows}
+            "corpus_wer": aggregate("wer"), "corpus_cer": aggregate("cer"),
+            "by_category": categories, "per_utterance": rows}
 
 
 def main():
