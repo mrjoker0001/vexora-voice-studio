@@ -177,7 +177,7 @@ final class FacodecWavAudio {
         if (input == null || input.length < 2) throw new IllegalArgumentException("Audio must contain at least two samples.");
         if (inputRate < 1 || outputRate < 1) throw new IllegalArgumentException("Sample rates must be positive.");
         if (inputRate == outputRate) return input.clone();
-        long countLong = Math.round((double) input.length * outputRate / inputRate);
+        long countLong = pythonCompatibleRound((double) input.length * outputRate / inputRate);
         if (countLong < 2 || countLong > Integer.MAX_VALUE) throw new IllegalArgumentException("Resampled audio length is invalid.");
         float[] output = new float[(int) countLong];
         double ratio = (double) inputRate / outputRate;
@@ -208,12 +208,17 @@ final class FacodecWavAudio {
         return output;
     }
 
+    /** Python round() uses ties-to-even; Math.rint mirrors that rule for positive lengths. */
+    private static long pythonCompatibleRound(double value) {
+        return (long) Math.rint(value);
+    }
+
     /** Kept only for test comparisons; production WAV import uses resampleSinc. */
     static float[] resampleLinear(float[] input, int inputRate, int outputRate) {
         if (input == null || input.length < 2) throw new IllegalArgumentException("Audio must contain at least two samples.");
         if (inputRate < 1 || outputRate < 1) throw new IllegalArgumentException("Sample rates must be positive.");
         if (inputRate == outputRate) return input.clone();
-        long countLong = Math.round((double) input.length * outputRate / inputRate);
+        long countLong = pythonCompatibleRound((double) input.length * outputRate / inputRate);
         if (countLong < 2 || countLong > Integer.MAX_VALUE) throw new IllegalArgumentException("Resampled audio length is invalid.");
         float[] output = new float[(int) countLong];
         double ratio = (double) inputRate / outputRate;
