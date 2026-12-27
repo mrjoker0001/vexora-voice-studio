@@ -202,3 +202,14 @@ Scope remains limited: synthetic tones are not speech. This does not prove Urdu 
 A code review found that the manual graph-import screen checked ONNX tensor contracts and copied byte counts, but did not prove the selected files were the exact audited Q8 weights. The lab now rejects each imported graph unless both its exact pinned byte count and SHA-256 match the immutable FACodec revision recorded above. The inference pipeline independently rechecks all four file sizes and SHA-256 values immediately before opening sessions, so a modified or substituted graph cannot pass merely because its tensor names and shapes look compatible. Hashing is streamed in bounded buffers. This hardening applies only to the isolated FACodec lab; production integration remains blocked on Android runtime, preprocessing parity, Urdu speech quality and Galaxy A17 tests.
 
 The integrity checks were added after emulator runs #366 and #367 had already started, so those runs do not validate this latest change. Their emulator outcomes remain pending at the last status check. A new standard CI run is triggered by the integrity-check commits; inspect its results before treating this hardening as verified.
+
+
+### Exact Android emulator result and model-file integrity tests (27 Dec 2026)
+
+The earlier Run #363 result remains the first successful exact-graph Android emulator inference: all four pinned Q8 graphs executed through the Android ONNX Runtime 1.32.0 AAR and the synthetic conversion test completed with 4,000 output samples, 20 source frames and 28 reference frames. Run #364 subsequently verified the corrected CI exit-status handling and completed successfully.
+
+A later repeat attempt, Run #367, did not reach instrumentation. Its software emulator became device offline during boot; after the emulator reported boot completion, ADB calls failed with Broken pipe, and the emulator runner exited with ADB code 224. This is an emulator/ADB infrastructure failure, not a graph execution result. Run #366 was still in progress at the last poll; its outcome is not claimed.
+
+The exact model-file allowlist has now been centralized in PinnedFacodecModelIntegrity.java. Both the manual graph import path and FacodecInferencePipeline call the same verifier. It streams SHA-256 over each file and requires both the exact pinned byte count and SHA-256 for the selected role. The pipeline repeats verification immediately before opening sessions, so post-import replacement is rejected. PinnedFacodecModelIntegrityTest.java covers a valid known SHA-256 fixture, same-size altered bytes, wrong size, malformed hashes, missing files, wrong pinned role and unknown role. The new unit tests and shared verifier are being checked in CI runs #371–#373; do not treat them as passed until the FACodec POC job completes.
+
+The main Android production app remains separate from the lab. No Galaxy A17 inference, Urdu speech-quality or naturalness result is claimed.
