@@ -100,3 +100,7 @@ The Java mel unit tests have passed in CI on the synthetic reference fixture. Ex
 ## Latest corrected compile result
 
 CI run #294 (commit `33491edcab687213df5906e38f0fe9504927bc1a`) passed the main Android build/APK audit, FACodec Android POC compile, FACodec graph-contract unit tests, Urdu ASR POC, and WAV/APK audit tests. The previous model-inspection-triggered emulator run #292 checked out an earlier commit that still contained the tensor-map compile defects; its emulator job is not a valid test of the corrected pipeline. A fresh pinned-model inspection and emulator run is required against the corrected commit. No Android inference pass is claimed yet.
+
+### Emulator boot retry hardening (27 Dec 2026)
+
+The first pinned Android emulator attempt did not reach Android boot: ADB repeatedly reported that `emulator-5554` was absent and the runner timed out before instrumentation began. This is an emulator startup/infrastructure failure, not an inference result. The workflow now allocates 2 CPU cores and 2048 MiB RAM, uses an explicit 1200-second boot timeout, disables animations and camera, and keeps headless SwiftShader execution. The pinned model inspection and emulator runtime job are being retriggered against this configuration. No Android inference pass is claimed until instrumentation completes.
