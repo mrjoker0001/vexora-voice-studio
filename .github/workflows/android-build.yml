@@ -275,7 +275,7 @@ jobs:
           script: bash .github/scripts/run_facodec_emulator_test.sh
 
   facodec-model-inspection:
-    if: (github.event_name == 'workflow_dispatch' && inputs.inspect_facodec_models == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Run pinned FACodec model inspection')
+    if: (github.event_name == 'workflow_dispatch' && inputs.inspect_facodec_models == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Run FACodec emulator'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
