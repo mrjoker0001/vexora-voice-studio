@@ -206,17 +206,17 @@ public final class MainActivity extends Activity {
             }
             String transcript = result.transcript == null ? "" : result.transcript;
             String report = String.format(Locale.US,
-                    "\\n\\nAudio: %.2f sec\\nRecognizer init: %d ms"
-                            + "\\nProcessing: %d ms\\nReal-time factor: %.3f"
-                            + "\\n(RTF below 1.0 means faster than playback)",
+                    "\n\nAudio: %.2f sec\nRecognizer init: %d ms"
+                            + "\nProcessing: %d ms\nReal-time factor: %.3f"
+                            + "\n(RTF below 1.0 means faster than playback)",
                     result.audioDurationMs / 1000.0, recognizerInitMs,
                     result.processingDurationMs, result.realTimeFactor);
             runOnUiThread(() -> status.setText(
                     (transcript.trim().isEmpty()
                             ? "Transcription completed, but no words were recognized."
-                            : "OFFLINE URDU TRANSCRIPT\\n\\n" + transcript)
+                            : "OFFLINE URDU TRANSCRIPT\n\n" + transcript)
                             + report
-                            + "\\n\\nReview the text; this is ASR, not voice conversion."));
+                            + "\n\nReview the text; this is ASR, not voice conversion."));
         } catch (Exception error) {
             runOnUiThread(() -> status.setText("TRANSCRIPTION FAILED\n"
                     + error.getClass().getSimpleName() + ": " + error.getMessage()));
