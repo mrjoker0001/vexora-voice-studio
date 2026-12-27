@@ -210,3 +210,28 @@ CI can verify compilation and static APK contents only. It cannot prove the
 model initializes, WAV parsing behaves on every Android content provider,
 Urdu recognition quality, or acceptable Galaxy A17 CPU/RAM/thermal performance.
 Those remain explicit device-test gates.
+
+
+## Automated WAV adapter verification (2026-12-27)
+
+The isolated POC's Java unit-test task passed in GitHub Actions run #194
+(commit `394f0e7047ffb1d56d08de4ac460df94c1f8dc59`) after correcting two
+checked-exception declarations in the test class. Run #195 (commit
+`15475eeb77c838d77e70daaf528c754d5b5716b3`) also passed the main Android
+build, dataset/APK audit tests, POC APK compilation, WAV adapter unit tests,
+and ARM64 native-library audit.
+
+The WAV tests include valid PCM16 parsing, padded unknown chunks, unsupported
+stereo/8-bit/non-WAV input, truncated and odd-sized PCM data, plus a 9,000-frame
+fixture that verifies bounded 8,192 + 808 frame delivery rather than a
+whole-recording buffer.
+
+A further RIFF-boundary hardening change is now in the parser: every chunk is
+checked against the RIFF-declared payload length before it is skipped or read.
+A regression test rejects a chunk that exceeds the declared RIFF boundary.
+That change is pending CI run #196 and must not be treated as passed until the
+run completes successfully.
+
+These CI results establish source compilation and deterministic parser tests
+only. They do not establish model download, JNI initialization, Urdu recognition
+accuracy, or Galaxy A17 runtime performance.
