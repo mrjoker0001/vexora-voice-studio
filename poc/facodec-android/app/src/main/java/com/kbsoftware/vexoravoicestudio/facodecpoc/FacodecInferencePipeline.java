@@ -1,0 +1,246 @@
+package com.kbsoftware.vexoravoicestudio.facodecpoc;
+
+import ai.onnxruntime.OnnxTensor;
+import ai.onnxruntime.OrtEnvironment;
+import ai.onnxruntime.OrtSession;
+import ai.onnxruntime.TensorInfo;
+import java.io.File;
+import java.nio.FloatBuffer;
+import java.nio.LongBuffer;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Isolated FACodec V2 CPU inference pipeline.
+ * Inputs are caller-provided mono float samples already resampled to 16 kHz.
+ * This class does not record, upload, download, or persist audio.
+ */
+final class FacodecInferencePipeline implements AutoCloseable {
+    private final OrtEnvironment environment;
+    private final OrtSession encoder;
+    private final OrtSession timbre;
+    private final OrtSession quantizer;
+    private final OrtSession decoder;
+
+    static final class Conversion {
+        final float[] waveform;
+        final int sourceFrames;
+        final int referenceFrames;
+        Conversion(float[] waveform, int sourceFrames, int referenceFrames) {
+            this.waveform = waveform;
+            this.sourceFrames = sourceFrames;
+            this.referenceFrames = referenceFrames;
+        }
+    }
+
+    FacodecInferencePipeline(File modelDirectory) throws Exception {
+        if (modelDirectory == null || !modelDirectory.isDirectory()) {
+            throw new IllegalArgumentException("FACodec model directory is unavailable.");
+        }
+        File enc = required(modelDirectory, "facodec_encoder_q8.onnx");
+        File tim = required(modelDirectory, "facodec_timbre_q8.onnx");
+        File quant = required(modelDirectory, "facodec_quantize_q8.onnx");
+        File dec = required(modelDirectory, "facodec_decoder_q8.onnx");
+        environment = OrtEnvironment.getEnvironment();
+        OrtSession.SessionOptions options = new OrtSession.SessionOptions();
+        options.setIntraOpNumThreads(1);
+        options.setInterOpNumThreads(1);
+        OrtSession e = null, t = null, q = null, d = null;
+        try {
+            e = environment.createSession(enc.getAbsolutePath(), options);
+            t = environment.createSession(tim.getAbsolutePath(), options);
+            q = environment.createSession(quant.getAbsolutePath(), options);
+            d = environment.createSession(dec.getAbsolutePath(), options);
+        } catch (Exception error) {
+            closeQuietly(d); closeQuietly(q); closeQuietly(t); closeQuietly(e);
+            throw error;
+        } finally {
+            options.close();
+        }
+        encoder = e; timbre = t; quantizer = q; decoder = d;
+        validateSession(encoder, FacodecGraphContract.ENCODER);
+        validateSession(timbre, FacodecGraphContract.TIMBRE);
+        validateSession(quantizer, FacodecGraphContract.QUANTIZER);
+        validateSession(decoder, FacodecGraphContract.DECODER);
+    }
+
+    Conversion convert(float[] source16k, float[] reference16k) throws Exception {
+        validateAudio(source16k, "source");
+        validateAudio(reference16k, "reference");
+        float[] sourceFeatures = runFloat(encoder, "wav",
+                tensor(source16k, new long[]{1, 1, source16k.length}));
+        float[] referenceFeatures = runFloat(encoder, "wav",
+                tensor(reference16k, new long[]{1, 1, reference16k.length}));
+        int sourceFrames = inferFeatureFrames(encoder, source16k.length);
+        int referenceFrames = inferFeatureFrames(encoder, reference16k.length);
+        if (sourceFeatures.length != 256 * sourceFrames
+                || referenceFeatures.length != 256 * referenceFrames) {
+            throw new IllegalStateException("Encoder output size does not match reported frame dimensions.");
+        }
+
+        float[][] mel = FacodecProsodyMel.compute(source16k);
+        float[] alignedMel = alignMel(mel, sourceFrames);
+        long[] sourceVq = runLong(quantizer, mapOf(
+                "enc_feats", tensor(sourceFeatures, new long[]{1, 256, sourceFrames}),
+                "mel_20", tensor(alignedMel, new long[]{1, 20, sourceFrames})));
+        float[] speaker = runFloat(timbre, "enc_feats",
+                tensor(referenceFeatures, new long[]{1, 256, referenceFrames}));
+        if (sourceVq.length != 6L * sourceFrames || speaker.length != 256) {
+            throw new IllegalStateException("Quantizer or timbre output dimensions are invalid.");
+        }
+        float[] waveform = runFloat(decoder, mapOf(
+                "vq_ids", tensor(sourceVq, new long[]{6, 1, sourceFrames}),
+                "spk_embs", tensor(speaker, new long[]{1, 256})));
+        if (waveform.length == 0) throw new IllegalStateException("Decoder returned an empty waveform.");
+        for (float sample : waveform) {
+            if (!Float.isFinite(sample)) throw new IllegalStateException("Decoder returned non-finite audio.");
+        }
+        return new Conversion(waveform, sourceFrames, referenceFrames);
+    }
+
+    private float[] runFloat(OrtSession session, String inputName, OnnxTensor input) throws Exception {
+        Map<String, OnnxTensor> inputs = Collections.singletonMap(inputName, input);
+        try (OrtSession.Result result = session.run(inputs)) {
+            Object value = result.get(0).getValue();
+            return flattenFloat(value);
+        } finally {
+            input.close();
+        }
+    }
+
+    private float[] runFloat(OrtSession session, Map<String, OnnxTensor> inputs) throws Exception {
+        try (OrtSession.Result result = session.run(inputs)) {
+            return flattenFloat(result.get(0).getValue());
+        } finally {
+            closeInputs(inputs);
+        }
+    }
+
+    private long[] runLong(OrtSession session, Map<String, OnnxTensor> inputs) throws Exception {
+        try (OrtSession.Result result = session.run(inputs)) {
+            return flattenLong(result.get(0).getValue());
+        } finally {
+            closeInputs(inputs);
+        }
+    }
+
+    private static float[] flattenFloat(Object value) {
+        if (value instanceof float[][][]) {
+            float[][][] a = (float[][][]) value;
+            int n = 0; for (float[][] x : a) for (float[] y : x) n += y.length;
+            float[] out = new float[n]; int p = 0;
+            for (float[][] x : a) for (float[] y : x) { System.arraycopy(y, 0, out, p, y.length); p += y.length; }
+            return out;
+        }
+        if (value instanceof float[][]) {
+            float[][] a = (float[][]) value; int n = 0;
+            for (float[] x : a) n += x.length;
+            float[] out = new float[n]; int p = 0;
+            for (float[] x : a) { System.arraycopy(x, 0, out, p, x.length); p += x.length; }
+            return out;
+        }
+        throw new IllegalStateException("Expected float tensor output, got " + value.getClass().getName());
+    }
+
+    private static long[] flattenLong(Object value) {
+        if (!(value instanceof long[][][])) {
+            throw new IllegalStateException("Expected INT64 rank-3 quantizer output.");
+        }
+        long[][][] a = (long[][][]) value; int n = 0;
+        for (long[][] x : a) for (long[] y : x) n += y.length;
+        long[] out = new long[n]; int p = 0;
+        for (long[][] x : a) for (long[] y : x) { System.arraycopy(y, 0, out, p, y.length); p += y.length; }
+        return out;
+    }
+
+    private static OnnxTensor tensor(float[] data, long[] shape) throws Exception {
+        return OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), FloatBuffer.wrap(data), shape);
+    }
+
+    private static OnnxTensor tensor(long[] data, long[] shape) throws Exception {
+        return OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), LongBuffer.wrap(data), shape);
+    }
+
+    private static Map<String, OnnxTensor> mapOf(OnnxTensor... pairs) {
+        // Arguments are supplied as alternating name/tensor pairs through explicit helper below.
+        throw new UnsupportedOperationException("Use namedInputs helper.");
+    }
+
+    private static Map<String, OnnxTensor> namedInputs(Object... pairs) {
+        Map<String, OnnxTensor> map = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) map.put((String) pairs[i], (OnnxTensor) pairs[i + 1]);
+        return map;
+    }
+
+    private static void closeInputs(Map<String, OnnxTensor> inputs) {
+        for (OnnxTensor tensor : inputs.values()) if (tensor != null) tensor.close();
+    }
+
+    private static float[] alignMel(float[][] mel, int targetFrames) {
+        float[] aligned = new float[20 * targetFrames];
+        float silence = (float) Math.log(1.0e-5);
+        java.util.Arrays.fill(aligned, silence);
+        int copyFrames = Math.min(targetFrames, mel[0].length);
+        for (int band = 0; band < 20; band++) {
+            System.arraycopy(mel[band], 0, aligned, band * targetFrames, copyFrames);
+        }
+        return aligned;
+    }
+
+    private static int inferFeatureFrames(OrtSession session, int sampleCount) throws Exception {
+        // FACodec V2 uses a 200-sample encoder hop. Confirmed again against actual output tensor.
+        return Math.max(1, (sampleCount + 100) / 200);
+    }
+
+    private static void validateAudio(float[] audio, String label) {
+        if (audio == null || audio.length < 1600) {
+            throw new IllegalArgumentException(label + " audio must contain at least 0.1 seconds at 16 kHz.");
+        }
+        for (float sample : audio) {
+            if (!Float.isFinite(sample) || Math.abs(sample) > 1.5f) {
+                throw new IllegalArgumentException(label + " audio contains invalid or out-of-range samples.");
+            }
+        }
+    }
+
+    private static File required(File directory, String name) {
+        File file = new File(directory, name);
+        if (!file.isFile() || file.length() < 1024) {
+            throw new IllegalArgumentException("Missing or invalid model graph: " + name);
+        }
+        return file;
+    }
+
+    private static void validateSession(OrtSession session, int role) throws Exception {
+        Map<String, FacodecGraphContract.NodeDescriptor> inputs = new LinkedHashMap<>();
+        Map<String, FacodecGraphContract.NodeDescriptor> outputs = new LinkedHashMap<>();
+        describe(session.getInputInfo(), inputs);
+        describe(session.getOutputInfo(), outputs);
+        String issue = FacodecGraphContract.validate(role, inputs, outputs);
+        if (issue != null) throw new IllegalStateException("FACodec graph contract failed: " + issue);
+    }
+
+    private static void describe(Map<String, ai.onnxruntime.NodeInfo> nodes,
+                                 Map<String, FacodecGraphContract.NodeDescriptor> target) {
+        for (Map.Entry<String, ai.onnxruntime.NodeInfo> entry : nodes.entrySet()) {
+            ai.onnxruntime.NodeInfo node = entry.getValue();
+            if (node.getInfo() instanceof TensorInfo) {
+                TensorInfo info = (TensorInfo) node.getInfo();
+                target.put(entry.getKey(), new FacodecGraphContract.NodeDescriptor(
+                        entry.getKey(), info.type.name(), info.getShape(), true));
+            } else {
+                target.put(entry.getKey(), new FacodecGraphContract.NodeDescriptor(
+                        entry.getKey(), node.getInfo().getClass().getSimpleName(), new long[0], false));
+            }
+        }
+    }
+
+    private static void closeQuietly(OrtSession session) {
+        if (session != null) try { session.close(); } catch (Exception ignored) {}
+    }
+
+    @Override public void close() {
+        closeQuietly(decoder); closeQuietly(quantizer); closeQuietly(timbre); closeQuietly(encoder);
+    }
+}
