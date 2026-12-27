@@ -279,7 +279,16 @@ jobs:
             adb shell run-as com.kbsoftware.vexoravoicestudio.facodecpoc cp /data/local/tmp/facodec_quantize_q8.onnx files/facodec/
             adb shell run-as com.kbsoftware.vexoravoicestudio.facodecpoc cp /data/local/tmp/facodec_decoder_q8.onnx files/facodec/
             adb shell rm -f /data/local/tmp/facodec_encoder_q8.onnx /data/local/tmp/facodec_timbre_q8.onnx /data/local/tmp/facodec_quantize_q8.onnx /data/local/tmp/facodec_decoder_q8.onnx
-            gradle --no-daemon -p poc/facodec-android connectedDebugAndroidTest
+            # Keep a bounded test window so emulator diagnostics are printed before the job timeout.
+            adb logcat -c
+            set +e
+            timeout --signal=TERM --kill-after=30s 18m gradle --no-daemon -p poc/facodec-android connectedDebugAndroidTest
+            test_status=$?
+            set -e
+            echo "===== FACodec Android instrumentation logcat ====="
+            adb logcat -d -s VEXORA_FACODEC_TEST:I
+            echo "===== End FACodec Android instrumentation logcat ====="
+            exit "$test_status"
 
   facodec-model-inspection:
     if: (github.event_name == 'workflow_dispatch' && inputs.inspect_facodec_models == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Run pinned FACodec model inspection')
