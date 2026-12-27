@@ -2,7 +2,7 @@
 
 Updated: 2026-12-27
 
-Current CI evidence (27 Dec 2026): Run #358 has passed all five supporting jobs: production APK build/structure audit, exact pinned model inspection and host CPU session creation, FACodec Android POC compile/graph-contract tests/ARM64 native-library audit, Urdu ASR POC tests, and WAV/APK audit tests. Its Android API 35 x86_64 emulator job has successfully set up the SDK and downloaded the exact model artifact; the connected instrumentation step is still running. GitHub job-log retrieval currently returns BlobNotFound, so no stage output or inference result is yet available. Run #356's emulator job ended in failure; it is not an inference success. No physical Galaxy A17 result exists.
+Current CI evidence (27 Dec 2026): Run #358 passed all five supporting jobs, including exact pinned model inspection and host CPU session creation, but its Android API 35 x86_64 emulator job failed before any model session or inference ran. Retrieved job logs show `:app:compileDebugAndroidTestJavaWithJavac FAILED` with 20 illegal-character / syntax errors caused by literal `\\n` sequences in the instrumentation Java source. This was a test-source formatting failure, not an ONNX model/runtime failure. The source was corrected and Run #362 subsequently passed the dedicated `Compile FACodec Android instrumentation tests` step, along with the production APK build/audit, FACodec POC compile/graph-contract tests/ARM64 native-library audit, Urdu ASR POC tests, and dataset audit. A fresh exact-model emulator attempt is being triggered against the corrected source. No Android inference result or physical Galaxy A17 result exists yet.
 
 ## Scope
 
