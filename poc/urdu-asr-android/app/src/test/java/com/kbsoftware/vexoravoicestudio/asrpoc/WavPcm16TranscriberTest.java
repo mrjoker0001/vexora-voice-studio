@@ -68,6 +68,26 @@ public class WavPcm16TranscriberTest {
     }
 
     @Test
+    public void measuresSignalAndFlagsDigitalSilence() throws Exception {
+        byte[] silentWav = wav(16000, 1, 16, new short[1600]);
+        WavPcm16Transcriber.WavInfo silent = WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(silentWav), (samples, rate) -> {});
+        assertEquals(0.0f, silent.rms, 0.0f);
+        assertEquals(0.0f, silent.peak, 0.0f);
+        org.junit.Assert.assertTrue(silent.isEffectivelySilent());
+
+        short[] speechLevel = new short[1600];
+        for (int i = 0; i < speechLevel.length; i++) {
+            speechLevel[i] = (short) ((i % 2 == 0) ? 1200 : -1200);
+        }
+        WavPcm16Transcriber.WavInfo audible = WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(wav(16000, 1, 16, speechLevel)),
+                (samples, rate) -> {});
+        org.junit.Assert.assertFalse(audible.isEffectivelySilent());
+        org.junit.Assert.assertTrue(audible.peak > 0.03f);
+    }
+
+    @Test
     public void rejectsStereoAudio() throws Exception {
         byte[] wav = wav(16000, 2, 16, new short[] {1, 2});
         assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
