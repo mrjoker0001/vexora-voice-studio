@@ -220,3 +220,6 @@ The main Android production app remains separate from the lab. No Galaxy A17 inf
 - Emulator workflow repair: corrected shell block quoting and made boot readiness checks explicit before APK installation. Fresh CI run required to validate.
 
 - 27 Dec 2026: diagnosed Runs #376–#379 as workflow syntax failures: an orphaned duplicate emulator-script tail (including a second `facodec-model-inspection` job) had been appended after the valid job. Removed the entire duplicate suffix; the workflow now contains one model-inspection job and one emulator job. Fresh CI validation is still required.
+### Emulator workflow APK build prerequisite
+
+Review on 27 Dec 2026 found the emulator job used a fresh GitHub runner and downloaded only the pinned model-pack artifact, but then attempted to install `poc/facodec-android/app/build/outputs/apk/debug/app-debug.apk` without building or downloading that APK in the emulator job. The APK produced by the separate POC job is not shared between runners automatically. The emulator job now explicitly runs `gradle --no-daemon -p poc/facodec-android assembleDebug` and verifies the APK exists before starting the emulator instrumentation. This prevents a missing-APK install failure; it does not itself prove Android graph inference.
