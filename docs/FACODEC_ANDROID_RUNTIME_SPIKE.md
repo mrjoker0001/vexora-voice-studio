@@ -109,3 +109,8 @@ The first pinned Android emulator attempt did not reach Android boot: ADB repeat
 ## PCM WAV adapter (27 Dec 2026)
 
 A pure-Java lab adapter now imports bounded PCM16 RIFF/WAVE files, validates RIFF/chunk boundaries and PCM format, supports mono or stereo input, downmixes stereo to mono, and linearly resamples 8–96 kHz audio to 16 kHz. It exports decoded samples as mono PCM16 WAV without peak normalization and clips only values outside the PCM range. Import is capped at 64 MiB to avoid unbounded file reads. Unit tests cover 44.1 kHz resampling, stereo cancellation/downmix, WAV export round-trip, invalid input, unsupported bit depth, truncated data and RIFF boundary violations. This helper is not yet wired into the POC screen or production app; linear interpolation is a basic resampler and needs quality comparison against the pinned upstream preprocessing before adoption.
+
+
+### WAV adapter test correction
+
+The first WAV test run compiled successfully but one stereo fixture assertion expected four output frames from a fixture containing only two stereo frames. The parser/downmix path was not the failing assertion; the test expectation was corrected to two frames. The full unit suite is being rerun. No WAV test pass is claimed until that CI run completes.
