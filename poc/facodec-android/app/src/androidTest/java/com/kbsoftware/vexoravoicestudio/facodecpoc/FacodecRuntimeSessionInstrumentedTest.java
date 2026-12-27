@@ -9,6 +9,8 @@ import ai.onnxruntime.NodeInfo;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
+import android.os.Debug;
+import android.os.SystemClock;
 import android.util.Log;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -77,10 +79,32 @@ public final class FacodecRuntimeSessionInstrumentedTest {
         Log.i(TAG, "Inference test: creating short synthetic source/reference inputs");
         float[] source = tone(0.25, 220.0, 0.12f);
         float[] reference = tone(0.35, 173.0, 0.12f);
+        long pssBeforeKb = Debug.getPss();
+        long initStartedMs = SystemClock.elapsedRealtime();
+        Log.i(TAG, "Resource snapshot: before sessions pssKb=" + pssBeforeKb);
         Log.i(TAG, "Inference test: creating four ONNX sessions");
         try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(directory)) {
+            long initMs = SystemClock.elapsedRealtime() - initStartedMs;
+            long pssAfterInitKb = Debug.getPss();
+            Log.i(TAG, "Resource snapshot: sessions ready initMs=" + initMs
+                    + " pssKb=" + pssAfterInitKb);
             Log.i(TAG, "Inference test: sessions ready; running conversion");
+            long inferenceStartedMs = SystemClock.elapsedRealtime();
             FacodecInferencePipeline.Conversion result = pipeline.convert(source, reference);
+            long inferenceMs = SystemClock.elapsedRealtime() - inferenceStartedMs;
+            long pssAfterInferenceKb = Debug.getPss();
+            double sumSquares = 0.0;
+            float peak = 0.0f;
+            for (float sample : result.waveform) {
+                sumSquares += sample * sample;
+                peak = Math.max(peak, Math.abs(sample));
+            }
+            double rms = Math.sqrt(sumSquares / result.waveform.length);
+            double audioSeconds = (double) result.waveform.length / FacodecInferencePipeline.SAMPLE_RATE;
+            double rtf = inferenceMs / (audioSeconds * 1000.0);
+            Log.i(TAG, "Resource snapshot: inference complete inferenceMs=" + inferenceMs
+                    + " pssKb=" + pssAfterInferenceKb + " outputRms=" + rms
+                    + " outputPeak=" + peak + " inferenceRtf=" + rtf);
             Log.i(TAG, "Inference test: conversion returned samples=" + result.waveform.length
                     + " sourceFrames=" + result.sourceFrames + " referenceFrames=" + result.referenceFrames);
             assertTrue("Source encoder frames must be positive", result.sourceFrames > 0);
