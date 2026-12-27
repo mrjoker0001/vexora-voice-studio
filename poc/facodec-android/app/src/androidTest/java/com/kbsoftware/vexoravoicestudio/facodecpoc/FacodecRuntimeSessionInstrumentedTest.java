@@ -44,8 +44,8 @@ public final class FacodecRuntimeSessionInstrumentedTest {
 
     @Test
     public void allPinnedGraphsCreateAndroidSessionsAndMatchContracts() throws Exception {
-        File directory = InstrumentationRegistry.getInstrumentation()
-                .getTargetContext().getExternalFilesDir("facodec");
+        File directory = new File(InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getFilesDir(), "facodec");
         assertNotNull("External app files directory unavailable", directory);
         OrtEnvironment environment = OrtEnvironment.getEnvironment();
         for (int i = 0; i < FILES.length; i++) {
@@ -66,8 +66,8 @@ public final class FacodecRuntimeSessionInstrumentedTest {
 
     @Test
     public void pinnedGraphsRunEndToEndOnSyntheticAudio() throws Exception {
-        File directory = InstrumentationRegistry.getInstrumentation()
-                .getTargetContext().getExternalFilesDir("facodec");
+        File directory = new File(InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getFilesDir(), "facodec");
         assertNotNull("External app files directory unavailable", directory);
         float[] source = tone(0.25, 220.0, 0.12f);
         float[] reference = tone(0.35, 173.0, 0.12f);
