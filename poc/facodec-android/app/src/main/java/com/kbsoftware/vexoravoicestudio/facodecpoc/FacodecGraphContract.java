@@ -27,16 +27,20 @@ final class FacodecGraphContract {
         final String[] names;
         final String[] types;
         final long[][] shapes;
+        final int[][] dynamicBatchAxes;
         final String outputType;
         final long[] outputShape;
+        final int[] outputDynamicBatchAxes;
 
-        Spec(String[] names, String[] types, long[][] shapes,
-             String outputType, long[] outputShape) {
+        Spec(String[] names, String[] types, long[][] shapes, int[][] dynamicBatchAxes,
+             String outputType, long[] outputShape, int[] outputDynamicBatchAxes) {
             this.names = names;
             this.types = types;
             this.shapes = shapes;
+            this.dynamicBatchAxes = dynamicBatchAxes;
             this.outputType = outputType;
             this.outputShape = outputShape;
+            this.outputDynamicBatchAxes = outputDynamicBatchAxes;
         }
     }
 
@@ -53,18 +57,21 @@ final class FacodecGraphContract {
             String name = spec.names[i];
             NodeDescriptor node = inputs.get(name);
             if (node == null) return "Missing expected input: " + name;
-            String issue = checkNode(name, node, spec.types[i], spec.shapes[i]);
+            String issue = checkNode(name, node, spec.types[i], spec.shapes[i],
+                    spec.dynamicBatchAxes[i]);
             if (issue != null) return issue;
         }
         if (outputs.size() != 1) {
             return "Expected one output tensor, found " + outputs.size();
         }
         NodeDescriptor output = outputs.values().iterator().next();
-        return checkNode("output", output, spec.outputType, spec.outputShape);
+        return checkNode("output", output, spec.outputType, spec.outputShape,
+                spec.outputDynamicBatchAxes);
     }
 
     private static String checkNode(String name, NodeDescriptor node,
-                                    String expectedType, long[] expectedShape) {
+                                    String expectedType, long[] expectedShape,
+                                    int[] dynamicBatchAxes) {
         if (!node.tensor) return name + " is not a tensor.";
         if (!expectedType.equals(node.type)) {
             return name + " type mismatch: expected " + expectedType + ", got " + node.type;
@@ -74,9 +81,17 @@ final class FacodecGraphContract {
                     + ", got " + node.shape.length;
         }
         for (int i = 0; i < expectedShape.length; i++) {
-            // A fixed contract dimension must be known and equal. Only -1 in
-            // the contract permits a dynamic or statically specialized size.
-            if (expectedShape[i] >= 0 && node.shape[i] != expectedShape[i]) {
+            // Exported graphs may leave only the batch axis symbolic. The
+            // runtime still feeds batch=1; every other fixed axis stays exact.
+            boolean dynamicBatch = false;
+            for (int axis : dynamicBatchAxes) {
+                if (axis == i) {
+                    dynamicBatch = true;
+                    break;
+                }
+            }
+            if (expectedShape[i] >= 0 && node.shape[i] != expectedShape[i]
+                    && !(dynamicBatch && node.shape[i] == -1)) {
                 return name + " dimension " + i + " mismatch: expected "
                         + expectedShape[i] + ", got " + node.shape[i];
             }
@@ -89,21 +104,25 @@ final class FacodecGraphContract {
             case ENCODER:
                 return new Spec(new String[]{"wav"},
                         new String[]{"FLOAT"}, new long[][]{{1, 1, -1}},
-                        "FLOAT", new long[]{1, 256, -1});
+                        new int[][]{{0}}, "FLOAT", new long[]{1, 256, -1},
+                        new int[]{0});
             case TIMBRE:
                 return new Spec(new String[]{"enc_feats"},
                         new String[]{"FLOAT"}, new long[][]{{1, 256, -1}},
-                        "FLOAT", new long[]{1, 256});
+                        new int[][]{{0}}, "FLOAT", new long[]{1, 256},
+                        new int[]{0});
             case QUANTIZER:
                 return new Spec(new String[]{"enc_feats", "mel_20"},
                         new String[]{"FLOAT", "FLOAT"},
                         new long[][]{{1, 256, -1}, {1, 20, -1}},
-                        "INT64", new long[]{6, 1, -1});
+                        new int[][]{{0}, {0}}, "INT64", new long[]{6, 1, -1},
+                        new int[]{1});
             case DECODER:
                 return new Spec(new String[]{"vq_ids", "spk_embs"},
                         new String[]{"INT64", "FLOAT"},
                         new long[][]{{6, 1, -1}, {1, 256}},
-                        "FLOAT", new long[]{1, 1, -1});
+                        new int[][]{{1}, {0}}, "FLOAT", new long[]{1, 1, -1},
+                        new int[]{0});
             default:
                 return null;
         }
