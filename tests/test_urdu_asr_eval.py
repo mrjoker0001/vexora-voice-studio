@@ -40,6 +40,21 @@ class UrduAsrEvalTests(unittest.TestCase):
             self.assertAlmostEqual(report["corpus_wer"]["rate"], 1 / 5)
             self.assertEqual(report["corpus_cer"]["deletions"], 3)
 
+    def test_category_stratified_metrics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "eval.jsonl"
+            path.write_text(
+                json.dumps({"id": "a", "category": "pakistani_urdu",
+                            "reference": "سلام دنیا", "hypothesis": "سلام دنیا"}, ensure_ascii=False) + "\n" +
+                json.dumps({"id": "b", "category": "urdu_english_code_switch",
+                            "reference": "میرا نام علی", "hypothesis": "میرا نام"}, ensure_ascii=False) + "\n",
+                encoding="utf-8")
+            report = evaluate(path)
+            self.assertEqual(report["by_category"]["pakistani_urdu"]["utterances"], 1)
+            self.assertEqual(report["by_category"]["pakistani_urdu"]["wer"]["rate"], 0)
+            self.assertEqual(report["by_category"]["urdu_english_code_switch"]["wer"]["deletions"], 1)
+            self.assertEqual(report["per_utterance"][0]["category"], "pakistani_urdu")
+
     def test_empty_input_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "empty.jsonl"
