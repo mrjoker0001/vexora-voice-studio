@@ -14,7 +14,7 @@ This is a separate Android feasibility app at `poc/facodec-android/`. It does no
 - A user can select one local ONNX file through Android's document picker. The file is staged temporarily in app cache, opened as an ONNX session, and its input/output node names, tensor types and shapes are displayed.
 - Temporary staged model files are deleted after inspection.
 - No model is downloaded, no network permission is declared, and no audio is recorded, uploaded or converted.
-- The selected graph is inspected individually; the four-graph conversion pipeline is not implemented.
+- The selected-graph inspection screen remains available. A separate lab-only Java pipeline now opens all four pinned graphs and attempts source/reference inference on caller-provided 16 kHz float arrays.
 
 ## Verified pinned Q8 model assets
 
@@ -41,7 +41,7 @@ The exported graphs use a symbolic batch dimension; validators permit that axis 
 
 The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The pinned four graphs now all create CPU sessions in Python ONNX Runtime 1.32.0. This is host-runtime evidence, not Android evidence; the Android AAR still needs a real emulator/device session test.
 
-The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles and its graph-contract unit tests pass in CI run #294. The exact-model emulator run is still pending; this is not physical-device runtime proof.
+The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles, graph-contract unit tests pass, and its exact-model emulator workflow is running. The emulator result is not yet available; this is not physical-device runtime proof.
 
 ## Current limits
 
@@ -54,7 +54,7 @@ The FACodec Android runtime POC now includes a four-graph Java inference pipelin
 ## Next engineering gates
 
 1. **Complete:** obtain exact pinned Q8 graphs and verify file bytes and SHA-256; recorded above.
-2. **Complete for metadata only:** parse the real four ONNX graphs and verify their tensor contracts. Still pending: open each exact graph through the Android ONNX Runtime 1.32.0 AAR. A new Android instrumentation test and emulator workflow are being added to test all four sessions; Galaxy A17 ARM64 validation remains a separate gate.
+2. **Pending emulator result:** parse the real four ONNX graphs and verify their tensor contracts (complete); verify exact graph session creation and synthetic end-to-end inference through the Android ONNX Runtime 1.32.0 AAR (currently running in the emulator workflow). Galaxy A17 ARM64 validation remains a separate gate.
 3. Reproduce upstream preprocessing exactly and compare intermediate tensors against a pinned reference fixture, including 16 kHz waveform normalization, mel extraction, frame alignment and quantizer inputs.
 4. Implement one offline source-plus-reference conversion pass only after runtime and preprocessing parity pass.
 5. Validate output WAV integrity and listening quality, then measure memory, latency, thermal behavior and battery impact on the Galaxy A17. Do not infer device results from CI.
