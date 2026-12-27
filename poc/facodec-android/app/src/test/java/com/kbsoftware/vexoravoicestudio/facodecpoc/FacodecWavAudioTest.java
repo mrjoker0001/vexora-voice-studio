@@ -70,6 +70,14 @@ public final class FacodecWavAudioTest {
     }
 
     @Test(expected = IOException.class)
+    public void rejectsTrailingPartialChunkHeader() throws Exception {
+        byte[] valid = FacodecWavAudio.encodePcm16Mono(new float[]{0.1f, 0.2f}, 16000);
+        byte[] malformed = java.util.Arrays.copyOf(valid, valid.length + 1);
+        malformed[4] = (byte) (malformed.length - 8);
+        FacodecWavAudio.decode(malformed);
+    }
+
+    @Test(expected = IOException.class)
     public void rejectsTruncatedDataChunk() throws Exception {
         byte[] wav = FacodecWavAudio.encodePcm16Mono(new float[]{0.1f, 0.2f}, 16000);
         wav[40] = 100;
