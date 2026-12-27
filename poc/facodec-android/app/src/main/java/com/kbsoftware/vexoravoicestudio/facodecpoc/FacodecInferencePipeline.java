@@ -83,7 +83,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
 
         float[][] mel = FacodecProsodyMel.compute(source16k);
         float[] alignedMel = alignMel(mel, sourceFrames);
-        long[] sourceVq = runLong(quantizer, mapOf(
+        long[] sourceVq = runLong(quantizer, namedInputs(
                 "enc_feats", tensor(sourceFeatures, new long[]{1, 256, sourceFrames}),
                 "mel_20", tensor(alignedMel, new long[]{1, 20, sourceFrames})));
         float[] speaker = runFloat(timbre, "enc_feats",
@@ -91,7 +91,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
         if (sourceVq.length != 6L * sourceFrames || speaker.length != 256) {
             throw new IllegalStateException("Quantizer or timbre output dimensions are invalid.");
         }
-        float[] waveform = runFloat(decoder, mapOf(
+        float[] waveform = runFloat(decoder, namedInputs(
                 "vq_ids", tensor(sourceVq, new long[]{6, 1, sourceFrames}),
                 "spk_embs", tensor(speaker, new long[]{1, 256})));
         if (waveform.length == 0) throw new IllegalStateException("Decoder returned an empty waveform.");
