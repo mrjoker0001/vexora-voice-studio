@@ -53,7 +53,6 @@ final class FacodecProsodyMel {
             int index = Math.floorMod(-pad + i, period);
             int reflected = index < input.length ? index : period - index;
             output[i] = input[reflected];
-            int rightIndex = input.length + i;
             index = Math.floorMod(input.length + i, period);
             reflected = index < input.length ? index : period - index;
             output[pad + input.length + i] = input[reflected];
@@ -87,7 +86,7 @@ final class FacodecProsodyMel {
             for (int k = center; k < right; k++) {
                 if (right != center) filters[m - 1][k] = (float) (right - k) / (right - center);
             }
-            double norm = 2.0 / (melToHz(hzToMel(0.0) + 0) + 1); // overwritten below
+            double norm;
             double lowMel = melMin + (melMax - melMin) * (m - 1) / (MEL_BINS + 1);
             double highMel = melMin + (melMax - melMin) * (m + 1) / (MEL_BINS + 1);
             norm = 2.0 / (melToHz(highMel) - melToHz(lowMel));
