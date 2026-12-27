@@ -4,7 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** Bounded PCM16 WAV import, stereo downmix, linear resampling to 16 kHz, and PCM16 WAV export. */
+/** Bounded PCM16 WAV import, stereo downmix, band-limited resampling to 16 kHz, and PCM16 WAV export. */
 final class FacodecWavAudio {
     static final int TARGET_RATE = 16000;
     static final long MAX_INPUT_BYTES = 16L * 1024L * 1024L;
@@ -102,7 +102,7 @@ final class FacodecWavAudio {
                 mono[i] = ((left / 32768.0f) + (right / 32768.0f)) * 0.5f;
             }
         }
-        return new Audio(resampleLinear(mono, sampleRate, TARGET_RATE), sampleRate, channels);
+        return new Audio(resampleSinc(mono, sampleRate, TARGET_RATE), sampleRate, channels);
     }
 
     static byte[] encodePcm16Mono(float[] samples, int sampleRate) throws IOException {
@@ -136,6 +136,48 @@ final class FacodecWavAudio {
         return wav;
     }
 
+    /**
+     * Windowed-sinc low-pass resampler. The cutoff follows the output Nyquist
+     * frequency, preventing high-frequency content from folding into speech.
+     * A Blackman window bounds the finite impulse response; edge weights are
+     * renormalized to avoid an artificial gain drop at clip boundaries.
+     */
+    static float[] resampleSinc(float[] input, int inputRate, int outputRate) {
+        if (input == null || input.length < 2) throw new IllegalArgumentException("Audio must contain at least two samples.");
+        if (inputRate < 1 || outputRate < 1) throw new IllegalArgumentException("Sample rates must be positive.");
+        if (inputRate == outputRate) return input.clone();
+        long countLong = Math.round((double) input.length * outputRate / inputRate);
+        if (countLong < 2 || countLong > Integer.MAX_VALUE) throw new IllegalArgumentException("Resampled audio length is invalid.");
+        float[] output = new float[(int) countLong];
+        double ratio = (double) inputRate / outputRate;
+        double cutoff = 0.94 * Math.min(1.0, (double) outputRate / inputRate);
+        int radius = (int) Math.ceil(16.0 / cutoff);
+        for (int i = 0; i < output.length; i++) {
+            double position = i * ratio;
+            int center = (int) Math.floor(position);
+            int first = Math.max(0, center - radius + 1);
+            int last = Math.min(input.length - 1, center + radius);
+            double weighted = 0.0;
+            double weightSum = 0.0;
+            for (int sample = first; sample <= last; sample++) {
+                double distance = position - sample;
+                double normalized = distance / radius;
+                if (Math.abs(normalized) >= 1.0) continue;
+                double window = 0.42 + 0.5 * Math.cos(Math.PI * normalized)
+                        + 0.08 * Math.cos(2.0 * Math.PI * normalized);
+                double argument = cutoff * distance;
+                double sinc = Math.abs(argument) < 1.0e-12
+                        ? 1.0 : Math.sin(Math.PI * argument) / (Math.PI * argument);
+                double weight = cutoff * sinc * window;
+                weighted += input[sample] * weight;
+                weightSum += weight;
+            }
+            output[i] = (float) (Math.abs(weightSum) < 1.0e-12 ? 0.0 : weighted / weightSum);
+        }
+        return output;
+    }
+
+    /** Kept only for test comparisons; production WAV import uses resampleSinc. */
     static float[] resampleLinear(float[] input, int inputRate, int outputRate) {
         if (input == null || input.length < 2) throw new IllegalArgumentException("Audio must contain at least two samples.");
         if (inputRate < 1 || outputRate < 1) throw new IllegalArgumentException("Sample rates must be positive.");
