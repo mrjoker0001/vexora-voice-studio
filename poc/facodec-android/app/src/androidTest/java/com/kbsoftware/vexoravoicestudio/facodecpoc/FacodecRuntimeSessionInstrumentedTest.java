@@ -69,8 +69,8 @@ public final class FacodecRuntimeSessionInstrumentedTest {
         File directory = InstrumentationRegistry.getInstrumentation()
                 .getTargetContext().getExternalFilesDir("facodec");
         assertNotNull("External app files directory unavailable", directory);
-        float[] source = tone(1.5, 220.0, 0.12f);
-        float[] reference = tone(2.25, 173.0, 0.12f);
+        float[] source = tone(0.25, 220.0, 0.12f);
+        float[] reference = tone(0.35, 173.0, 0.12f);
         try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(directory)) {
             FacodecInferencePipeline.Conversion result = pipeline.convert(source, reference);
             assertTrue("Source encoder frames must be positive", result.sourceFrames > 0);
