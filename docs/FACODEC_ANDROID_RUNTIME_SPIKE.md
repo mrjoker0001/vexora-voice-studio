@@ -2,7 +2,7 @@
 
 Updated: 2026-12-27
 
-Current CI evidence (27 Dec 2026): Run #358 passed all five supporting jobs, including exact pinned model inspection and host CPU session creation, but its Android API 35 x86_64 emulator job failed before any model session or inference ran. Retrieved job logs show `:app:compileDebugAndroidTestJavaWithJavac FAILED` with 20 illegal-character / syntax errors caused by literal `\\n` sequences in the instrumentation Java source. This was a test-source formatting failure, not an ONNX model/runtime failure. The source was corrected and Run #362 subsequently passed the dedicated `Compile FACodec Android instrumentation tests` step, along with the production APK build/audit, FACodec POC compile/graph-contract tests/ARM64 native-library audit, Urdu ASR POC tests, and dataset audit. A fresh exact-model emulator attempt is being triggered against the corrected source. No Android inference result or physical Galaxy A17 result exists yet.
+Current CI evidence (27 Dec 2026): Run #419 passed all six jobs. The API 35 x86_64 emulator opened all four exact pinned Q8 graphs through Android ONNX Runtime 1.32.0, then completed synthetic end-to-end conversion: 4,000 output samples, 20 source frames and 28 reference frames. The emulator log confirms each graph session passed and the inference test returned a waveform. This is synthetic-input runtime evidence only; it does not establish speech intelligibility, Urdu word preservation, natural female timbre, speaker similarity, or physical Galaxy A17 performance.
 
 ## Scope
 
@@ -41,11 +41,11 @@ The exported graphs use a symbolic batch dimension; validators permit that axis 
 
 The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The pinned four graphs now all create CPU sessions in Python ONNX Runtime 1.32.0. This is host-runtime evidence, not Android evidence; the Android AAR still needs a real emulator/device session test.
 
-The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles, graph-contract tests pass, and the WAV adapter suite passes. The exact-model emulator workflow Run #358 has reached the connected instrumentation step after Linux TCG boot and model staging; its result is still pending. Run #358's five supporting jobs passed. This is not physical-device runtime proof.
+The FACodec Android runtime POC includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. Run #419 passed all six workflow jobs. The emulator opened the exact pinned encoder, timbre, quantizer and decoder graphs, then completed synthetic conversion with 4,000 output samples (20 source frames; 28 reference frames). This confirms the Android x86_64 emulator runtime can execute this synthetic pipeline; it is not physical-device runtime proof.
 
 ## Current limits
 
-- No Android session has yet been validated against the exact pinned Q8 graphs on the Galaxy A17.
+- Exact pinned Q8 graph sessions and synthetic inference have passed on an API 35 x86_64 emulator; Galaxy A17 ARM64 validation remains outstanding.
 - WAV import/resampling/export is wired into the isolated lab screen, not the production app. It accepts PCM16 mono/stereo WAV, downmixes stereo, uses a windowed-sinc low-pass resampler to 16 kHz, and exports mono PCM16 WAV. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work.
 - Source/reference alignment and upstream tensor parity remain incomplete. WAV import now uses a windowed-sinc low-pass resampler; its passband and alias-rejection unit tests are being verified in CI.
 - The inference pipeline independently enforces the 60-second/16 kHz input ceiling and rejects silent, non-finite or out-of-range samples, even if called outside the WAV adapter. Unit tests cover these guards. Decoder output is also restricted to a mono waveform no longer than 65 seconds, with tensor-shape tests.
@@ -56,7 +56,7 @@ The FACodec Android runtime POC now includes a four-graph Java inference pipelin
 ## Next engineering gates
 
 1. **Complete:** obtain exact pinned Q8 graphs and verify file bytes and SHA-256; recorded above.
-2. **Pending emulator result:** parse the real four ONNX graphs and verify their tensor contracts (complete); verify exact graph session creation and synthetic end-to-end inference through the Android ONNX Runtime 1.32.0 AAR (currently running in emulator workflow Run #358). Galaxy A17 ARM64 validation remains a separate gate.
+2. **Complete on emulator:** exact graph session creation and synthetic end-to-end inference passed through the Android ONNX Runtime 1.32.0 AAR in Run #419. Galaxy A17 ARM64 validation remains a separate gate.
 3. Reproduce upstream preprocessing exactly and compare intermediate tensors against a pinned reference fixture, including 16 kHz waveform normalization, mel extraction, frame alignment and quantizer inputs.
 4. Compare the Android preprocessing and intermediate encoder/quantizer tensors against pinned upstream reference fixtures across multiple lengths and real audio samples.
 5. Improve resampling and source/reference validation, then test speech output quality with consented Pakistani Urdu samples.
@@ -272,3 +272,8 @@ The conversion action snapshots the selected source and reference document URIs 
 CI Run #415 (commit `321a623c6667efcd3a7e7a2677d0349ba447ba63`) passed all four active jobs for the 24-hour stale-file cleanup. Run #416 (commit `a865b414ea80bc22dc530af7c30640a9ab407248`) passed all four active jobs, including the source/reference selection-lock change: main Android build/APK audit, FACodec Android POC build and unit tests, Urdu ASR POC tests, and dataset audit tests. The model-inspection and Android-emulator jobs were skipped in both ordinary push runs. These CI results do not establish Urdu speech quality, naturalness, ARM64 runtime behavior, or Galaxy A17 performance.
 
 The earlier exact-graph synthetic Android emulator inference in Run #391 succeeded on an API 35 x86_64 software emulator. That synthetic test is not a speech-quality benchmark and does not resolve the separate stale Run #398 emulator status. A fresh exact-model inspection and emulator run is required to re-check current source and pinned model assets.
+
+
+## Run #419 emulator result (27 Dec 2026)
+
+GitHub Actions run #419 (`52142098183`) completed successfully with all six jobs passing. In the API 35 x86_64 emulator, each exact pinned Q8 graph session passed. The instrumentation then ran the four-stage conversion pipeline on deterministic synthetic source/reference tones and logged: `conversion returned samples=4000 sourceFrames=20 referenceFrames=28`. The emulator emitted repeated Android system-service startup/ANR diagnostics during its slow software boot, but the FACodec instrumentation completed successfully. These logs do not constitute a speech-quality benchmark or a physical-device result.
