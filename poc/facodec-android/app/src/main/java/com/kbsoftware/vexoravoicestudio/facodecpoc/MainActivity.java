@@ -31,6 +31,12 @@ public final class MainActivity extends Activity {
     private static final String[] GRAPH_ROLES = {
             "Encoder", "Timbre extractor", "Prosody quantizer", "Waveform decoder"
     };
+    private static final String[] MODEL_FILES = {
+            "facodec_encoder_q8.onnx",
+            "facodec_timbre_q8.onnx",
+            "facodec_quantize_q8.onnx",
+            "facodec_decoder_q8.onnx"
+    };
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView status;
     private Button inspectButton;
@@ -161,7 +167,18 @@ public final class MainActivity extends Activity {
     }
 
     private void updateConversionAvailability() {
-        convertButton.setEnabled(sourceUri != null && referenceUri != null);
+        File modelDirectory = getExternalFilesDir("facodec");
+        boolean modelsReady = modelDirectory != null;
+        if (modelsReady) {
+            for (String name : MODEL_FILES) {
+                File graph = new File(modelDirectory, name);
+                if (!graph.isFile() || graph.length() < 1024) {
+                    modelsReady = false;
+                    break;
+                }
+            }
+        }
+        convertButton.setEnabled(sourceUri != null && referenceUri != null && modelsReady);
     }
 
     private void confirmAudioRights() {
@@ -276,6 +293,36 @@ public final class MainActivity extends Activity {
                 text.append("\nADAPTER CONTRACT: ").append(contractError == null ? "PASS" : "FAIL").append("\n");
                 if (contractError != null) text.append(contractError).append("\n");
                 text.append("Note: output node names are reported but not hard-coded; only documented output tensor types and shapes are checked.");
+                if (contractError == null) {
+                    File modelDirectory = getExternalFilesDir("facodec");
+                    if (modelDirectory == null) throw new IllegalStateException("App model directory unavailable.");
+                    if (!modelDirectory.exists() && !modelDirectory.mkdirs()) {
+                        throw new IllegalStateException("Could not create private FACodec model directory.");
+                    }
+                    File destination = new File(modelDirectory, MODEL_FILES[role]);
+                    File partial = new File(modelDirectory, MODEL_FILES[role] + ".part");
+                    try (InputStream input = new java.io.FileInputStream(staged);
+                         FileOutputStream output = new FileOutputStream(partial)) {
+                        byte[] buffer = new byte[64 * 1024];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                        output.getFD().sync();
+                    }
+                    if (partial.length() != staged.length()) {
+                        partial.delete();
+                        throw new IllegalStateException("Imported graph size verification failed.");
+                    }
+                    if (destination.exists() && !destination.delete()) {
+                        partial.delete();
+                        throw new IllegalStateException("Could not replace the previously imported graph.");
+                    }
+                    if (!partial.renameTo(destination)) {
+                        partial.delete();
+                        throw new IllegalStateException("Could not activate the imported graph.");
+                    }
+                    text.append("\nIMPORTED: ").append(destination.getName())
+                            .append("\nStored in private app storage.\n");
+                }
                 report = text.toString();
             }
         } catch (Throwable error) {
@@ -288,6 +335,7 @@ public final class MainActivity extends Activity {
         runOnUiThread(() -> {
             status.setText(message);
             inspectButton.setEnabled(true);
+            updateConversionAvailability();
         });
     }
 
