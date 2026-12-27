@@ -18,6 +18,7 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.io.InputStream;
 import java.util.Arrays;
+import java.security.MessageDigest;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,6 +37,16 @@ public final class MainActivity extends Activity {
             "facodec_timbre_q8.onnx",
             "facodec_quantize_q8.onnx",
             "facodec_decoder_q8.onnx"
+    };
+    // Exact pinned FACodec Q8 model artifacts; graph shape alone is not an integrity check.
+    private static final long[] MODEL_SIZES = {
+            4979562L, 12659511L, 13061686L, 38604746L
+    };
+    private static final String[] MODEL_SHA256 = {
+            "db6c42b9d5e0ad10353ba5a193d7794ba6dfe039c958571ede56c1eb2777a658",
+            "7102d36a9621de25a52a46c9b3ec1e7c731429d7140d7de22de8e57d0dcef73f",
+            "0db5c5243d08285f4609e623df202936a4bfab04bf1b338ba275b6e49132f8b2",
+            "75316291882b9d14653ffc6da4c3f85ad724fe8a71f40f8096b039cdd09bda69"
     };
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView status;
@@ -291,6 +302,10 @@ public final class MainActivity extends Activity {
                 output.getFD().sync();
             }
             if (staged.length() < 1024) throw new IllegalArgumentException("Selected file is too small to be an ONNX graph");
+            if (staged.length() != MODEL_SIZES[role]
+                    || !sha256(staged).equals(MODEL_SHA256[role])) {
+                throw new IllegalArgumentException("This is not the exact pinned FACodec Q8 graph for the selected role. The file was rejected before import.");
+            }
 
             OrtEnvironment env = OrtEnvironment.getEnvironment();
             try (OrtSession.SessionOptions options = new OrtSession.SessionOptions();
@@ -348,6 +363,18 @@ public final class MainActivity extends Activity {
             inspectButton.setEnabled(true);
             updateConversionAvailability();
         });
+    }
+
+    private static String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+        }
+        StringBuilder hex = new StringBuilder(64);
+        for (byte value : digest.digest()) hex.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+        return hex.toString();
     }
 
     private static String validateContract(int role, Map<String, NodeInfo> inputs,
