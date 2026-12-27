@@ -31,6 +31,20 @@ class VoiceConversionManifestAuditTests(unittest.TestCase):
     def test_valid_research_pack_passes(self):
         self.assertEqual(audit_manifest(self.path), [])
 
+    def test_architecture_specific_facodec_asset_roles_pass(self):
+        roles = ["content_encoder", "timbre_encoder", "prosody_quantizer", "waveform_decoder"]
+        self.manifest["required_asset_roles"] = roles
+        for asset, role in zip(self.manifest["assets"], roles):
+            asset["role"] = role
+        self.write()
+        self.assertEqual(audit_manifest(self.path), [])
+
+    def test_architecture_specific_required_role_is_enforced(self):
+        self.manifest["required_asset_roles"] = ["content_encoder", "timbre_encoder", "prosody_quantizer", "waveform_decoder"]
+        self.manifest["assets"][1]["role"] = "voice_model"
+        self.write()
+        self.assertTrue(any("timbre_encoder" in e for e in audit_manifest(self.path)))
+
     def test_tts_task_is_rejected(self):
         self.manifest["task"] = "text_to_speech"; self.write()
         self.assertTrue(any("TTS is not VC" in e for e in audit_manifest(self.path)))
