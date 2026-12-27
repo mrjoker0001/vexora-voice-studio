@@ -157,3 +157,8 @@ The exact-model emulator test in run #331 did not complete. The runner booted, s
 ### Emulator smoke-test workload adjustment (27 Dec 2026)
 
 The first exact-model emulator run #331 completed the graph-session test but timed out during the synthetic end-to-end inference test after 35 minutes on the software-emulated x86_64 runner. The synthetic test inputs were reduced from 1.5 s / 2.25 s to 0.25 s / 0.35 s. Both remain above the pipeline's 0.1-second minimum and retain different source/reference durations, so the smoke test still exercises separate source and reference encoding, timbre extraction, quantization and decoding while limiting unnecessary compute. This is only a test-runtime adjustment; it does not improve or establish speech quality. CI verification is pending.
+
+
+### Shorter emulator smoke fixture verification (27 Dec 2026)
+
+The reduced 0.25-second source / 0.35-second reference synthetic input fixture passed ordinary CI in run #344, including the FACodec Android POC compile, graph-contract tests and ARM64 native-library audit. Run #342 also passed the new startup-recovery storage guard; runs #343 and #345 passed their documentation/build checks. All four runs #342–#345 completed successfully. These standard CI jobs do not execute the exact-model emulator instrumentation test. A fresh opt-in pinned-model inspection and emulator run is therefore being triggered against this verified commit; no Android end-to-end inference pass is claimed until that job completes.
