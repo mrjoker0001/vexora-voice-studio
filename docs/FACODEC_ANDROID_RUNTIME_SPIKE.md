@@ -26,19 +26,18 @@ The official ONNX Runtime Java documentation describes session creation and insp
 
 - CI compilation and APK ABI inspection are not physical-device runtime proof.
 - No FACodec weights are included or downloaded by this POC.
-- The adapter-contract validator is now extracted into a pure Java class and covered by 10 JUnit test methods for all four roles, dynamic dimensions, fixed-axis enforcement on inputs and outputs, missing/extra inputs, type/rank mismatches, non-tensor nodes and output-count failures. CI runs these tests. Actual pinned graph metadata still must be checked on real model files.
+- The adapter-contract validator is now extracted into a pure Java class and covered by 9 JUnit test methods for all four roles, dynamic dimensions, fixed-axis enforcement on inputs and outputs, missing/extra inputs, type/rank mismatches, non-tensor nodes and output-count failures. CI runs these tests. Actual pinned graph metadata still must be checked on real model files.
 - No preprocessing, mel feature extraction, quantizer tensor handling, decoder inference, WAV output or source/reference alignment is implemented.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
 - Production app remains unchanged.
 
 ## Next engineering gates
 
-1. Obtain the exact four Q8 graph files from the pinned immutable model revision; record exact bytes and SHA-256 only after downloading and independently hashing the files.
-2. Run the graph inspector against all four graphs and compare actual metadata to the adapter contract; reject mismatches.
-3. Obtain actual pinned graph files and run the Android inspector against each one; reconcile any mismatch with the adapter before proceeding.
-4. Port upstream preprocessing and compare intermediate tensors against a pinned upstream reference fixture before attempting conversion.
-5. Implement one offline conversion pass only after graph and preprocessing parity pass.
-6. Measure memory, latency, thermal behavior and audio quality on the Galaxy A17; do not infer these from CI.
+1. Obtain the exact four Q8 graph files from the pinned immutable model revision; record exact byte counts and SHA-256 hashes from the downloaded file contents, never from approximate model-card sizes or Git LFS pointer hashes.
+2. Run the Android graph inspector against each exact pinned graph and compare its real input/output metadata with the adapter contract; reject mismatches and reconcile the contract before proceeding.
+3. Reproduce the upstream audio preprocessing and compare intermediate tensors against a pinned upstream reference fixture, including mel alignment and quantizer inputs.
+4. Implement one offline source-plus-reference conversion pass only after graph and preprocessing parity pass.
+5. Validate output WAV integrity and listening quality, then measure memory, latency, thermal behavior and battery impact on the Galaxy A17; do not infer device results from CI.
 
 ## Safety and privacy
 
