@@ -1,6 +1,6 @@
 # VoiceClonNX / FACodec Android feasibility review
 
-Updated: 2026-12-27
+Updated: 2026-12-28
 
 ## Decision
 
@@ -81,7 +81,7 @@ Before production integration:
 - Actual ONNX graph input/output names, types, ranks and shapes inspected: yes; strict adapter contracts pass.
 - Host ONNX Runtime 1.32.0 CPU session creation for all four pinned Q8 graphs: yes.
 - Isolated Android ONNX Runtime 1.32.0 POC: yes; Java pipeline, graph-contract tests, WAV import/resampling/export and manual lab UI exist outside the production app.
-- Android API 35 x86_64 emulator exact-graph synthetic end-to-end inference: pending Run #358. The five supporting jobs passed, exact model artifact downloaded and emulator reached connected instrumentation; no inference result is available yet. Run #356 failed, and Run #358 remains the active attempt.
+- Android API 35 x86_64 emulator exact-graph synthetic end-to-end inference: passed in GitHub Actions Run #419 (all six jobs successful). All four exact pinned Q8 graph sessions opened, and synthetic conversion returned 4,000 samples (20 source frames, 28 reference frames). This is not speech-quality or physical-device evidence.
 - Java prosody-mel numerical comparison: selected NumPy-reference values pass for 1,600-, 4,000-, 16,000- and 32,000-sample synthetic inputs in CI Run #332. Full intermediate-tensor parity remains open.
 - Urdu performance measured: no.
 - Galaxy A17 ARM64 inference measured: no.
@@ -99,3 +99,8 @@ The existing Urdu ASR POC remains separate and is not a voice-conversion engine.
 - Exact pinned revision and graph I/O declarations: https://github.com/TigreGotico/voiceclonnx/blob/4c34ef6d84de50037f84e74ebf0709b87eb66186/voiceclonnx/engines/facodec.py
 - Model provenance: https://huggingface.co/OpenVoiceOS-Model-Exports/facodec/blob/main/PROVENANCE.md
 - Upstream FACodec architecture and 16 kHz support: https://huggingface.co/amphion/naturalspeech3_facodec
+
+
+## Emulator milestone update (28 Dec 2026)
+
+Run #419 (`52142098183`) completed successfully: all six CI jobs passed, including the API 35 x86_64 emulator test. The emulator opened all four pinned Q8 ONNX graphs and executed the synthetic source/reference conversion path, returning 4,000 output samples. The emulator was slow and logged Android system-service startup/ANR diagnostics, but the FACodec instrumentation itself completed and the workflow passed. The next gates are upstream intermediate-tensor parity, consented Pakistani Urdu speech evaluation, and then ARM64/Galaxy A17 performance and stability. No production integration or real-speech quality claim is made.
