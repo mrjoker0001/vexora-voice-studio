@@ -65,3 +65,15 @@ For every model/build/device result, record:
 - whether the result is desktop, emulator or physical-device evidence.
 
 Never describe a result as a Pakistani Urdu benchmark unless it was measured on the documented Pakistani Urdu held-out set. Never describe ASR success as voice conversion success.
+
+## Android POC resource snapshot fields
+
+The isolated `poc/urdu-asr-android` screen reports recognizer initialization time separately from end-to-end WAV processing time. It also samples this process's PSS and Android's current thermal status at three checkpoints: before recognizer initialization, after initialization, and after inference.
+
+Interpret these values carefully:
+- PSS is a process memory snapshot, not total device RAM use or a guaranteed peak-memory measurement. The three samples can miss short-lived allocation spikes.
+- Thermal status is the Android system thermal status at the instant sampled, not a temperature reading and not proof that the device remained cool throughout inference.
+- Real-time factor is processing duration divided by input audio duration; values below 1 indicate the measured processing completed faster than the audio's playback duration. Recognizer initialization is reported separately and is not included in that processing RTF.
+- Record repeated cold and warm runs on the physical target phone, along with battery level, ambient conditions, OS/build, model revision and audio duration. Do not treat emulator or CI output as device performance evidence.
+
+The three-checkpoint instrumentation compiled successfully in GitHub Actions run #226 (2026-12-27), alongside the main Android build and dataset audit tests. This is a build verification only: no Galaxy A17 inference, PSS, thermal or latency measurements have been recorded yet.
