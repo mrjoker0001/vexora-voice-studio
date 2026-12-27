@@ -2,6 +2,7 @@ package com.kbsoftware.vexoravoicestudio.facodecpoc;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import ai.onnxruntime.NodeInfo;
@@ -11,6 +12,8 @@ import ai.onnxruntime.TensorInfo;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -51,12 +54,12 @@ public final class FacodecRuntimeSessionInstrumentedTest {
             try (OrtSession.SessionOptions options = new OrtSession.SessionOptions();
                  OrtSession session = environment.createSession(graph.getAbsolutePath(), options)) {
                 assertEquals("Unexpected inputs for " + FILES[i],
-                        Set.of(EXPECTED_INPUTS[i]), session.getInputInfo().keySet());
+                        new HashSet<>(Arrays.asList(EXPECTED_INPUTS[i])), session.getInputInfo().keySet());
                 assertEquals("Expected exactly one output for " + FILES[i],
                         1, session.getOutputInfo().size());
                 String contractIssue = FacodecGraphContract.validate(
                         ROLES[i], describe(session.getInputInfo()), describe(session.getOutputInfo()));
-                assertEquals("Adapter contract failed for " + FILES[i], null, contractIssue);
+                assertNull("Adapter contract failed for " + FILES[i] + ": " + contractIssue, contractIssue);
             }
         }
     }
