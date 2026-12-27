@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
 import org.junit.Test;
 
 public final class FacodecWavAudioTest {
@@ -19,6 +20,23 @@ public final class FacodecWavAudioTest {
         assertEquals(1, decoded.sourceChannels);
         assertEquals(1600, decoded.samples16k.length);
         assertTrue(maxAbs(decoded.samples16k) > 0.20f);
+    }
+
+    @Test
+    public void readsWavFromInputStreamWithoutChangingDecodedSamples() throws Exception {
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(tone(44100, 440.0, 4410), 44100);
+        FacodecWavAudio.Audio expected = FacodecWavAudio.decode(wav);
+        FacodecWavAudio.Audio actual = FacodecWavAudio.read(new ByteArrayInputStream(wav));
+        assertEquals(expected.samples16k.length, actual.samples16k.length);
+        for (int i = 0; i < expected.samples16k.length; i++) {
+            assertEquals(expected.samples16k[i], actual.samples16k[i], 0.0f);
+        }
+    }
+
+    @Test(expected = IOException.class)
+    public void rejectsInputStreamLargerThanSixteenMiB() throws Exception {
+        byte[] oversized = new byte[(int) FacodecWavAudio.MAX_INPUT_BYTES + 1];
+        FacodecWavAudio.read(new ByteArrayInputStream(oversized));
     }
 
     @Test
