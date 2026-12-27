@@ -52,6 +52,22 @@ public class WavPcm16TranscriberTest {
     }
 
     @Test
+    public void streamsLongAudioInBoundedBlocks() throws Exception {
+        short[] samples = new short[9000];
+        for (int i = 0; i < samples.length; i++) samples[i] = (short) (i % 1000);
+        List<Integer> blockSizes = new ArrayList<>();
+
+        WavPcm16Transcriber.WavInfo info = WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(wav(16000, 1, 16, samples)),
+                (block, rate) -> blockSizes.add(block.length));
+
+        assertEquals(9000L, info.frames);
+        assertEquals(2, blockSizes.size());
+        assertEquals(Integer.valueOf(8192), blockSizes.get(0));
+        assertEquals(Integer.valueOf(808), blockSizes.get(1));
+    }
+
+    @Test
     public void rejectsStereoAudio() throws Exception {
         byte[] wav = wav(16000, 2, 16, new short[] {1, 2});
         assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
