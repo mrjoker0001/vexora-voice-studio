@@ -188,6 +188,36 @@ public class WavPcm16TranscriberTest {
                 new ByteArrayInputStream(wav), (samples, rate) -> {}));
     }
 
+
+    @Test
+    public void acceptsMinimumSupportedSampleRate() throws Exception {
+        byte[] wav = wav(8000, 1, 16, new short[] {1000, -1000});
+        WavPcm16Transcriber.WavInfo info = WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(wav), (samples, rate) -> {});
+        assertEquals(8000, info.sampleRate);
+        assertEquals(0.25, info.getDurationMs(), 0.000001);
+    }
+
+    @Test
+    public void acceptsMaximumSupportedSampleRate() throws Exception {
+        byte[] wav = wav(96000, 1, 16, new short[] {1000, -1000});
+        WavPcm16Transcriber.WavInfo info = WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(wav), (samples, rate) -> {});
+        assertEquals(96000, info.sampleRate);
+        assertEquals(2.0 * 1000.0 / 96000.0, info.getDurationMs(), 0.000001);
+    }
+
+    @Test
+    public void rejectsSampleRateAboveSupportedRange() throws Exception {
+        byte[] wav = wav(96000, 1, 16, new short[] {100, -100});
+        wav[24] = (byte) 0x01;
+        wav[25] = (byte) 0x77;
+        wav[26] = 0x01;
+        wav[27] = 0x00; // 96001 Hz
+        assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(wav), (samples, rate) -> {}));
+    }
+
     private static byte[] wav(int sampleRate, int channels, int bits, short[] samples)
             throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
