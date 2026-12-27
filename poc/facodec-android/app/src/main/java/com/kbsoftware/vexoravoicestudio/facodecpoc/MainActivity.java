@@ -207,42 +207,66 @@ public final class MainActivity extends Activity {
         status.setText("Reading WAV files, resampling to 16 kHz and running FACodec...");
         worker.execute(() -> {
             try {
-                File modelDirectory = new File(getFilesDir(), "facodec");
-                if (modelDirectory == null) throw new IllegalStateException("App model directory unavailable.");
-                FacodecWavAudio.Audio source;
-                FacodecWavAudio.Audio reference;
-                try (InputStream in = getContentResolver().openInputStream(sourceUri)) {
-                    source = FacodecWavAudio.read(in);
-                }
-                try (InputStream in = getContentResolver().openInputStream(referenceUri)) {
-                    reference = FacodecWavAudio.read(in);
-                }
-                try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(modelDirectory)) {
-                    FacodecInferencePipeline.Conversion result =
-                            pipeline.convert(source.samples16k, reference.samples16k);
-                    convertedWav = FacodecWavAudio.encodePcm16Mono(result.waveform, 16000);
-                    String report = "CONVERSION: COMPLETE (lab POC)\n"
-                            + "Source: " + source.sourceRate + " Hz, " + source.sourceChannels + " channel(s)\n"
-                            + "Reference: " + reference.sourceRate + " Hz, " + reference.sourceChannels + " channel(s)\n"
-                            + "Source frames: " + result.sourceFrames + "\n"
-                            + "Reference frames: " + result.referenceFrames + "\n"
-                            + "Output samples: " + result.waveform.length + "\n"
-                            + "Output: mono PCM16 WAV at 16 kHz\n"
-                            + "Synthetic model test only; Urdu speech quality and naturalness are not validated.";
-                    runOnUiThread(() -> {
-                        status.setText(report);
-                        exportButton.setEnabled(true);
-                        convertButton.setEnabled(true);
-                    });
-                }
+                ConversionArtifact artifact = createConversionArtifact(
+                        getContentResolver(), new File(getFilesDir(), "facodec"), sourceUri, referenceUri);
+                convertedWav = artifact.wav;
+                runOnUiThread(() -> {
+                    status.setText(artifact.report);
+                    exportButton.setEnabled(true);
+                    convertButton.setEnabled(true);
+                });
             } catch (Throwable error) {
                 runOnUiThread(() -> {
-                    status.setText("CONVERSION FAILED\n" + error.getClass().getSimpleName()
+                    status.setText("CONVERSION FAILED\\n" + error.getClass().getSimpleName()
                             + ": " + String.valueOf(error.getMessage()));
                     convertButton.setEnabled(true);
                 });
             }
         });
+    }
+
+    private static ConversionArtifact createConversionArtifact(
+            android.content.ContentResolver resolver, File modelDirectory,
+            Uri sourceUri, Uri referenceUri) throws Exception {
+        FacodecWavAudio.Audio source;
+        FacodecWavAudio.Audio reference;
+        try (InputStream in = resolver.openInputStream(sourceUri)) {
+            if (in == null) throw new IllegalStateException("Could not open source WAV.");
+            source = FacodecWavAudio.read(in);
+        }
+        try (InputStream in = resolver.openInputStream(referenceUri)) {
+            if (in == null) throw new IllegalStateException("Could not open reference WAV.");
+            reference = FacodecWavAudio.read(in);
+        }
+        final int sourceRate = source.sourceRate;
+        final int sourceChannels = source.sourceChannels;
+        final int referenceRate = reference.sourceRate;
+        final int referenceChannels = reference.sourceChannels;
+        final FacodecInferencePipeline.Conversion result;
+        try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(modelDirectory)) {
+            result = pipeline.convert(source.samples16k, reference.samples16k);
+        }
+        source = null;
+        reference = null;
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(result.waveform, 16000);
+        String report = "CONVERSION: COMPLETE (lab POC)\\n"
+                + "Source: " + sourceRate + " Hz, " + sourceChannels + " channel(s)\\n"
+                + "Reference: " + referenceRate + " Hz, " + referenceChannels + " channel(s)\\n"
+                + "Source frames: " + result.sourceFrames + "\\n"
+                + "Reference frames: " + result.referenceFrames + "\\n"
+                + "Output samples: " + result.waveform.length + "\\n"
+                + "Output: mono PCM16 WAV at 16 kHz\\n"
+                + "Synthetic model test only; Urdu speech quality and naturalness are not validated.";
+        return new ConversionArtifact(wav, report);
+    }
+
+    private static final class ConversionArtifact {
+        final byte[] wav;
+        final String report;
+        ConversionArtifact(byte[] wav, String report) {
+            this.wav = wav;
+            this.report = report;
+        }
     }
 
     private void saveConvertedWav(Uri destination) {
