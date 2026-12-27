@@ -134,15 +134,20 @@ def _download(url: str, destination: Path) -> tuple[int, str]:
         raise
 
 
-def _node_metadata(node) -> dict:
-    value = node.type
-    if value == "tensor(float)":
-        dtype = "FLOAT"
-    elif value == "tensor(int64)":
-        dtype = "INT64"
-    else:
-        dtype = value
-    return {"name": node.name, "type": dtype, "shape": list(node.shape)}
+def _onnx_value_metadata(value_info, onnx_module) -> dict:
+    tensor_type = value_info.type.tensor_type
+    if not value_info.type.HasField("tensor_type"):
+        raise ValueError(f"{value_info.name}: expected a tensor value")
+    dtype = onnx_module.TensorProto.DataType.Name(tensor_type.elem_type)
+    shape = []
+    for dimension in tensor_type.shape.dim:
+        if dimension.HasField("dim_value"):
+            shape.append(int(dimension.dim_value))
+        elif dimension.HasField("dim_param"):
+            shape.append(dimension.dim_param)
+        else:
+            shape.append(None)
+    return {"name": value_info.name, "type": dtype, "shape": shape}
 
 
 def main() -> int:
@@ -159,9 +164,9 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        import onnxruntime as ort
+        import onnx
     except ImportError:
-        print("Install the pinned onnxruntime package before running this tool.", file=sys.stderr)
+        print("Install the pinned onnx package before running this tool.", file=sys.stderr)
         return 2
 
     root = Path.cwd()
@@ -176,7 +181,7 @@ def main() -> int:
     report = {
         "model_id": MODEL_ID,
         "revision": REVISION,
-        "onnxruntime_version": ort.__version__,
+        "onnx_version": onnx.__version__,
         "graphs": [],
         "note": "Graph metadata inspection only; no audio inference or device validation.",
     }
@@ -185,10 +190,20 @@ def main() -> int:
         url = f"https://huggingface.co/{MODEL_ID}/resolve/{REVISION}/{filename}?download=true"
         destination = output_dir / filename
         size, sha256 = _download(url, destination)
-        session = ort.InferenceSession(str(destination), providers=["CPUExecutionProvider"])
-        inputs = [_node_metadata(node) for node in session.get_inputs()]
-        outputs = [_node_metadata(node) for node in session.get_outputs()]
+        model = onnx.load_model(str(destination), load_external_data=False)
+        if any(tensor.data_location == onnx.TensorProto.EXTERNAL for tensor in model.graph.initializer):
+            raise ValueError(f"{filename}: external tensor data is not supported by this pack inspector")
+        initializer_names = {tensor.name for tensor in model.graph.initializer}
+        inputs = [
+            _onnx_value_metadata(node, onnx)
+            for node in model.graph.input
+            if node.name not in initializer_names
+        ]
+        outputs = [_onnx_value_metadata(node, onnx) for node in model.graph.output]
         validate_graph(role, inputs, outputs)
+        op_counts = {}
+        for node in model.graph.node:
+            op_counts[node.op_type] = op_counts.get(node.op_type, 0) + 1
         asset_entries.append({
             "role": role,
             "path": filename,
@@ -203,6 +218,7 @@ def main() -> int:
             "inputs": inputs,
             "outputs": outputs,
             "contract": "PASS",
+            "operator_counts": dict(sorted(op_counts.items())),
         })
         print(f"PASS {role}: {size} bytes sha256={sha256}")
 
