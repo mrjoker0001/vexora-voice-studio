@@ -48,6 +48,7 @@ final class FacodecWavAudio {
         int sampleRate = -1, channels = -1, bits = -1, blockAlign = -1, format = -1;
         int dataOffset = -1, dataLength = -1;
         int offset = 12;
+        boolean formatSeen = false;
         while (offset + 8 <= riffEnd) {
             long chunkLengthLong = u32(wav, offset + 4);
             long chunkEndLong = offset + 8L + chunkLengthLong;
@@ -57,6 +58,8 @@ final class FacodecWavAudio {
             }
             int chunkLength = (int) chunkLengthLong;
             if (ascii(wav, offset, "fmt ")) {
+                if (formatSeen) throw new IOException("Multiple WAV fmt chunks are not supported.");
+                formatSeen = true;
                 if (chunkLength < 16) throw new IOException("WAV fmt chunk is incomplete.");
                 format = u16(wav, offset + 8);
                 channels = u16(wav, offset + 10);
@@ -72,6 +75,7 @@ final class FacodecWavAudio {
             }
             offset = (int) paddedEndLong;
         }
+        if (offset != riffEnd) throw new IOException("Trailing incomplete RIFF chunk header.");
         if (format != 1) throw new IOException("Only uncompressed integer PCM WAV is supported.");
         if (channels != 1 && channels != 2) throw new IOException("WAV must be mono or stereo.");
         if (bits != 16) throw new IOException("Only 16-bit PCM WAV is supported.");
