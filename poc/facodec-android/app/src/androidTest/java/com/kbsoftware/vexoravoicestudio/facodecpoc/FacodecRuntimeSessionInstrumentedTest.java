@@ -20,7 +20,7 @@ import java.util.Set;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/** Opens the exact pinned Q8 graphs with the Android AAR; session creation only, no inference. */
+/** Opens the exact pinned Q8 graphs and runs a synthetic end-to-end inference smoke test with the Android AAR. */
 @RunWith(AndroidJUnit4.class)
 public final class FacodecRuntimeSessionInstrumentedTest {
     private static final String[] FILES = {
