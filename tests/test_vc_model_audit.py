@@ -34,8 +34,11 @@ class VoiceConversionManifestAuditTests(unittest.TestCase):
     def test_architecture_specific_facodec_asset_roles_pass(self):
         roles = ["content_encoder", "timbre_encoder", "prosody_quantizer", "waveform_decoder"]
         self.manifest["required_asset_roles"] = roles
-        for asset, role in zip(self.manifest["assets"], roles):
+        for asset, role in zip(self.manifest["assets"], roles[:3]):
             asset["role"] = role
+        decoder = b"waveform decoder fixture"
+        (self.root / "decoder.bin").write_bytes(decoder)
+        self.manifest["assets"].append({"role": "waveform_decoder", "path": "decoder.bin", "bytes": len(decoder), "sha256": hashlib.sha256(decoder).hexdigest()})
         self.write()
         self.assertEqual(audit_manifest(self.path), [])
 
