@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
         convertButton = new Button(this);
         convertButton.setText("Convert source to reference voice");
         convertButton.setEnabled(false);
-        convertButton.setOnClickListener(v -> runConversion());
+        convertButton.setOnClickListener(v -> confirmAudioRights());
         root.addView(convertButton);
 
         exportButton = new Button(this);
@@ -162,6 +162,16 @@ public final class MainActivity extends Activity {
 
     private void updateConversionAvailability() {
         convertButton.setEnabled(sourceUri != null && referenceUri != null);
+    }
+
+    private void confirmAudioRights() {
+        if (sourceUri == null || referenceUri == null) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Confirm audio rights")
+                .setMessage("Before conversion, confirm that you own or have explicit permission to use both the source recording and the target voice reference, including any intended sharing of the generated audio. Do not use this tool to impersonate someone or mislead listeners.")
+                .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
+                .setPositiveButton("I have permission", (dialog, which) -> runConversion())
+                .show();
     }
 
     private void runConversion() {
