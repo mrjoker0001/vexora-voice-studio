@@ -45,7 +45,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
         File tim = required(modelDirectory, PinnedFacodecModelIntegrity.FILES[1], 1);
         File quant = required(modelDirectory, PinnedFacodecModelIntegrity.FILES[2], 2);
         File dec = required(modelDirectory, PinnedFacodecModelIntegrity.FILES[3], 3);
-        environment = OrtEnvironment.getEnvironment();
+        environment = FacodecOrtRuntime.createOfflineEnvironment();
         OrtSession.SessionOptions options = new OrtSession.SessionOptions();
         options.setIntraOpNumThreads(1);
         options.setInterOpNumThreads(1);
