@@ -37,7 +37,7 @@ The exported graphs use a symbolic batch dimension; validators permit that axis 
 
 ## Runtime compatibility risk
 
-The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The Android ONNX Runtime 1.32.0 session-creation result on an ARM64 Android device remains unknown.
+The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The pinned four graphs now all create CPU sessions in Python ONNX Runtime 1.32.0. This is host-runtime evidence, not Android evidence; the Android AAR still needs a real emulator/device session test.
 
 The FACodec Android runtime POC currently loads ONNX Runtime and can inspect one user-selected graph. CI verifies compilation, ARM64 native library packaging and Java contract tests. CI is not physical-device runtime proof.
 
@@ -52,7 +52,7 @@ The FACodec Android runtime POC currently loads ONNX Runtime and can inspect one
 ## Next engineering gates
 
 1. **Complete:** obtain exact pinned Q8 graphs and verify file bytes and SHA-256; recorded above.
-2. **Complete for metadata only:** parse the real four ONNX graphs and verify their tensor contracts. Still pending: open each exact graph through Android ONNX Runtime 1.32.0 on ARM64, and establish whether `ConvInteger` is supported.
+2. **Complete for metadata only:** parse the real four ONNX graphs and verify their tensor contracts. Still pending: open each exact graph through the Android ONNX Runtime 1.32.0 AAR. A new Android instrumentation test and emulator workflow are being added to test all four sessions; Galaxy A17 ARM64 validation remains a separate gate.
 3. Reproduce upstream preprocessing exactly and compare intermediate tensors against a pinned reference fixture, including 16 kHz waveform normalization, mel extraction, frame alignment and quantizer inputs.
 4. Implement one offline source-plus-reference conversion pass only after runtime and preprocessing parity pass.
 5. Validate output WAV integrity and listening quality, then measure memory, latency, thermal behavior and battery impact on the Galaxy A17. Do not infer device results from CI.
@@ -72,3 +72,9 @@ Use an original fictional target voice or a voice whose owner has explicitly aut
 The opt-in model-inspection workflow also installs ONNX Runtime 1.32.0 and runs `tools/facodec_ort_session_probe.py` against all four pinned Q8 graphs. It records whether each graph can create a CPU inference session, plus any exact runtime error, in `runtime-session-probe.json`. This is session-creation only: it does not run inference and does not prove that the Android AAR or Galaxy A17 supports the same kernels.
 
 The opt-in workflow now includes a separate ONNX Runtime 1.32.0 CPU session-creation probe for all four pinned graphs. The report is diagnostic only; no inference or Android-device result is claimed.
+
+## Latest host runtime result
+
+The opt-in run #277 successfully created CPU inference sessions for all four exact pinned Q8 graphs using Python ONNX Runtime 1.32.0. This resolves the earlier host CPU session-creation failure for this version. It does not execute graph inference, and does not prove the Android AAR or MediaTek device path.
+
+An Android instrumentation test now opens all four graphs through the Android Java AAR, verifies input names and the same strict graph contracts, and is wired to an API 35 x86_64 emulator workflow. Emulator success will still not substitute for ARM64 Galaxy A17 validation.
