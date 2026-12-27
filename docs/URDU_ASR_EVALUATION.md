@@ -27,7 +27,10 @@ substitution/deletion/insertion counts. Normalization
 uses Unicode NFC, removes tatweel and combining marks, strips punctuation,
 collapses whitespace, and excludes spaces from CER. It intentionally does not
 fold Urdu letter variants (for example ی/ي or ہ/ه); decide any such equivalence
-explicitly before comparing systems, and preserve the raw transcripts.
+explicitly before comparing systems, and preserve the raw transcripts. If a reference
+contains zero scoring units, its WER/CER rate is reported as `null` (undefined),
+while insertion counts remain visible; this prevents insertion-only samples from
+appearing as a perfect zero-error result.
 
 WER/CER are diagnostic only. Human review by native Pakistani Urdu speakers is
 required, especially for names, numbers, dialect, code-switching, and meaning.
