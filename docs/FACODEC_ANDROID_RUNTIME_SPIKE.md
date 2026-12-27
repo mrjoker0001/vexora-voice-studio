@@ -26,7 +26,7 @@ The official ONNX Runtime Java documentation describes session creation and insp
 
 - CI compilation and APK ABI inspection are not physical-device runtime proof.
 - No FACodec weights are included or downloaded by this POC.
-- The adapter-contract validator is now extracted into a pure Java class and covered by JUnit tests for all four roles, dynamic dimensions, fixed-axis enforcement, missing/extra inputs, type/rank mismatches, non-tensor nodes and output-count failures. CI runs these tests. Actual pinned graph metadata still must be checked on real model files.
+- The adapter-contract validator is now extracted into a pure Java class and covered by 10 JUnit test methods for all four roles, dynamic dimensions, fixed-axis enforcement on inputs and outputs, missing/extra inputs, type/rank mismatches, non-tensor nodes and output-count failures. CI runs these tests. Actual pinned graph metadata still must be checked on real model files.
 - No preprocessing, mel feature extraction, quantizer tensor handling, decoder inference, WAV output or source/reference alignment is implemented.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
 - Production app remains unchanged.
