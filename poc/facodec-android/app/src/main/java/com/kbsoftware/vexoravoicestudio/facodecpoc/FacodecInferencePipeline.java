@@ -73,26 +73,12 @@ final class FacodecInferencePipeline implements AutoCloseable {
     Conversion convert(float[] source16k, float[] reference16k) throws Exception {
         validateAudio(source16k, "source");
         validateAudio(reference16k, "reference");
-        FloatOutput sourceEncoded = runFloatOutput(encoder, "wav",
-                tensor(source16k, new long[]{1, 1, source16k.length}));
-        FloatOutput referenceEncoded = runFloatOutput(encoder, "wav",
-                tensor(reference16k, new long[]{1, 1, reference16k.length}));
-        int sourceFrames = checkedFrames(sourceEncoded.shape, "source encoder");
-        int referenceFrames = checkedFrames(referenceEncoded.shape, "reference encoder");
-        float[] sourceFeatures = sourceEncoded.values;
-        float[] referenceFeatures = referenceEncoded.values;
-        if (sourceFeatures.length != 256 * sourceFrames
-                || referenceFeatures.length != 256 * referenceFrames) {
-            throw new IllegalStateException("Encoder output size does not match its actual tensor shape.");
-        }
-
-        float[][] mel = FacodecProsodyMel.compute(source16k);
-        float[] alignedMel = alignMel(mel, sourceFrames);
-        long[] sourceVq = runLong(quantizer, namedInputs(
-                "enc_feats", tensor(sourceFeatures, new long[]{1, 256, sourceFrames}),
-                "mel_20", tensor(alignedMel, new long[]{1, 20, sourceFrames})));
-        float[] speaker = runFloat(timbre, namedInputs("enc_feats",
-                tensor(referenceFeatures, new long[]{1, 256, referenceFrames})));
+        SourceCodes sourceCodes = encodeAndQuantizeSource(source16k);
+        SpeakerEmbedding referenceSpeaker = extractReferenceSpeaker(reference16k);
+        int sourceFrames = sourceCodes.frames;
+        int referenceFrames = referenceSpeaker.frames;
+        long[] sourceVq = sourceCodes.codes;
+        float[] speaker = referenceSpeaker.embedding;
         if (sourceVq.length != 6L * sourceFrames || speaker.length != 256) {
             throw new IllegalStateException("Quantizer or timbre output dimensions are invalid.");
         }
@@ -104,6 +90,60 @@ final class FacodecInferencePipeline implements AutoCloseable {
             if (!Float.isFinite(sample)) throw new IllegalStateException("Decoder returned non-finite audio.");
         }
         return new Conversion(waveform, sourceFrames, referenceFrames);
+    }
+
+    private static final class SourceCodes {
+        final long[] codes;
+        final int frames;
+        SourceCodes(long[] codes, int frames) { this.codes = codes; this.frames = frames; }
+    }
+
+    private static final class SpeakerEmbedding {
+        final float[] embedding;
+        final int frames;
+        SpeakerEmbedding(float[] embedding, int frames) {
+            this.embedding = embedding;
+            this.frames = frames;
+        }
+    }
+
+    /**
+     * Keep source encoder features and mel tensors scoped to this stage. Returning
+     * only the compact VQ codes avoids retaining source and reference encoder
+     * feature arrays at the same time during conversion.
+     */
+    private SourceCodes encodeAndQuantizeSource(float[] source16k) throws Exception {
+        FloatOutput encoded = runFloatOutput(encoder, "wav",
+                tensor(source16k, new long[]{1, 1, source16k.length}));
+        int frames = checkedFrames(encoded.shape, "source encoder");
+        if (encoded.values.length != 256 * frames) {
+            throw new IllegalStateException("Source encoder output size does not match its actual tensor shape.");
+        }
+        float[][] mel = FacodecProsodyMel.compute(source16k);
+        float[] alignedMel = alignMel(mel, frames);
+        long[] codes = runLong(quantizer, namedInputs(
+                "enc_feats", tensor(encoded.values, new long[]{1, 256, frames}),
+                "mel_20", tensor(alignedMel, new long[]{1, 20, frames})));
+        if (codes.length != 6L * frames) {
+            throw new IllegalStateException("Source quantizer output dimensions are invalid.");
+        }
+        return new SourceCodes(codes, frames);
+    }
+
+    /** Extract only the reference speaker embedding; do not retain its encoder features. */
+    private SpeakerEmbedding extractReferenceSpeaker(float[] reference16k) throws Exception {
+        FloatOutput encoded = runFloatOutput(encoder, "wav",
+                tensor(reference16k, new long[]{1, 1, reference16k.length}));
+        int frames = checkedFrames(encoded.shape, "reference encoder");
+        if (encoded.values.length != 256 * frames) {
+            throw new IllegalStateException("Reference encoder output size does not match its actual tensor shape.");
+        }
+        float[] embedding = runFloat(timbre, namedInputs("enc_feats",
+                tensor(encoded.values, new long[]{1, 256, frames})));
+        if (embedding.length != 256) {
+            throw new IllegalStateException("Reference timbre embedding dimensions are invalid.");
+        }
+        return new SpeakerEmbedding(embedding, frames);
     }
 
     private static final class FloatOutput {
