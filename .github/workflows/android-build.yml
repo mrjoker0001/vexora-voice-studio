@@ -222,6 +222,8 @@ jobs:
     if: (github.event_name == 'workflow_dispatch' && inputs.inspect_facodec_models == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Run pinned FACodec model inspection')
     needs: facodec-model-inspection
     runs-on: ubuntu-latest
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
