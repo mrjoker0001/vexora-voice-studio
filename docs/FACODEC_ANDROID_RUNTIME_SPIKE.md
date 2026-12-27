@@ -41,12 +41,12 @@ The exported graphs use a symbolic batch dimension; validators permit that axis 
 
 The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The pinned four graphs now all create CPU sessions in Python ONNX Runtime 1.32.0. This is host-runtime evidence, not Android evidence; the Android AAR still needs a real emulator/device session test.
 
-The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. CI still needs to complete the Android emulator run; it is not physical-device runtime proof.
+The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles and its graph-contract unit tests pass in CI run #294. The exact-model emulator run is still pending; this is not physical-device runtime proof.
 
 ## Current limits
 
 - No Android session has yet been validated against the exact pinned Q8 graphs on the Galaxy A17.
-- No preprocessing, mel feature extraction, quantizer tensor handling, decoder inference, WAV output or source/reference alignment is implemented.
+- WAV import/resampling/export and production source/reference alignment are not implemented. The lab pipeline accepts pre-resampled 16 kHz float arrays and executes encoder, mel, quantizer, timbre and decoder stages; parity with upstream is still incomplete.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
 - No FACodec weights are committed to the repository or embedded in the production app.
 - Production app remains unchanged.
@@ -83,7 +83,7 @@ An Android instrumentation test now opens all four graphs through the Android Ja
 
 ## Java prosody-mel preprocessing port
 
-The Android POC now contains a pure-Java implementation of the upstream FACodec V2 prosody feature: 16 kHz mono float input, reflect padding of 412 samples per side, symmetric 800-sample Hann window, 1024-point real FFT, 200-sample hop, 80 HTK triangular mel filters with Slaney area normalization, magnitude spectrum, log floor at 1e-5, and the first 20 bins. The implementation is deliberately isolated and not yet wired into conversion.
+The Android POC now contains a pure-Java implementation of the upstream FACodec V2 prosody feature: 16 kHz mono float input, reflect padding of 412 samples per side, symmetric 800-sample Hann window, 1024-point real FFT, 200-sample hop, 80 HTK triangular mel filters with Slaney area normalization, magnitude spectrum, log floor at 1e-5, and the first 20 bins. This is wired into the isolated lab inference pipeline.
 
 JUnit tests compare deterministic output samples against a reference generated from the pinned upstream NumPy algorithm and verify silence-floor behavior. These tests are numerical preprocessing checks, not full graph parity. Remaining parity work includes testing several lengths and real reference fixtures, verifying exact resampling/loading behavior, and matching the resulting encoder/quantizer tensors against upstream.
 
@@ -95,3 +95,8 @@ JUnit tests compare deterministic output samples against a reference generated f
 The current Android instrumentation test synthesizes two deterministic 16 kHz tones and executes all four graph stages. It checks that the decoded output is non-empty, finite, and not digital silence. This proves only that the Android AAR can execute the graph pipeline for synthetic inputs if the test passes. It does not establish speech intelligibility, Urdu preservation, female voice quality, or real-device performance.
 
 The Java mel unit tests have passed in CI on the synthetic reference fixture. Exact parity across multiple lengths and actual audio fixtures remains required before production integration.
+
+
+## Latest corrected compile result
+
+CI run #294 (commit `33491edcab687213df5906e38f0fe9504927bc1a`) passed the main Android build/APK audit, FACodec Android POC compile, FACodec graph-contract unit tests, Urdu ASR POC, and WAV/APK audit tests. The previous model-inspection-triggered emulator run #292 checked out an earlier commit that still contained the tensor-map compile defects; its emulator job is not a valid test of the corrected pipeline. A fresh pinned-model inspection and emulator run is required against the corrected commit. No Android inference pass is claimed yet.
