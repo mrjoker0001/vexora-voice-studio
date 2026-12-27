@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Fetch and inspect the four pinned FACodec Q8 ONNX graphs.
+
+Downloads only the four allowlisted files from one immutable Hugging Face
+revision, hashes the downloaded bytes, inspects ONNX metadata with ONNX Runtime,
+and writes a completed model-pack manifest plus an inspection report.
+No audio is processed and no model inference is run.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+MODEL_ID = "OpenVoiceOS-Model-Exports/facodec"
+REVISION = "14d48bc77685c763692015f4518007d30eb4bcb1"
+MAX_FILE_BYTES = 80 * 1024 * 1024
+ASSETS = (
+    ("content_encoder", "facodec_encoder_q8.onnx"),
+    ("timbre_encoder", "facodec_timbre_q8.onnx"),
+    ("prosody_quantizer", "facodec_quantize_q8.onnx"),
+    ("waveform_decoder", "facodec_decoder_q8.onnx"),
+)
+CONTRACTS = {
+    "content_encoder": (
+        {"wav": ("FLOAT", (1, 1, -1))},
+        "FLOAT", (1, 256, -1),
+    ),
+    "timbre_encoder": (
+        {"enc_feats": ("FLOAT", (1, 256, -1))},
+        "FLOAT", (1, 256),
+    ),
+    "prosody_quantizer": (
+        {
+            "enc_feats": ("FLOAT", (1, 256, -1)),
+            "mel_20": ("FLOAT", (1, 20, -1)),
+        },
+        "INT64", (6, 1, -1),
+    ),
+    "waveform_decoder": (
+        {
+            "vq_ids": ("INT64", (6, 1, -1)),
+            "spk_embs": ("FLOAT", (1, 256)),
+        },
+        "FLOAT", (1, 1, -1),
+    ),
+}
+
+
+def _host_allowed(url: str) -> bool:
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or "").lower()
+    return parsed.scheme == "https" and (
+        host == "huggingface.co"
+        or host.endswith(".huggingface.co")
+        or host == "hf.co"
+        or host.endswith(".hf.co")
+    )
+
+
+def validate_graph(role: str, inputs: list[dict], outputs: list[dict]) -> None:
+    """Fail closed if real ONNX metadata differs from the documented contract."""
+    if role not in CONTRACTS:
+        raise ValueError(f"Unknown FACodec graph role: {role}")
+    expected_inputs, expected_output_type, expected_output_shape = CONTRACTS[role]
+    actual_inputs = {node["name"]: node for node in inputs}
+    if len(actual_inputs) != len(inputs) or set(actual_inputs) != set(expected_inputs):
+        raise ValueError(
+            f"{role}: expected inputs {sorted(expected_inputs)}, "
+            f"got {[node.get('name') for node in inputs]}"
+        )
+
+    def check_node(node: dict, expected_type: str, expected_shape: tuple, label: str) -> None:
+        if node.get("type") != expected_type:
+            raise ValueError(f"{role}: {label} type must be {expected_type}, got {node.get('type')}")
+        shape = node.get("shape")
+        if not isinstance(shape, list) or len(shape) != len(expected_shape):
+            raise ValueError(f"{role}: {label} rank mismatch")
+        for axis, (actual, expected) in enumerate(zip(shape, expected_shape)):
+            if expected != -1 and actual != expected:
+                raise ValueError(
+                    f"{role}: {label} dimension {axis} must be {expected}, got {actual}"
+                )
+            if expected == -1 and actual == 0:
+                raise ValueError(f"{role}: {label} dynamic dimension {axis} cannot be zero")
+
+    for name, (dtype, shape) in expected_inputs.items():
+        check_node(actual_inputs[name], dtype, shape, f"input {name}")
+    if len(outputs) != 1:
+        raise ValueError(f"{role}: expected exactly one output, got {len(outputs)}")
+    check_node(outputs[0], expected_output_type, expected_output_shape, "output")
+
+
+def _download(url: str, destination: Path) -> tuple[int, str]:
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "VEXORA-FACodec-Model-Audit/1.0"}
+    )
+    temporary = destination.with_name(destination.name + ".part")
+    digest = hashlib.sha256()
+    total = 0
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            final_url = response.geturl()
+            if not _host_allowed(final_url):
+                raise ValueError(f"Download redirected to an unapproved host: {final_url}")
+            length_header = response.headers.get("Content-Length")
+            if length_header:
+                declared = int(length_header)
+                if declared <= 0 or declared > MAX_FILE_BYTES:
+                    raise ValueError(f"Invalid or excessive model file size: {declared}")
+            with temporary.open("wb") as handle:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_FILE_BYTES:
+                        raise ValueError("Model file exceeds the 80 MiB safety limit")
+                    digest.update(chunk)
+                    handle.write(chunk)
+        if total <= 1024:
+            raise ValueError(f"Downloaded model file is unexpectedly small: {total} bytes")
+        if length_header and total != int(length_header):
+            raise ValueError(f"Content-Length mismatch: expected {length_header}, got {total}")
+        temporary.replace(destination)
+        return total, digest.hexdigest()
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def _node_metadata(node) -> dict:
+    value = node.type
+    if value == "tensor(float)":
+        dtype = "FLOAT"
+    elif value == "tensor(int64)":
+        dtype = "INT64"
+    else:
+        dtype = value
+    return {"name": node.name, "type": dtype, "shape": list(node.shape)}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=Path("facodec-pack"))
+    parser.add_argument(
+        "--template",
+        type=Path,
+        default=Path("examples/facodec-model-pack/manifest.template.json"),
+    )
+    parser.add_argument(
+        "--audit-tool", type=Path, default=Path("tools/vc_model_audit.py")
+    )
+    args = parser.parse_args()
+
+    try:
+        import onnxruntime as ort
+    except ImportError:
+        print("Install the pinned onnxruntime package before running this tool.", file=sys.stderr)
+        return 2
+
+    root = Path.cwd()
+    output_dir = args.output_dir.resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    template_path = (root / args.template).resolve()
+    audit_tool = (root / args.audit_tool).resolve()
+    manifest = json.loads(template_path.read_text(encoding="utf-8"))
+    if manifest.get("model_id") != MODEL_ID or manifest.get("revision") != REVISION:
+        raise SystemExit("Manifest template does not match the pinned FACodec source revision")
+
+    report = {
+        "model_id": MODEL_ID,
+        "revision": REVISION,
+        "onnxruntime_version": ort.__version__,
+        "graphs": [],
+        "note": "Graph metadata inspection only; no audio inference or device validation.",
+    }
+    asset_entries = []
+    for role, filename in ASSETS:
+        url = f"https://huggingface.co/{MODEL_ID}/resolve/{REVISION}/{filename}?download=true"
+        destination = output_dir / filename
+        size, sha256 = _download(url, destination)
+        session = ort.InferenceSession(str(destination), providers=["CPUExecutionProvider"])
+        inputs = [_node_metadata(node) for node in session.get_inputs()]
+        outputs = [_node_metadata(node) for node in session.get_outputs()]
+        validate_graph(role, inputs, outputs)
+        asset_entries.append({
+            "role": role,
+            "path": filename,
+            "bytes": size,
+            "sha256": sha256,
+        })
+        report["graphs"].append({
+            "role": role,
+            "filename": filename,
+            "bytes": size,
+            "sha256": sha256,
+            "inputs": inputs,
+            "outputs": outputs,
+            "contract": "PASS",
+        })
+        print(f"PASS {role}: {size} bytes sha256={sha256}")
+
+    manifest["assets"] = asset_entries
+    manifest_path = output_dir / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    report_path = output_dir / "graph-inspection-report.json"
+    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, str(audit_tool), str(manifest_path)],
+        cwd=root, check=False,
+    )
+    if result.returncode:
+        return result.returncode
+    print(f"Model pack and graph report written to: {output_dir}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
