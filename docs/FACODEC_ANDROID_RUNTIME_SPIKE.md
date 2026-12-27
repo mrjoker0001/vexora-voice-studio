@@ -125,7 +125,7 @@ The first WAV test run compiled successfully but one stereo fixture assertion ex
 
 ## Lab conversion screen wiring (27 Dec 2026)
 
-The isolated FACodec POC screen offers separate source-WAV and target-reference-WAV pickers, runs the local four-graph pipeline on a worker thread, and exports the resulting 16 kHz mono PCM16 WAV through Android's document picker. Each input is limited to 16 MiB and 60 seconds. It expects the four pinned graph files in the app's `getExternalFilesDir("facodec")` directory; the emulator workflow stages them there explicitly. This is a manual lab workflow, not production integration. The exact-graph Android emulator result is still pending, and no Urdu speech quality or A17 performance result exists.
+The isolated FACodec POC screen offers separate source-WAV and target-reference-WAV pickers, runs the local four-graph pipeline on a worker thread, and exports the resulting 16 kHz mono PCM16 WAV through Android's document picker. Each input is limited to 16 MiB and 60 seconds. It expects the four pinned graph files in the app-private internal `filesDir/facodec` directory. The emulator workflow now stages them through `run-as` into that private directory; this avoids Android 15 restrictions on shell writes to `/sdcard/Android/data`. This is a manual lab workflow, not production integration. The exact-graph Android emulator result is still pending, and no Urdu speech quality or A17 performance result exists.
 
 
 ### Multi-duration Java mel reference coverage (27 Dec 2026)
@@ -135,7 +135,7 @@ The Java mel tests now compare selected output bins and frames against independe
 
 ### Manual model import workflow hardening (27 Dec 2026)
 
-The FACodec lab's graph picker previously inspected a selected ONNX file in a temporary cache location and then deleted it. That meant a graph could pass inspection but would not be available to the conversion screen. The picker now copies a graph into the app-private `getExternalFilesDir("facodec")` directory only after the selected role's graph contract passes, verifies the copied byte count, and activates the file from a staged `.part` path. The conversion button remains disabled until all four expected graph files and both audio selections are present. This makes the manual lab flow usable without automatic downloads or network access. The latest change is queued for CI run #335; it is not yet build-verified.
+The FACodec lab's graph picker previously inspected a selected ONNX file in a temporary cache location and then deleted it. That meant a graph could pass inspection but would not be available to the conversion screen. The picker copies a graph into the app-private internal `filesDir/facodec` directory only after the selected role's graph contract passes, verifies the copied byte count, and activates the file from a staged `.part` path. The conversion button remains disabled until all four expected graph files and both audio selections are present. This makes the manual lab flow usable without automatic downloads or network access. The later internal-storage migration is included in commit `5d887c5`; its standard CI verification passed in run #348. The exact-model emulator check is separately running in run #349.
 
 
 ### Recoverable manual graph replacement (27 Dec 2026)
@@ -144,7 +144,7 @@ The graph-import activation path now uses a same-directory transaction helper. A
 
 CI run #337 initially failed because `MainActivity` referenced the transaction helper before that helper had been added to the POC source set. The helper was added in run #338; the FACodec POC compile, graph-contract tests, and ARM64 native-library audit passed. Run #339 added automated transaction tests for replacing an existing graph, restoring after an interrupted swap, removing a stale backup, and first-time activation; the complete FACodec POC job passed again. The main app build/APK audit, Urdu ASR POC and dataset/APK audit jobs also passed in run #339.
 
-The older exact-model API 35 emulator run #331 remains reported as in progress at the latest status check, with the connected instrumentation step still running. Its job-log endpoint currently returns a missing log blob, so no emulator pass or failure can be established. This does not block the successful compile and unit-test results above, but exact-graph Android inference remains unverified until that instrumentation job returns a final result. Galaxy A17 ARM64 testing and Pakistani Urdu speech-quality evaluation remain separate pending gates.
+The older exact-model API 35 emulator run #331 did not complete; it timed out after one instrumentation test completed. The fresh run #349 is now testing the pinned graphs after migrating model staging to app-private internal storage. Until that job returns a final result, exact-graph Android inference remains unverified. Galaxy A17 ARM64 testing and Pakistani Urdu speech-quality evaluation remain separate pending gates.
 
 
 ### Startup recovery and CI run #341 (27 Dec 2026)
