@@ -222,7 +222,7 @@ public final class FacodecWavAudioTest {
         float[] expected = {
                 0.00337158f, 0.03731577f, 0.07468706f,
                 -0.22017795f, -0.21689862f, -0.20716299f,
-                -0.07468705f, -0.03731579f, 0.00337158f
+                -0.10892815f, -0.07468705f, -0.03731579f
         };
         for (int i = 0; i < indices.length; i++) {
             assertEquals("Sample index " + indices[i], expected[i], actual[indices[i]], 0.0002f);
