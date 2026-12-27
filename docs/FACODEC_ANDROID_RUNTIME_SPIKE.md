@@ -24,6 +24,9 @@ The official ONNX Runtime Java documentation describes session creation and insp
 
 ## Current limits
 
+The first downloaded encoder graph declares a symbolic `batch` dimension instead of a static `1`. The Python and Android contract validators now permit symbolic batch axes only and continue enforcing all fixed channel, feature and codebook dimensions.
+
+
 - CI compilation and APK ABI inspection are not physical-device runtime proof.
 - No FACodec weights are included or downloaded by this POC.
 - The adapter-contract validator is now extracted into a pure Java class and covered by 9 JUnit test methods for all four roles, dynamic dimensions, fixed-axis enforcement on inputs and outputs, missing/extra inputs, type/rank mismatches, non-tensor nodes and output-count failures. CI runs these tests. Actual pinned graph metadata still must be checked on real model files.
