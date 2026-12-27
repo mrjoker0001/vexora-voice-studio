@@ -66,3 +66,7 @@ The acquisition is excluded from ordinary push CI. It can be run manually from G
 ## Safety and privacy
 
 Use an original fictional target voice or a voice whose owner has explicitly authorized synthetic reproduction and the intended use. This spike only inspects model files and does not clone or generate any voice.
+
+## ONNX Runtime CPU compatibility probe
+
+The opt-in model-inspection workflow also installs ONNX Runtime 1.32.0 and runs `tools/facodec_ort_session_probe.py` against all four pinned Q8 graphs. It records whether each graph can create a CPU inference session, plus any exact runtime error, in `runtime-session-probe.json`. This is session-creation only: it does not run inference and does not prove that the Android AAR or Galaxy A17 supports the same kernels.
