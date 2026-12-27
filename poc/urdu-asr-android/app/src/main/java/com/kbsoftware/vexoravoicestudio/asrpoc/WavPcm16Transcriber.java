@@ -76,6 +76,11 @@ public final class WavPcm16Transcriber {
             throw new IOException("Selected file is not a RIFF/WAVE file");
         }
 
+        long riffRemaining = uint32le(riffHeader, 4) - 4L;
+        if (riffRemaining < 8L) {
+            throw new IOException("Invalid RIFF size");
+        }
+
         int sampleRate = -1;
         int channels = -1;
         int bitsPerSample = -1;
@@ -84,10 +89,18 @@ public final class WavPcm16Transcriber {
         boolean foundData = false;
 
         while (!foundData) {
+            if (riffRemaining < 8L) {
+                throw new IOException("WAV RIFF boundary reached before audio data");
+            }
             byte[] chunkHeader = new byte[8];
             readFully(input, chunkHeader, 0, chunkHeader.length);
+            riffRemaining -= 8L;
             String chunkId = new String(chunkHeader, 0, 4, "US-ASCII");
             long chunkSize = uint32le(chunkHeader, 4);
+            long paddedChunkSize = chunkSize + (chunkSize & 1L);
+            if (paddedChunkSize > riffRemaining) {
+                throw new IOException("WAV chunk exceeds the declared RIFF boundary");
+            }
 
             if ("fmt ".equals(chunkId)) {
                 if (chunkSize < 16 || chunkSize > 65536) {
@@ -101,6 +114,7 @@ public final class WavPcm16Transcriber {
                 int blockAlign = uint16le(format, 12);
                 bitsPerSample = uint16le(format, 14);
                 skipFully(input, chunkSize - 16 + (chunkSize & 1L));
+                riffRemaining -= paddedChunkSize;
                 if (audioFormat != 1 || channels != 1 || bitsPerSample != 16
                         || blockAlign != 2 || sampleRate < 8000 || sampleRate > 96000) {
                     throw new IOException(
@@ -116,8 +130,10 @@ public final class WavPcm16Transcriber {
                 }
                 foundData = true;
                 totalFrames = feedPcm16(input, chunkSize, sampleRate, sink);
+                riffRemaining -= paddedChunkSize;
             } else {
-                skipFully(input, chunkSize + (chunkSize & 1L));
+                skipFully(input, paddedChunkSize);
+                riffRemaining -= paddedChunkSize;
             }
         }
 
