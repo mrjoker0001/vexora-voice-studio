@@ -23,10 +23,18 @@ public final class WavPcm16Transcriber {
     public static final class WavInfo {
         public final int sampleRate;
         public final long frames;
+        public final float rms;
+        public final float peak;
 
-        WavInfo(int sampleRate, long frames) {
+        WavInfo(int sampleRate, long frames, float rms, float peak) {
             this.sampleRate = sampleRate;
             this.frames = frames;
+            this.rms = rms;
+            this.peak = peak;
+        }
+
+        public boolean isEffectivelySilent() {
+            return peak < 0.001f && rms < 0.0001f;
         }
     }
 
@@ -85,7 +93,7 @@ public final class WavPcm16Transcriber {
         int channels = -1;
         int bitsPerSample = -1;
         int audioFormat = -1;
-        long totalFrames = 0L;
+        AudioStats audioStats = null;
         boolean foundData = false;
 
         while (!foundData) {
@@ -129,7 +137,7 @@ public final class WavPcm16Transcriber {
                     throw new IOException("WAV data chunk is empty or has a partial PCM16 sample");
                 }
                 foundData = true;
-                totalFrames = feedPcm16(input, chunkSize, sampleRate, sink);
+                audioStats = feedPcm16(input, chunkSize, sampleRate, sink);
                 riffRemaining -= paddedChunkSize;
             } else {
                 skipFully(input, paddedChunkSize);
@@ -137,10 +145,11 @@ public final class WavPcm16Transcriber {
             }
         }
 
-        if (totalFrames == 0L) {
+        if (audioStats == null || audioStats.frames == 0L) {
             throw new IOException("WAV contains no audio samples");
         }
-        return new WavInfo(sampleRate, totalFrames);
+        float rms = (float) Math.sqrt(audioStats.sumSquares / audioStats.frames);
+        return new WavInfo(sampleRate, audioStats.frames, rms, audioStats.peak);
     }
 
     public static String transcribe(InputStream input, OnlineRecognizer recognizer)
@@ -154,6 +163,10 @@ public final class WavPcm16Transcriber {
             WavInfo info = readPcm16Wav(input,
                     (samples, sampleRate) -> stream.acceptWaveform(samples, sampleRate));
 
+            if (info.isEffectivelySilent()) {
+                throw new IOException("Audio is silent or too quiet to transcribe reliably");
+            }
+
             // A short tail of silence gives the streaming decoder right context.
             stream.acceptWaveform(new float[info.sampleRate], info.sampleRate);
             stream.inputFinished();
@@ -166,10 +179,16 @@ public final class WavPcm16Transcriber {
         }
     }
 
-    private static long feedPcm16(InputStream input, long bytesRemaining,
-                                  int sampleRate, SampleSink sink) throws IOException {
+    private static final class AudioStats {
+        long frames;
+        double sumSquares;
+        float peak;
+    }
+
+    private static AudioStats feedPcm16(InputStream input, long bytesRemaining,
+                                        int sampleRate, SampleSink sink) throws IOException {
         byte[] bytes = new byte[FRAMES_PER_BLOCK * 2];
-        long frames = 0L;
+        AudioStats stats = new AudioStats();
         while (bytesRemaining > 0L) {
             int requested = (int) Math.min(bytes.length, bytesRemaining);
             readFully(input, bytes, 0, requested);
@@ -177,12 +196,15 @@ public final class WavPcm16Transcriber {
             for (int i = 0, j = 0; i < requested; i += 2, j++) {
                 int value = (bytes[i] & 0xff) | (bytes[i + 1] << 8);
                 samples[j] = (short) value / 32768.0f;
+                float magnitude = Math.abs(samples[j]);
+                stats.peak = Math.max(stats.peak, magnitude);
+                stats.sumSquares += (double) samples[j] * samples[j];
             }
             sink.accept(samples, sampleRate);
-            frames += samples.length;
+            stats.frames += samples.length;
             bytesRemaining -= requested;
         }
-        return frames;
+        return stats;
     }
 
     private static boolean ascii(byte[] bytes, int offset, String value) {
