@@ -32,6 +32,7 @@ adb -s emulator-5554 shell run-as com.kbsoftware.vexoravoicestudio.facodecpoc cp
 adb -s emulator-5554 shell run-as com.kbsoftware.vexoravoicestudio.facodecpoc cp /data/local/tmp/facodec_decoder_q8.onnx files/facodec/
 adb -s emulator-5554 shell rm -f /data/local/tmp/facodec_encoder_q8.onnx /data/local/tmp/facodec_timbre_q8.onnx /data/local/tmp/facodec_quantize_q8.onnx /data/local/tmp/facodec_decoder_q8.onnx
 
+adb logcat -G 16M || true
 adb logcat -c
 test_status=0
 timeout --signal=TERM --kill-after=30s 18m gradle --no-daemon -p poc/facodec-android connectedDebugAndroidTest || test_status=$?
