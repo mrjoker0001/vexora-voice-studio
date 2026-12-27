@@ -229,4 +229,55 @@ public final class FacodecWavAudioTest {
         }
     }
 
+
+    @Test
+    public void scipyPolyphaseCandidateMatches48000To16000Fixture() {
+        float[] input = new float[4800];
+        for (int i = 0; i < input.length; i++) {
+            double time = (double) i / 48000.0;
+            input[i] = (float) (0.16 * Math.sin(2.0 * Math.PI * 317.0 * time)
+                    + 0.07 * Math.sin(2.0 * Math.PI * 2400.0 * time));
+        }
+        float[] actual = FacodecWavAudio.resamplePolyphase(input, 48000, 16000);
+        int[] indices = {0, 1, 2, 400, 800, 1200, 1597, 1598, 1599};
+        float[] expected = {
+                0.008116397f, 0.075372614f, 0.106471837f, -0.072670035f,
+                -0.129498988f, -0.158098832f, -0.148904875f, -0.196257994f,
+                -0.212715596f
+        };
+        assertEquals(1600, actual.length);
+        for (int i = 0; i < indices.length; i++) {
+            assertEquals("48k->16k sample " + indices[i], expected[i],
+                    actual[indices[i]], 0.0002f);
+        }
+    }
+
+    @Test
+    public void scipyPolyphaseCandidateMatches16000To44100Fixture() {
+        float[] input = new float[1600];
+        for (int i = 0; i < input.length; i++) {
+            double time = (double) i / 16000.0;
+            input[i] = (float) (0.16 * Math.sin(2.0 * Math.PI * 317.0 * time)
+                    + 0.07 * Math.sin(2.0 * Math.PI * 2400.0 * time));
+        }
+        float[] actual = FacodecWavAudio.resamplePolyphase(input, 16000, 44100);
+        int[] indices = {0, 1, 2, 1102, 2205, 3307, 4407, 4408, 4409};
+        float[] expected = {
+                0.0f, 0.022498785f, 0.053698227f, -0.087845757f,
+                -0.129530102f, -0.170573890f, -0.213320702f,
+                -0.150760069f, -0.067329332f
+        };
+        assertEquals(4410, actual.length);
+        for (int i = 0; i < indices.length; i++) {
+            assertEquals("16k->44.1k sample " + indices[i], expected[i],
+                    actual[indices[i]], 0.0002f);
+        }
+    }
+
+    @Test
+    public void scipyPolyphaseCandidatePreservesSameRateSamples() {
+        float[] input = {0.0f, 0.25f, -0.5f, 0.75f, -1.0f};
+        assertArrayEquals(input, FacodecWavAudio.resamplePolyphase(input, 16000, 16000), 0.0f);
+    }
+
 }
