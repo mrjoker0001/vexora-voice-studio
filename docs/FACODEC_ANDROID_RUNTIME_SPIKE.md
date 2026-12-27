@@ -262,3 +262,13 @@ This reduces one avoidable allocation only; WAV import still buffers up to 16 Mi
 ### Outstanding emulator run status (27 Dec 2026)
 
 Exact-model Android API 35 x86_64 emulator run #398 (run ID `52134390255`) remains reported by GitHub as `in_progress`, despite the last update timestamp being `2026-12-27T16:02:49Z`. Its five supporting jobs completed successfully, but the emulator job has not produced retrievable job logs (GitHub returned BlobNotFound). The emulator result is therefore unresolved; do not report it as pass or fail. Later ordinary CI runs #399–#404 did not execute the emulator job.
+
+### FACodec temporary-output lifecycle and conversion-selection safeguards (27 Dec 2026)
+
+The conversion lab now writes output WAV data directly to a temporary file and exports it in bounded chunks. Temporary output cleanup is serialized after queued conversion/export work when an Activity is destroyed. Startup cleanup removes only FACodec temporary WAV files older than 24 hours, avoiding deletion of a recent artifact that a previous Activity instance may still be exporting. A newly successful conversion replaces the previous artifact; a failed conversion retains the prior valid export.
+
+The conversion action snapshots the selected source and reference document URIs before queuing work, then disables both selection controls until conversion succeeds or fails. This prevents the UI from changing the selected recordings while the worker is processing. It does not yet persist URI permissions across process restarts or prove conversion quality.
+
+CI Run #415 (commit `321a623c6667efcd3a7e7a2677d0349ba447ba63`) passed all four active jobs for the 24-hour stale-file cleanup. Run #416 (commit `a865b414ea80bc22dc530af7c30640a9ab407248`) passed all four active jobs, including the source/reference selection-lock change: main Android build/APK audit, FACodec Android POC build and unit tests, Urdu ASR POC tests, and dataset audit tests. The model-inspection and Android-emulator jobs were skipped in both ordinary push runs. These CI results do not establish Urdu speech quality, naturalness, ARM64 runtime behavior, or Galaxy A17 performance.
+
+The earlier exact-graph synthetic Android emulator inference in Run #391 succeeded on an API 35 x86_64 software emulator. That synthetic test is not a speech-quality benchmark and does not resolve the separate stale Run #398 emulator status. A fresh exact-model inspection and emulator run is required to re-check current source and pinned model assets.
