@@ -179,6 +179,8 @@ jobs:
 
       - name: Run FACodec graph contract unit tests
         run: gradle --no-daemon -p poc/facodec-android testDebugUnitTest
+      - name: Compile FACodec Android instrumentation tests
+        run: gradle --no-daemon -p poc/facodec-android compileDebugAndroidTestJavaWithJavac
 
       - name: Audit Android ONNX Runtime native libraries
         run: |
