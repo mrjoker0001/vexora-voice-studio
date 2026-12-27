@@ -26,7 +26,7 @@ The official ONNX Runtime Java documentation describes session creation and insp
 
 - CI compilation and APK ABI inspection are not physical-device runtime proof.
 - No FACodec weights are included or downloaded by this POC.
-- No graph contract is approved until each pinned graph is selected and its metadata is compared against the adapter's expected names, types and ranks.
+- The adapter-contract validator is now extracted into a pure Java class and covered by JUnit tests for all four roles, dynamic dimensions, fixed-axis enforcement, missing/extra inputs, type/rank mismatches, non-tensor nodes and output-count failures. CI runs these tests. Actual pinned graph metadata still must be checked on real model files.
 - No preprocessing, mel feature extraction, quantizer tensor handling, decoder inference, WAV output or source/reference alignment is implemented.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
 - Production app remains unchanged.
@@ -35,8 +35,8 @@ The official ONNX Runtime Java documentation describes session creation and insp
 
 1. Obtain the exact four Q8 graph files from the pinned immutable model revision; record exact bytes and SHA-256 only after downloading and independently hashing the files.
 2. Run the graph inspector against all four graphs and compare actual metadata to the adapter contract; reject mismatches.
-3. Add reproducible Java tests for the contract validator.
-4. Port the upstream preprocessing and compare intermediate tensors against a pinned upstream reference fixture before attempting conversion.
+3. Obtain actual pinned graph files and run the Android inspector against each one; reconcile any mismatch with the adapter before proceeding.
+4. Port upstream preprocessing and compare intermediate tensors against a pinned upstream reference fixture before attempting conversion.
 5. Implement one offline conversion pass only after graph and preprocessing parity pass.
 6. Measure memory, latency, thermal behavior and audio quality on the Galaxy A17; do not infer these from CI.
 
