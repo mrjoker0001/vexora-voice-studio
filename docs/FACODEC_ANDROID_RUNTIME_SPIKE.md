@@ -41,12 +41,12 @@ The exported graphs use a symbolic batch dimension; validators permit that axis 
 
 The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The pinned four graphs now all create CPU sessions in Python ONNX Runtime 1.32.0. This is host-runtime evidence, not Android evidence; the Android AAR still needs a real emulator/device session test.
 
-The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles, graph-contract tests pass, and the WAV adapter suite passes. The exact-model emulator workflow remains in progress; its result is not yet available and this is not physical-device runtime proof.
+The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles, graph-contract tests pass, and the WAV adapter suite passes. The exact-model emulator workflow has reached the connected instrumentation step after the Linux TCG boot fix; its result is not yet available and this is not physical-device runtime proof.
 
 ## Current limits
 
 - No Android session has yet been validated against the exact pinned Q8 graphs on the Galaxy A17.
-- WAV import/resampling/export is wired into the isolated lab screen, not the production app. It accepts PCM16 mono/stereo WAV, downmixes stereo, linearly resamples to 16 kHz, and exports mono PCM16 WAV. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work.
+- WAV import/resampling/export is wired into the isolated lab screen, not the production app. It accepts PCM16 mono/stereo WAV, downmixes stereo, uses a windowed-sinc low-pass resampler to 16 kHz, and exports mono PCM16 WAV. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work.
 - Source/reference alignment and upstream tensor parity remain incomplete. WAV import now uses a windowed-sinc low-pass resampler; its passband and alias-rejection unit tests are being verified in CI.
 - The inference pipeline independently enforces the 60-second/16 kHz input ceiling and rejects silent, non-finite or out-of-range samples, even if called outside the WAV adapter. Unit tests cover these guards. Decoder output is also restricted to a mono waveform no longer than 65 seconds, with tensor-shape tests.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
@@ -70,7 +70,7 @@ The acquisition is excluded from ordinary push CI. It can be run manually from G
 
 ## Safety and privacy
 
-Use an original fictional target voice or a voice whose owner has explicitly authorized synthetic reproduction and the intended use. This spike only inspects model files and does not clone or generate any voice.
+Use an original fictional target voice or a voice whose owner has explicitly authorized synthetic reproduction and the intended use. The lab now asks the operator to confirm rights to both source and target-reference recordings before conversion and warns against impersonation or misleading listeners. The synthetic-tone test and lab pipeline are technical feasibility work only; no real person's voice sample, Pakistani Urdu benchmark or production voice feature is included.
 
 ## ONNX Runtime CPU compatibility probe
 
@@ -95,7 +95,7 @@ JUnit tests compare deterministic output samples against a reference generated f
 
 `FacodecInferencePipeline.java` is a lab-only implementation of the upstream five-stage recipe. It creates the four ONNX sessions from a local model directory, runs the encoder separately for source and reference, derives the source frame count from the actual encoder output tensor shape (never from a guessed hop formula), computes the source's 20-bin mel features, trims or silence-pads mel to the encoder frame count, quantizes source features, extracts the reference timbre embedding, and decodes the waveform.
 
-The current Android instrumentation test synthesizes two deterministic 16 kHz tones and executes all four graph stages. It checks that the decoded output is non-empty, finite, and not digital silence. This proves only that the Android AAR can execute the graph pipeline for synthetic inputs if the test passes. It does not establish speech intelligibility, Urdu preservation, female voice quality, or real-device performance.
+The current Android instrumentation test synthesizes deterministic 16 kHz source and reference tones with different durations and executes all four graph stages. It checks that their encoder frame counts differ, then checks that decoded output is non-empty, finite, and not digital silence. It checks that the decoded output is non-empty, finite, and not digital silence. This proves only that the Android AAR can execute the graph pipeline for synthetic inputs if the test passes. It does not establish speech intelligibility, Urdu preservation, female voice quality, or real-device performance.
 
 The Java mel unit tests have passed in CI on the synthetic reference fixture. Exact parity across multiple lengths and actual audio fixtures remains required before production integration.
 
