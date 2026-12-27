@@ -17,3 +17,7 @@ Before running `tools/vc_model_audit.py`, download only from the pinned revision
 The template intentionally does not pass the file-integrity audit as-is. No model weights are included in this repository. Device validation remains `not_tested`; the release gate must not be bypassed.
 
 The Q8 graphs are a feasibility candidate, not a quality selection. Compare FP32 and Q8 on a consented Urdu evaluation set before deciding which precision, if any, is suitable.
+
+## Android runtime caution
+
+The Q8 graph export must pass an actual runtime-kernel check before it can be used on Android. A first CPU ONNX Runtime session attempt in CI reported `NOT_IMPLEMENTED` for a `ConvInteger(10)` node. The metadata-only inspector can verify graph structure and hashes, but it does not prove executable compatibility. Keep this as a blocking gate; do not ship the Q8 graphs based only on metadata inspection.
