@@ -22,6 +22,31 @@ public final class FacodecWavAudioTest {
     }
 
     @Test
+    public void bandLimitedResamplerPreservesSpeechBandTone() {
+        float[] input = tone(44100, 1000.0, 44100);
+        float[] output = FacodecWavAudio.resampleSinc(input, 44100, 16000);
+        assertEquals(16000, output.length);
+        assertTrue(rms(output) > 0.30);
+    }
+
+    @Test
+    public void bandLimitedResamplerSuppressesAboveNyquistTone() {
+        float[] input = tone(44100, 12000.0, 44100);
+        float[] output = FacodecWavAudio.resampleSinc(input, 44100, 16000);
+        assertTrue("Aliased high-frequency energy should be strongly attenuated: " + rms(output),
+                rms(output) < 0.015);
+    }
+
+    @Test
+    public void sameRateResamplingReturnsIndependentCopy() {
+        float[] input = tone(16000, 440.0, 1600);
+        float[] output = FacodecWavAudio.resampleSinc(input, 16000, 16000);
+        assertEquals(input.length, output.length);
+        assertTrue(input != output);
+        assertEquals(input[100], output[100], 0.0f);
+    }
+
+    @Test
     public void downmixesStereoBeforeResampling() throws Exception {
         byte[] wav = stereoWav(new short[]{12000, -12000, 6000, -6000}, 16000);
         FacodecWavAudio.Audio decoded = FacodecWavAudio.decode(wav);
@@ -82,6 +107,20 @@ public final class FacodecWavAudioTest {
         byte[] wav = FacodecWavAudio.encodePcm16Mono(new float[]{0.1f, 0.2f}, 16000);
         wav[40] = 100;
         FacodecWavAudio.decode(wav);
+    }
+
+    private static float[] tone(int rate, double frequency, int count) {
+        float[] values = new float[count];
+        for (int i = 0; i < count; i++) {
+            values[i] = (float) (0.5 * Math.sin(2.0 * Math.PI * frequency * i / rate));
+        }
+        return values;
+    }
+
+    private static double rms(float[] values) {
+        double energy = 0.0;
+        for (float value : values) energy += value * value;
+        return Math.sqrt(energy / values.length);
     }
 
     private static float maxAbs(float[] values) {
