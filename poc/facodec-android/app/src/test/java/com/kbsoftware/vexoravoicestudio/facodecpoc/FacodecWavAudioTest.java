@@ -52,6 +52,16 @@ public final class FacodecWavAudioTest {
     }
 
     @Test
+    public void resampledLengthMatchesUpstreamPythonTiesToEvenRounding() {
+        float[] tieDown = new float[9603]; // 9603 * 16000 / 96000 = 1600.5 -> Python round = 1600
+        float[] tieUp = new float[9609];   // 9609 * 16000 / 96000 = 1601.5 -> Python round = 1602
+        assertEquals(1600, FacodecWavAudio.resampleSinc(tieDown, 96000, 16000).length);
+        assertEquals(1602, FacodecWavAudio.resampleSinc(tieUp, 96000, 16000).length);
+        assertEquals(1600, FacodecWavAudio.resampleLinear(tieDown, 96000, 16000).length);
+        assertEquals(1602, FacodecWavAudio.resampleLinear(tieUp, 96000, 16000).length);
+    }
+
+    @Test
     public void bandLimitedResamplerPreservesSpeechBandTone() {
         float[] input = tone(44100, 1000.0, 44100);
         float[] output = FacodecWavAudio.resampleSinc(input, 44100, 16000);
