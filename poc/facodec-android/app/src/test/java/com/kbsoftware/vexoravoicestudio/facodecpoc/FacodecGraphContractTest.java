@@ -55,12 +55,27 @@ public class FacodecGraphContractTest {
     }
 
     @Test
-    public void rejectsUnknownDimensionForFixedContractAxis() {
-        String issue = FacodecGraphContract.validate(FacodecGraphContract.ENCODER,
+    public void acceptsSymbolicBatchAxesFromExportedGraphs() {
+        assertNull(FacodecGraphContract.validate(FacodecGraphContract.ENCODER,
                 nodes(tensor("wav", "FLOAT", -1, 1, -1)),
+                nodes(tensor("encoded", "FLOAT", -1, 256, -1))));
+        assertNull(FacodecGraphContract.validate(FacodecGraphContract.QUANTIZER,
+                nodes(tensor("enc_feats", "FLOAT", -1, 256, -1),
+                        tensor("mel_20", "FLOAT", -1, 20, -1)),
+                nodes(tensor("codes", "INT64", 6, -1, -1))));
+        assertNull(FacodecGraphContract.validate(FacodecGraphContract.DECODER,
+                nodes(tensor("vq_ids", "INT64", 6, -1, -1),
+                        tensor("spk_embs", "FLOAT", -1, 256)),
+                nodes(tensor("waveform", "FLOAT", -1, 1, -1))));
+    }
+
+    @Test
+    public void rejectsUnknownDimensionForNonBatchContractAxis() {
+        String issue = FacodecGraphContract.validate(FacodecGraphContract.ENCODER,
+                nodes(tensor("wav", "FLOAT", -1, -1, -1)),
                 nodes(tensor("encoded", "FLOAT", 1, 256, -1)));
         assertNotNull(issue);
-        assertTrue(issue.contains("dimension 0"));
+        assertTrue(issue.contains("dimension 1"));
     }
 
     @Test
