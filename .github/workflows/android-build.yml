@@ -141,3 +141,69 @@ jobs:
                   print(name)
               print("Native library count:", len(native))
           PY
+
+  facodec-android-poc:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android 35 SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compile isolated FACodec ONNX Runtime Android POC
+        run: gradle --no-daemon -p poc/facodec-android assembleDebug
+
+      - name: Verify FACodec POC APK exists
+        run: test -s poc/facodec-android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Audit Android ONNX Runtime native libraries
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+
+          apk = "poc/facodec-android/app/build/outputs/apk/debug/app-debug.apk"
+          with zipfile.ZipFile(apk) as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt APK entry: {bad}")
+              native = sorted(
+                  name for name in archive.namelist()
+                  if name.startswith("lib/") and name.endswith(".so")
+              )
+              abis = sorted({
+                  PurePosixPath(name).parts[1]
+                  for name in native
+                  if len(PurePosixPath(name).parts) >= 3
+              })
+              if "arm64-v8a" not in abis:
+                  raise SystemExit("Target-device ABI arm64-v8a is missing")
+              arm64_names = {
+                  PurePosixPath(name).name
+                  for name in native
+                  if PurePosixPath(name).parts[1] == "arm64-v8a"
+              }
+              required = {"libonnxruntime.so", "libonnxruntime4j_jni.so"}
+              missing = sorted(required - arm64_names)
+              if missing:
+                  raise SystemExit("Missing arm64-v8a ONNX Runtime libraries: " + ", ".join(missing))
+              print("Native library ABIs:", ", ".join(abis))
+              print("Required arm64-v8a ONNX Runtime libraries: PASS")
+              for name in native:
+                  print(name)
+          PY
