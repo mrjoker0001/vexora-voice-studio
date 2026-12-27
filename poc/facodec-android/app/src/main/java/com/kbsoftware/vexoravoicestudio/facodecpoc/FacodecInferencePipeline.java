@@ -17,6 +17,8 @@ import java.util.Map;
  * This class does not record, upload, download, or persist audio.
  */
 final class FacodecInferencePipeline implements AutoCloseable {
+    static final int SAMPLE_RATE = 16000;
+    static final int MAX_AUDIO_SAMPLES = SAMPLE_RATE * 60;
     private final OrtEnvironment environment;
     private final OrtSession encoder;
     private final OrtSession timbre;
@@ -201,14 +203,26 @@ final class FacodecInferencePipeline implements AutoCloseable {
         return aligned;
     }
 
-    private static void validateAudio(float[] audio, String label) {
-        if (audio == null || audio.length < 1600) {
+    static void validateAudio(float[] audio, String label) {
+        if (audio == null || audio.length < SAMPLE_RATE / 10) {
             throw new IllegalArgumentException(label + " audio must contain at least 0.1 seconds at 16 kHz.");
         }
+        if (audio.length > MAX_AUDIO_SAMPLES) {
+            throw new IllegalArgumentException(label + " audio exceeds the 60-second inference limit.");
+        }
+        double energy = 0.0;
+        float peak = 0.0f;
         for (float sample : audio) {
             if (!Float.isFinite(sample) || Math.abs(sample) > 1.5f) {
                 throw new IllegalArgumentException(label + " audio contains invalid or out-of-range samples.");
             }
+            float magnitude = Math.abs(sample);
+            if (magnitude > peak) peak = magnitude;
+            energy += (double) sample * sample;
+        }
+        double rms = Math.sqrt(energy / audio.length);
+        if (peak < 1.0e-4f || rms < 1.0e-5) {
+            throw new IllegalArgumentException(label + " audio is silent or too quiet for conversion.");
         }
     }
 
