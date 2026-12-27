@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
     private Button exportButton;
     private Uri sourceUri;
     private Uri referenceUri;
-    private byte[] convertedWav;
+    private File convertedWavFile;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -209,7 +209,7 @@ public final class MainActivity extends Activity {
             try {
                 ConversionArtifact artifact = createConversionArtifact(
                         getContentResolver(), new File(getFilesDir(), "facodec"), sourceUri, referenceUri);
-                convertedWav = artifact.wav;
+                convertedWavFile = artifact.wavFile;
                 runOnUiThread(() -> {
                     status.setText(artifact.report);
                     exportButton.setEnabled(true);
@@ -248,7 +248,15 @@ public final class MainActivity extends Activity {
         }
         source = null;
         reference = null;
-        byte[] wav = FacodecWavAudio.encodePcm16Mono(result.waveform, 16000);
+        File wavFile = File.createTempFile("vexora-facodec-", ".wav", modelDirectory);
+        boolean complete = false;
+        try (FileOutputStream output = new FileOutputStream(wavFile)) {
+            FacodecWavAudio.writePcm16Mono(output, result.waveform, 16000);
+            output.getFD().sync();
+            complete = true;
+        } finally {
+            if (!complete) wavFile.delete();
+        }
         String report = "CONVERSION: COMPLETE (lab POC)\\n"
                 + "Source: " + sourceRate + " Hz, " + sourceChannels + " channel(s)\\n"
                 + "Reference: " + referenceRate + " Hz, " + referenceChannels + " channel(s)\\n"
@@ -257,26 +265,29 @@ public final class MainActivity extends Activity {
                 + "Output samples: " + result.waveform.length + "\\n"
                 + "Output: mono PCM16 WAV at 16 kHz\\n"
                 + "Synthetic model test only; Urdu speech quality and naturalness are not validated.";
-        return new ConversionArtifact(wav, report);
+        return new ConversionArtifact(wavFile, report);
     }
 
     private static final class ConversionArtifact {
-        final byte[] wav;
+        final File wavFile;
         final String report;
-        ConversionArtifact(byte[] wav, String report) {
-            this.wav = wav;
+        ConversionArtifact(File wavFile, String report) {
+            this.wavFile = wavFile;
             this.report = report;
         }
     }
 
     private void saveConvertedWav(Uri destination) {
-        if (convertedWav == null || destination == null) return;
+        if (convertedWavFile == null || !convertedWavFile.isFile() || destination == null) return;
         exportButton.setEnabled(false);
         worker.execute(() -> {
             String report;
-            try (OutputStream output = getContentResolver().openOutputStream(destination, "w")) {
+            try (InputStream input = new java.io.FileInputStream(convertedWavFile);
+                 OutputStream output = getContentResolver().openOutputStream(destination, "w")) {
                 if (output == null) throw new IllegalStateException("Could not open output document.");
-                output.write(convertedWav);
+                byte[] buffer = new byte[32 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
                 output.flush();
                 report = "Converted WAV saved successfully.";
             } catch (Throwable error) {
@@ -286,7 +297,7 @@ public final class MainActivity extends Activity {
             final String message = report;
             runOnUiThread(() -> {
                 status.setText(message);
-                exportButton.setEnabled(convertedWav != null);
+                exportButton.setEnabled(convertedWavFile != null && convertedWavFile.isFile());
             });
         });
     }
