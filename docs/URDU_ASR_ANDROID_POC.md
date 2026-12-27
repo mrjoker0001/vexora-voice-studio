@@ -226,12 +226,22 @@ stereo/8-bit/non-WAV input, truncated and odd-sized PCM data, plus a 9,000-frame
 fixture that verifies bounded 8,192 + 808 frame delivery rather than a
 whole-recording buffer.
 
-A further RIFF-boundary hardening change is now in the parser: every chunk is
+RIFF-boundary hardening is now implemented and verified: every chunk is
 checked against the RIFF-declared payload length before it is skipped or read.
-A regression test rejects a chunk that exceeds the declared RIFF boundary.
-That change is pending CI run #196 and must not be treated as passed until the
-run completes successfully.
+The regression test rejects a chunk that exceeds the declared RIFF boundary.
+The WAV parser tests also cover valid PCM16 input, padded unknown chunks,
+unsupported stereo/8-bit/non-WAV input, truncated and odd-sized PCM data, and
+bounded 8,192 + 808 frame delivery for a 9,000-frame fixture.
 
-These CI results establish source compilation and deterministic parser tests
-only. They do not establish model download, JNI initialization, Urdu recognition
-accuracy, or Galaxy A17 runtime performance.
+GitHub Actions runs #196, #197, #198 and #199 all completed successfully.
+Each run passed the main Android build, dataset/APK audit tests, and isolated
+Urdu ASR POC job. Run #197 includes the RIFF-boundary regression test; run
+#199 includes the JNI-load safety gate. The Activity enables transcription
+only when the JNI Java class initializes successfully and the installed model
+passes its local integrity verification.
+
+These CI results establish source compilation, deterministic parser tests,
+and packaging/static checks only. They do not establish model download on a
+phone, successful JNI initialization on the Galaxy A17, Urdu recognition
+accuracy, or acceptable device CPU/RAM/thermal performance. Those remain
+physical-device acceptance gates.
