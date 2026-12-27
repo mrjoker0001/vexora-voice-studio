@@ -5,6 +5,8 @@ import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 import java.io.File;
+import java.io.FileInputStream;
+import java.security.MessageDigest;
 import java.nio.FloatBuffer;
 import java.nio.LongBuffer;
 import java.util.Collections;
@@ -41,10 +43,10 @@ final class FacodecInferencePipeline implements AutoCloseable {
         if (modelDirectory == null || !modelDirectory.isDirectory()) {
             throw new IllegalArgumentException("FACodec model directory is unavailable.");
         }
-        File enc = required(modelDirectory, "facodec_encoder_q8.onnx");
-        File tim = required(modelDirectory, "facodec_timbre_q8.onnx");
-        File quant = required(modelDirectory, "facodec_quantize_q8.onnx");
-        File dec = required(modelDirectory, "facodec_decoder_q8.onnx");
+        File enc = required(modelDirectory, "facodec_encoder_q8.onnx", 0);
+        File tim = required(modelDirectory, "facodec_timbre_q8.onnx", 1);
+        File quant = required(modelDirectory, "facodec_quantize_q8.onnx", 2);
+        File dec = required(modelDirectory, "facodec_decoder_q8.onnx", 3);
         environment = OrtEnvironment.getEnvironment();
         OrtSession.SessionOptions options = new OrtSession.SessionOptions();
         options.setIntraOpNumThreads(1);
@@ -245,10 +247,33 @@ final class FacodecInferencePipeline implements AutoCloseable {
         }
     }
 
-    private static File required(File directory, String name) {
+    private static final long[] PINNED_SIZES = {
+            4979562L, 12659511L, 13061686L, 38604746L
+    };
+    private static final String[] PINNED_SHA256 = {
+            "db6c42b9d5e0ad10353ba5a193d7794ba6dfe039c958571ede56c1eb2777a658",
+            "7102d36a9621de25a52a46c9b3ec1e7c731429d7140d7de22de8e57d0dcef73f",
+            "0db5c5243d08285f4609e623df202936a4bfab04bf1b338ba275b6e49132f8b2",
+            "75316291882b9d14653ffc6da4c3f85ad724fe8a71f40f8096b039cdd09bda69"
+    };
+
+    private static File required(File directory, String name, int role) throws Exception {
         File file = new File(directory, name);
-        if (!file.isFile() || file.length() < 1024) {
-            throw new IllegalArgumentException("Missing or invalid model graph: " + name);
+        if (!file.isFile() || file.length() != PINNED_SIZES[role]) {
+            throw new IllegalArgumentException("Missing or wrong-sized pinned model graph: " + name);
+        }
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (FileInputStream input = new FileInputStream(file)) {
+            byte[] buffer = new byte[1024 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+        }
+        StringBuilder hex = new StringBuilder(64);
+        for (byte value : digest.digest()) {
+            hex.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+        }
+        if (!PINNED_SHA256[role].equals(hex.toString())) {
+            throw new IllegalArgumentException("Pinned model SHA-256 mismatch: " + name);
         }
         return file;
     }
