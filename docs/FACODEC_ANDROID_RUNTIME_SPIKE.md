@@ -39,6 +39,12 @@ The official ONNX Runtime Java documentation describes session creation and insp
 4. Implement one offline source-plus-reference conversion pass only after graph and preprocessing parity pass.
 5. Validate output WAV integrity and listening quality, then measure memory, latency, thermal behavior and battery impact on the Galaxy A17; do not infer device results from CI.
 
+## Opt-in exact-model inspection
+
+The repository now includes `tools/facodec_model_fetch.py`. It downloads only the four allowlisted Q8 ONNX files from the immutable revision above, checks the final HTTPS download host, enforces an 80 MiB per-file limit, computes SHA-256 from the downloaded bytes, inspects actual graph metadata with CPU ONNX Runtime, and fills a local model-pack manifest. It runs the existing local model-pack integrity audit afterward.
+
+The acquisition is deliberately **not** part of normal push CI. To run it, open GitHub Actions → Android Build → Run workflow, enable `inspect_facodec_models`, and start the workflow. The opt-in job uploads the model pack and graph report as a short-lived seven-day artifact; it does not commit model weights. The inspection executes no audio inference and is not Android-device validation.
+
 ## Safety and privacy
 
 Use an original fictional target voice or a voice whose owner has explicitly authorized synthetic reproduction and the intended use. This spike only inspects model files and does not clone or generate any voice.
