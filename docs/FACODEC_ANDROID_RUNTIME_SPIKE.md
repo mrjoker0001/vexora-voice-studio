@@ -104,6 +104,10 @@ The Java mel unit tests have passed in CI on the synthetic reference fixture. Ex
 
 CI run #294 (commit `33491edcab687213df5906e38f0fe9504927bc1a`) passed the main Android build/APK audit, FACodec Android POC compile, FACodec graph-contract unit tests, Urdu ASR POC, and WAV/APK audit tests. The previous model-inspection-triggered emulator run #292 checked out an earlier commit that still contained the tensor-map compile defects; its emulator job is not a valid test of the corrected pipeline. A fresh pinned-model inspection and emulator run is required against the corrected commit. No Android inference pass is claimed yet.
 
+### Emulator app-storage setup correction (27 Dec 2026)
+
+The TCG-enabled emulator now boots successfully. The first booted run then failed before instrumentation because the workflow attempted to create the app-specific external-storage path before installing the target app; Android had not created the parent directory. The workflow now runs the FACodec POC installDebug task first, then creates the model directory and pushes the four pinned graphs before connectedDebugAndroidTest. This is a CI setup-order correction, not an inference result. A fresh exact-model emulator run is required.
+
 ### Emulator boot retry hardening (27 Dec 2026)
 
 The first pinned Android emulator attempt did not reach Android boot: ADB repeatedly reported that `emulator-5554` was absent and the runner timed out before instrumentation began. Log inspection identified the actual cause: the Linux runner has no hardware CPU acceleration, and the current emulator refuses to start with `-accel off` unless `ANDROID_I_WANT_MY_TCG=yes` explicitly enables TCG software emulation. The workflow now sets that environment variable at the emulator-job level, retains 2 CPU cores, 2048 MiB RAM, a 1200-second boot timeout, headless SwiftShader, and disabled animations/camera. This is a test-infrastructure correction, not an inference result. No Android inference pass is claimed until instrumentation completes.
