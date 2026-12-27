@@ -219,7 +219,9 @@ public final class MainActivity extends Activity {
                             + "\nProcess PSS before init: %s"
                             + "\nProcess PSS after init: %s"
                             + "\nProcess PSS after inference: %s"
-                            + "\nThermal before init: %s"\n                            + "\nThermal after init: %s"\n                            + "\nThermal after inference: %s"
+                            + "\nThermal before init: %s"
+                            + "\nThermal after init: %s"
+                            + "\nThermal after inference: %s"
                             + "\n(RTF below 1.0 means faster than playback)",
                     result.audioDurationMs / 1000.0, recognizerInitMs,
                     result.processingDurationMs, result.realTimeFactor,
