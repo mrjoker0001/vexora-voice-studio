@@ -178,11 +178,6 @@ final class FacodecInferencePipeline implements AutoCloseable {
         return OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), LongBuffer.wrap(data), shape);
     }
 
-    private static Map<String, OnnxTensor> mapOf(OnnxTensor... pairs) {
-        // Arguments are supplied as alternating name/tensor pairs through explicit helper below.
-        throw new UnsupportedOperationException("Use namedInputs helper.");
-    }
-
     private static Map<String, OnnxTensor> namedInputs(Object... pairs) {
         Map<String, OnnxTensor> map = new LinkedHashMap<>();
         for (int i = 0; i < pairs.length; i += 2) map.put((String) pairs[i], (OnnxTensor) pairs[i + 1]);
