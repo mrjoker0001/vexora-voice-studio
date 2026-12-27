@@ -80,3 +80,9 @@ The opt-in workflow now includes a separate ONNX Runtime 1.32.0 CPU session-crea
 The opt-in run #277 successfully created CPU inference sessions for all four exact pinned Q8 graphs using Python ONNX Runtime 1.32.0. This resolves the earlier host CPU session-creation failure for this version. It does not execute graph inference, and does not prove the Android AAR or MediaTek device path.
 
 An Android instrumentation test now opens all four graphs through the Android Java AAR, verifies input names and the same strict graph contracts, and is wired to an API 35 x86_64 emulator workflow. Emulator success will still not substitute for ARM64 Galaxy A17 validation.
+
+## Java prosody-mel preprocessing port
+
+The Android POC now contains a pure-Java implementation of the upstream FACodec V2 prosody feature: 16 kHz mono float input, reflect padding of 412 samples per side, symmetric 800-sample Hann window, 1024-point real FFT, 200-sample hop, 80 HTK triangular mel filters with Slaney area normalization, magnitude spectrum, log floor at 1e-5, and the first 20 bins. The implementation is deliberately isolated and not yet wired into conversion.
+
+JUnit tests compare deterministic output samples against a reference generated from the pinned upstream NumPy algorithm and verify silence-floor behavior. These tests are numerical preprocessing checks, not full graph parity. Remaining parity work includes testing several lengths and real reference fixtures, verifying exact resampling/loading behavior, and matching the resulting encoder/quantizer tensors against upstream.
