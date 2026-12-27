@@ -186,3 +186,12 @@ The Android instrumentation tests now emit stage markers for each graph session 
 ### Bounded emulator diagnostics (27 Dec 2026)
 
 The connected Android instrumentation step now has an 18-minute inner timeout inside the 35-minute emulator job. Before the test it clears logcat; after completion or timeout it prints the `VEXORA_FACODEC_TEST` stage markers. This preserves diagnostic evidence even if ONNX inference stalls under software CPU emulation. A timeout is reported as an inconclusive runtime test, not as proof that the model graphs are invalid.
+
+
+### First successful Android emulator inference (27 Dec 2026)
+
+Run #363 (commit `f135339655c2a2724585b022a98ae8a20e38cfaa`) executed both FACodec Android instrumentation tests on an API 35 x86_64 software emulator. The exact four pinned Q8 graphs each opened successfully through ONNX Runtime Android 1.32.0. The synthetic end-to-end test then created all four sessions and completed source encoding, reference encoding, source prosody/quantization, target timbre extraction and decoding. The instrumentation log reported 4,000 output samples, 20 source frames and 28 reference frames; Gradle reported `BUILD SUCCESSFUL` and both instrumentation tests completed with zero test failures.
+
+The workflow job was nevertheless marked failed after the test because the emulator action executed each script line in a separate shell, so the saved `test_status` variable was unavailable to the later `exit` command (shell error: `exit: Illegal number`). This is a CI result-propagation defect after successful inference, not an ONNX graph or inference failure. Commit `52067b97367b693108e104b68d7f1e8d0ab4c280` changes the status capture and log printing into one shell command; run #364 is the verification run.
+
+Scope remains limited: synthetic tones are not speech. This does not prove Urdu intelligibility, word preservation, natural female timbre, voice similarity, or Galaxy A17 performance. The emulator run took several minutes for the very short synthetic conversion, so performance and memory profiling on a real ARM64 phone are high-priority gates before production integration. The production app remains unchanged and no intermediate APK is requested for installation.
