@@ -245,3 +245,23 @@ and packaging/static checks only. They do not establish model download on a
 phone, successful JNI initialization on the Galaxy A17, Urdu recognition
 accuracy, or acceptable device CPU/RAM/thermal performance. Those remain
 physical-device acceptance gates.
+
+## Signal-level validation and latest CI gates (2026-12-27)
+
+The WAV adapter now accumulates peak amplitude and RMS while streaming PCM16
+blocks to the recognizer. It rejects effectively silent / near-silent audio
+before adding the decoder's silence tail, so an empty or extremely quiet file
+is not presented as a valid transcript. The original recording remains
+untouched; the statistics are computed from the samples already being read.
+
+The unit suite now includes digital-silence and audible-signal fixtures to
+verify the measured RMS/peak values and the silence gate. GitHub Actions runs
+#200, #201 and #202 all completed successfully across the main app build,
+dataset/APK audit tests, and isolated Urdu ASR POC. Run #202 includes the
+signal-level implementation and its new unit test; its testDebugUnitTest
+task completed successfully.
+
+These results are automated build and parser/unit-test evidence. The ASR
+model has not yet been downloaded and exercised on the Galaxy A17, so no
+device-level transcription accuracy, latency, memory, thermal or battery
+claim is made. The production app remains separate from this isolated POC.
