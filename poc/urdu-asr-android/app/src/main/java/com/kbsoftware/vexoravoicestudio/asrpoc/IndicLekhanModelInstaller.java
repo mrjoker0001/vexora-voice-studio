@@ -63,8 +63,10 @@ public final class IndicLekhanModelInstaller {
         File staging = new File(root, "indic-lekhan-staging");
         File target = new File(root, "indic-lekhan-640ms");
         File backup = new File(root, "indic-lekhan-backup");
+
+        // Recover a previous process death before clearing temporary download data.
+        ModelPackTransaction.recoverInterruptedSwap(target, backup);
         deleteRecursively(staging);
-        deleteRecursively(backup);
         if (!staging.mkdirs()) {
             throw new IOException("Cannot create staging directory");
         }
@@ -82,18 +84,8 @@ public final class IndicLekhanModelInstaller {
                 downloadAndVerify(asset, output);
             }
 
-            // Swap complete verified directory into place; preserve old pack if swap fails.
-            boolean hadTarget = target.exists();
-            if (hadTarget && !target.renameTo(backup)) {
-                throw new IOException("Cannot safely replace the previous model pack");
-            }
-            if (!staging.renameTo(target)) {
-                if (hadTarget) {
-                    backup.renameTo(target);
-                }
-                throw new IOException("Cannot activate verified model pack");
-            }
-            deleteRecursively(backup);
+            // Activate only the fully downloaded and hash-verified staging directory.
+            ModelPackTransaction.activate(staging, target, backup);
             notify(listener, "All 5 model files verified and installed privately.");
             return target;
         } catch (IOException | RuntimeException error) {
