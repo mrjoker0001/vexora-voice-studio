@@ -138,6 +138,24 @@ public final class FacodecWavAudioTest {
         FacodecWavAudio.decode(wav);
     }
 
+    @Test
+    public void streamingWavWriterMatchesByteArrayEncoder() throws Exception {
+        float[] samples = new float[12000];
+        for (int i = 0; i < samples.length; i++) {
+            samples[i] = (float) (0.8 * Math.sin(2.0 * Math.PI * 330.0 * i / 16000.0));
+        }
+        byte[] expected = FacodecWavAudio.encodePcm16Mono(samples, 16000);
+        ByteArrayOutputStream streamed = new ByteArrayOutputStream();
+        FacodecWavAudio.writePcm16Mono(streamed, samples, 16000);
+        org.junit.Assert.assertArrayEquals(expected, streamed.toByteArray());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void streamingWavWriterRejectsNonFiniteSamples() throws Exception {
+        FacodecWavAudio.writePcm16Mono(new ByteArrayOutputStream(),
+                new float[]{0.0f, Float.NaN}, 16000);
+    }
+
     private static float[] tone(int rate, double frequency, int count) {
         float[] values = new float[count];
         for (int i = 0; i < count; i++) {
