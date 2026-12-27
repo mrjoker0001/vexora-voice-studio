@@ -7,7 +7,8 @@ import java.io.InputStream;
 /** Bounded PCM16 WAV import, stereo downmix, linear resampling to 16 kHz, and PCM16 WAV export. */
 final class FacodecWavAudio {
     static final int TARGET_RATE = 16000;
-    static final long MAX_INPUT_BYTES = 64L * 1024L * 1024L;
+    static final long MAX_INPUT_BYTES = 16L * 1024L * 1024L;
+    static final int MAX_AUDIO_DURATION_SECONDS = 60;
 
     static final class Audio {
         final float[] samples16k;
@@ -30,7 +31,7 @@ final class FacodecWavAudio {
         int count;
         while ((count = input.read(buffer)) != -1) {
             total += count;
-            if (total > MAX_INPUT_BYTES) throw new IOException("WAV exceeds the 64 MiB import limit.");
+            if (total > MAX_INPUT_BYTES) throw new IOException("WAV exceeds the 16 MiB import limit.");
             bytes.write(buffer, 0, count);
         }
         return decode(bytes.toByteArray());
@@ -80,6 +81,9 @@ final class FacodecWavAudio {
             throw new IOException("WAV PCM data is missing or incomplete.");
         }
         int frames = dataLength / blockAlign;
+        if ((long) frames > (long) sampleRate * MAX_AUDIO_DURATION_SECONDS) {
+            throw new IOException("WAV duration exceeds the 60-second lab limit.");
+        }
         if (frames < 2) throw new IOException("WAV must contain at least two audio frames.");
         float[] mono = new float[frames];
         int cursor = dataOffset;
