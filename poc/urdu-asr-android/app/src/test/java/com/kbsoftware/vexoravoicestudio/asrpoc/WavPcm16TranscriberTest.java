@@ -105,6 +105,34 @@ public class WavPcm16TranscriberTest {
     }
 
     @Test
+    public void rejectsSampleRateBelowSupportedRange() throws Exception {
+        byte[] wav = wav(16000, 1, 16, new short[] {100, -100});
+        wav[24] = 0x3f;
+        wav[25] = 0x1f;
+        wav[26] = 0;
+        wav[27] = 0;
+        assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(wav), (samples, rate) -> {}));
+    }
+
+    @Test
+    public void rejectsNonPcmEncoding() throws Exception {
+        byte[] wav = wav(16000, 1, 16, new short[] {100, -100});
+        wav[20] = 3; // IEEE float format, not integer PCM.
+        assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(wav), (samples, rate) -> {}));
+    }
+
+    @Test
+    public void rejectsInvalidBlockAlignment() throws Exception {
+        byte[] wav = wav(16000, 1, 16, new short[] {100, -100});
+        wav[32] = 4;
+        wav[33] = 0;
+        assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(wav), (samples, rate) -> {}));
+    }
+
+    @Test
     public void rejectsStereoAudio() throws Exception {
         byte[] wav = wav(16000, 2, 16, new short[] {1, 2});
         assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
