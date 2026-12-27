@@ -198,10 +198,12 @@ public final class MainActivity extends Activity {
             File modelDirectory =
                     IndicLekhanModelInstaller.getInstalledDirectory(getApplicationContext());
             int pssBeforeInitKb = getProcessPssKb();
+            String thermalBeforeInit = getThermalStatusLabel();
             long initStartedAt = System.nanoTime();
             recognizer = WavPcm16Transcriber.createRecognizer(modelDirectory.getAbsolutePath());
             long recognizerInitMs = (System.nanoTime() - initStartedAt) / 1_000_000L;
             int pssAfterInitKb = getProcessPssKb();
+            String thermalAfterInit = getThermalStatusLabel();
             OnlineRecognizer activeRecognizer = recognizer;
             final WavPcm16Transcriber.TranscriptionResult result;
             try (InputStream input = getContentResolver().openInputStream(uri)) {
@@ -222,7 +224,8 @@ public final class MainActivity extends Activity {
                     result.audioDurationMs / 1000.0, recognizerInitMs,
                     result.processingDurationMs, result.realTimeFactor,
                     formatKb(pssBeforeInitKb), formatKb(pssAfterInitKb),
-                    formatKb(pssAfterInferenceKb), thermalStatus);
+                    formatKb(pssAfterInferenceKb), thermalBeforeInit,
+                    thermalAfterInit, thermalStatus);
             runOnUiThread(() -> status.setText(
                     (transcript.trim().isEmpty()
                             ? "Transcription completed, but no words were recognized."
