@@ -9,6 +9,7 @@ import ai.onnxruntime.NodeInfo;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
+import android.util.Log;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
@@ -22,7 +23,7 @@ import org.junit.runner.RunWith;
 
 /** Opens the exact pinned Q8 graphs and runs a synthetic end-to-end inference smoke test with the Android AAR. */
 @RunWith(AndroidJUnit4.class)
-public final class FacodecRuntimeSessionInstrumentedTest {
+public final class FacodecRuntimeSessionInstrumentedTest {\n    private static final String TAG = "VEXORA_FACODEC_TEST";
     private static final String[] FILES = {
             "facodec_encoder_q8.onnx",
             "facodec_timbre_q8.onnx",
@@ -47,9 +48,9 @@ public final class FacodecRuntimeSessionInstrumentedTest {
         File directory = new File(InstrumentationRegistry.getInstrumentation()
                 .getTargetContext().getFilesDir(), "facodec");
         assertNotNull("External app files directory unavailable", directory);
-        OrtEnvironment environment = OrtEnvironment.getEnvironment();
+        Log.i(TAG, "Session test: begin opening four pinned graphs");\n        OrtEnvironment environment = OrtEnvironment.getEnvironment();
         for (int i = 0; i < FILES.length; i++) {
-            File graph = new File(directory, FILES[i]);
+            File graph = new File(directory, FILES[i]);\n            Log.i(TAG, "Session test: opening " + FILES[i] + " bytes=" + graph.length());
             assertTrue("Missing test graph: " + graph, graph.isFile() && graph.length() > 1024);
             try (OrtSession.SessionOptions options = new OrtSession.SessionOptions();
                  OrtSession session = environment.createSession(graph.getAbsolutePath(), options)) {
@@ -59,7 +60,7 @@ public final class FacodecRuntimeSessionInstrumentedTest {
                         1, session.getOutputInfo().size());
                 String contractIssue = FacodecGraphContract.validate(
                         ROLES[i], describe(session.getInputInfo()), describe(session.getOutputInfo()));
-                assertNull("Adapter contract failed for " + FILES[i] + ": " + contractIssue, contractIssue);
+                assertNull("Adapter contract failed for " + FILES[i] + ": " + contractIssue, contractIssue);\n                Log.i(TAG, "Session test: passed " + FILES[i]);
             }
         }
     }
@@ -69,10 +70,10 @@ public final class FacodecRuntimeSessionInstrumentedTest {
         File directory = new File(InstrumentationRegistry.getInstrumentation()
                 .getTargetContext().getFilesDir(), "facodec");
         assertNotNull("External app files directory unavailable", directory);
-        float[] source = tone(0.25, 220.0, 0.12f);
+        Log.i(TAG, "Inference test: creating short synthetic source/reference inputs");\n        float[] source = tone(0.25, 220.0, 0.12f);
         float[] reference = tone(0.35, 173.0, 0.12f);
-        try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(directory)) {
-            FacodecInferencePipeline.Conversion result = pipeline.convert(source, reference);
+        Log.i(TAG, "Inference test: creating four ONNX sessions");\n        try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(directory)) {\n            Log.i(TAG, "Inference test: sessions ready; running conversion");
+            FacodecInferencePipeline.Conversion result = pipeline.convert(source, reference);\n            Log.i(TAG, "Inference test: conversion returned samples=" + result.waveform.length\n                    + " sourceFrames=" + result.sourceFrames + " referenceFrames=" + result.referenceFrames);
             assertTrue("Source encoder frames must be positive", result.sourceFrames > 0);
             assertTrue("Reference encoder frames must be positive", result.referenceFrames > 0);
             assertTrue("Different source/reference durations should produce independent frame counts",
