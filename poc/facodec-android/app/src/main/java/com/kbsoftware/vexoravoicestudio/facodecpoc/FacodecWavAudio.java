@@ -208,6 +208,81 @@ final class FacodecWavAudio {
         return output;
     }
 
+
+    /**
+     * Candidate port of scipy.signal.resample_poly's default constant-padding
+     * Kaiser(5.0) FIR path. Kept separate from production import until fixture
+     * parity is established on representative signals.
+     */
+    static float[] resamplePolyphase(float[] input, int inputRate, int outputRate) {
+        if (input == null || input.length < 2) throw new IllegalArgumentException("Audio must contain at least two samples.");
+        if (inputRate < 1 || outputRate < 1) throw new IllegalArgumentException("Sample rates must be positive.");
+        if (inputRate == outputRate) return input.clone();
+        int gcd = gcd(inputRate, outputRate);
+        int up = outputRate / gcd;
+        int down = inputRate / gcd;
+        int maxRate = Math.max(up, down);
+        int halfLength = 10 * maxRate;
+        int filterLength = 2 * halfLength + 1;
+        double[] filter = new double[filterLength];
+        double denominator = besselI0(5.0);
+        double sum = 0.0;
+        for (int i = 0; i < filterLength; i++) {
+            int offset = i - halfLength;
+            double sinc = offset == 0 ? 1.0
+                    : Math.sin(Math.PI * offset / maxRate) / (Math.PI * offset / maxRate);
+            double position = (double) offset / halfLength;
+            double window = besselI0(5.0 * Math.sqrt(Math.max(0.0, 1.0 - position * position)))
+                    / denominator;
+            filter[i] = sinc / maxRate * window;
+            sum += filter[i];
+        }
+        int prePad = down - (halfLength % down);
+        int preRemove = (halfLength + prePad) / down;
+        int outputLength = (int) (((long) input.length * up + down - 1) / down);
+        int paddedFilterLength = prePad + filterLength;
+        float[] output = new float[outputLength];
+        for (int out = 0; out < outputLength; out++) {
+            long upfirdnIndex = (long) (preRemove + out) * down;
+            long firstN = Math.max(0L, ceilDiv(upfirdnIndex - (paddedFilterLength - 1L), up));
+            long lastN = Math.min(input.length - 1L, upfirdnIndex / up);
+            double accumulator = 0.0;
+            for (long n = firstN; n <= lastN; n++) {
+                long filterIndex = upfirdnIndex - n * up - prePad;
+                if (filterIndex < 0 || filterIndex >= filterLength) continue;
+                float coefficient = (float) ((filter[(int) filterIndex] / sum) * up);
+                accumulator += input[(int) n] * coefficient;
+            }
+            output[out] = (float) accumulator;
+        }
+        return output;
+    }
+
+    private static long ceilDiv(long value, long divisor) {
+        return -Math.floorDiv(-value, divisor);
+    }
+
+    private static int gcd(int a, int b) {
+        while (b != 0) {
+            int remainder = a % b;
+            a = b;
+            b = remainder;
+        }
+        return a;
+    }
+
+    private static double besselI0(double value) {
+        double sum = 1.0;
+        double term = 1.0;
+        double quarter = value * value / 4.0;
+        for (int k = 1; k < 40; k++) {
+            term *= quarter / ((double) k * k);
+            sum += term;
+            if (term <= sum * 1.0e-16) break;
+        }
+        return sum;
+    }
+
     /** Python round() uses ties-to-even; Math.rint mirrors that rule for positive lengths. */
     private static long pythonCompatibleRound(double value) {
         return (long) Math.rint(value);
