@@ -235,7 +235,10 @@ jobs:
       - name: Download pinned graphs, hash bytes and inspect real graph contracts
         run: python tools/facodec_model_fetch.py --output-dir facodec-pack
 
-      - name: Probe ONNX Runtime 1.32 CPU session creation (no inference)\n        run: python tools/facodec_ort_session_probe.py facodec-pack\n\n      - name: Upload verified FACodec model pack and inspection report
+      - name: Probe ONNX Runtime 1.32 CPU session creation (no inference)
+        run: python tools/facodec_ort_session_probe.py facodec-pack
+
+      - name: Upload verified FACodec model pack and inspection report
         uses: actions/upload-artifact@v4
         with:
           name: FACodec-Q8-pinned-model-pack-and-report
