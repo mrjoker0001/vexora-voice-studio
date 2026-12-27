@@ -106,7 +106,7 @@ CI run #294 (commit `33491edcab687213df5906e38f0fe9504927bc1a`) passed the main 
 
 ### Emulator boot retry hardening (27 Dec 2026)
 
-The first pinned Android emulator attempt did not reach Android boot: ADB repeatedly reported that `emulator-5554` was absent and the runner timed out before instrumentation began. This is an emulator startup/infrastructure failure, not an inference result. The workflow now allocates 2 CPU cores and 2048 MiB RAM, uses an explicit 1200-second boot timeout, disables animations and camera, and keeps headless SwiftShader execution. The pinned model inspection and emulator runtime job are being retriggered against this configuration. No Android inference pass is claimed until instrumentation completes.
+The first pinned Android emulator attempt did not reach Android boot: ADB repeatedly reported that `emulator-5554` was absent and the runner timed out before instrumentation began. Log inspection identified the actual cause: the Linux runner has no hardware CPU acceleration, and the current emulator refuses to start with `-accel off` unless `ANDROID_I_WANT_MY_TCG=yes` explicitly enables TCG software emulation. The workflow now sets that environment variable at the emulator-job level, retains 2 CPU cores, 2048 MiB RAM, a 1200-second boot timeout, headless SwiftShader, and disabled animations/camera. This is a test-infrastructure correction, not an inference result. No Android inference pass is claimed until instrumentation completes.
 
 
 ## PCM WAV adapter (27 Dec 2026)
