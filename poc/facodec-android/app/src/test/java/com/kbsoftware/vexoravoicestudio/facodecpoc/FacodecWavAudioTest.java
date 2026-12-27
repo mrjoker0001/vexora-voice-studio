@@ -209,4 +209,24 @@ public final class FacodecWavAudioTest {
         data[offset] = (byte) value; data[offset + 1] = (byte) (value >>> 8);
         data[offset + 2] = (byte) (value >>> 16); data[offset + 3] = (byte) (value >>> 24);
     }
+
+    @Test
+    public void scipyPolyphaseCandidateMatchesPinned44100To16000ToneSamples() {
+        float[] input = new float[4410];
+        for (int i = 0; i < input.length; i++) {
+            input[i] = (float) (0.22 * Math.sin(2.0 * Math.PI * 440.0 * i / 44100.0));
+        }
+        float[] actual = FacodecWavAudio.resamplePolyphase(input, 44100, 16000);
+        assertEquals(1600, actual.length);
+        int[] indices = {0, 1, 2, 100, 101, 102, 1597, 1598, 1599};
+        float[] expected = {
+                0.00337158f, 0.03731577f, 0.07468706f,
+                -0.22017795f, -0.21689862f, -0.20716299f,
+                -0.07468705f, -0.03731579f, 0.00337158f
+        };
+        for (int i = 0; i < indices.length; i++) {
+            assertEquals("Sample index " + indices[i], expected[i], actual[indices[i]], 0.0002f);
+        }
+    }
+
 }
