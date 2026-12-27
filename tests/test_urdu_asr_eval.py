@@ -55,6 +55,24 @@ class UrduAsrEvalTests(unittest.TestCase):
             self.assertEqual(report["by_category"]["urdu_english_code_switch"]["wer"]["deletions"], 1)
             self.assertEqual(report["per_utterance"][0]["category"], "pakistani_urdu")
 
+    def test_empty_reference_does_not_report_perfect_zero_wer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "eval.jsonl"
+            path.write_text(
+                json.dumps({"id": "insert-only", "reference": "", "hypothesis": "سلام"}, ensure_ascii=False) + "\n",
+                encoding="utf-8")
+            report = evaluate(path)
+            self.assertIsNone(report["corpus_wer"]["rate"])
+            self.assertEqual(report["corpus_wer"]["insertions"], 1)
+            self.assertIsNone(report["per_utterance"][0]["wer"]["rate"])
+
+    def test_non_string_transcript_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "eval.jsonl"
+            path.write_text(json.dumps({"reference": 123, "hypothesis": "سلام"}) + "\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                evaluate(path)
+
     def test_empty_input_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "empty.jsonl"
