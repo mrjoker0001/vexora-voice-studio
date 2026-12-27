@@ -28,26 +28,26 @@ ASSETS = (
 )
 CONTRACTS = {
     "content_encoder": (
-        {"wav": ("FLOAT", (1, 1, -1))},
-        "FLOAT", (1, 256, -1),
+        {"wav": ("FLOAT", (1, 1, -1), (0,))},
+        "FLOAT", (1, 256, -1), (0,),
     ),
     "timbre_encoder": (
-        {"enc_feats": ("FLOAT", (1, 256, -1))},
-        "FLOAT", (1, 256),
+        {"enc_feats": ("FLOAT", (1, 256, -1), (0,))},
+        "FLOAT", (1, 256), (0,),
     ),
     "prosody_quantizer": (
         {
-            "enc_feats": ("FLOAT", (1, 256, -1)),
-            "mel_20": ("FLOAT", (1, 20, -1)),
+            "enc_feats": ("FLOAT", (1, 256, -1), (0,)),
+            "mel_20": ("FLOAT", (1, 20, -1), (0,)),
         },
-        "INT64", (6, 1, -1),
+        "INT64", (6, 1, -1), (1,),
     ),
     "waveform_decoder": (
         {
-            "vq_ids": ("INT64", (6, 1, -1)),
-            "spk_embs": ("FLOAT", (1, 256)),
+            "vq_ids": ("INT64", (6, 1, -1), (1,)),
+            "spk_embs": ("FLOAT", (1, 256), (0,)),
         },
-        "FLOAT", (1, 1, -1),
+        "FLOAT", (1, 1, -1), (0,),
     ),
 }
 
@@ -67,7 +67,7 @@ def validate_graph(role: str, inputs: list[dict], outputs: list[dict]) -> None:
     """Fail closed if real ONNX metadata differs from the documented contract."""
     if role not in CONTRACTS:
         raise ValueError(f"Unknown FACodec graph role: {role}")
-    expected_inputs, expected_output_type, expected_output_shape = CONTRACTS[role]
+    expected_inputs, expected_output_type, expected_output_shape, output_batch_axes = CONTRACTS[role]
     actual_inputs = {node["name"]: node for node in inputs}
     if len(actual_inputs) != len(inputs) or set(actual_inputs) != set(expected_inputs):
         raise ValueError(
@@ -75,25 +75,32 @@ def validate_graph(role: str, inputs: list[dict], outputs: list[dict]) -> None:
             f"got {[node.get('name') for node in inputs]}"
         )
 
-    def check_node(node: dict, expected_type: str, expected_shape: tuple, label: str) -> None:
+    def check_node(node: dict, expected_type: str, expected_shape: tuple,
+                   label: str, dynamic_batch_axes: tuple) -> None:
         if node.get("type") != expected_type:
             raise ValueError(f"{role}: {label} type must be {expected_type}, got {node.get('type')}")
         shape = node.get("shape")
         if not isinstance(shape, list) or len(shape) != len(expected_shape):
             raise ValueError(f"{role}: {label} rank mismatch")
         for axis, (actual, expected) in enumerate(zip(shape, expected_shape)):
-            if expected != -1 and actual != expected:
-                raise ValueError(
-                    f"{role}: {label} dimension {axis} must be {expected}, got {actual}"
+            if expected == -1:
+                if actual == 0:
+                    raise ValueError(f"{role}: {label} dynamic dimension {axis} cannot be zero")
+            elif actual != expected:
+                is_symbolic_batch = axis in dynamic_batch_axes and (
+                    actual is None or isinstance(actual, str) or actual == -1
                 )
-            if expected == -1 and actual == 0:
-                raise ValueError(f"{role}: {label} dynamic dimension {axis} cannot be zero")
+                if not is_symbolic_batch:
+                    raise ValueError(
+                        f"{role}: {label} dimension {axis} must be {expected}, got {actual}"
+                    )
 
-    for name, (dtype, shape) in expected_inputs.items():
-        check_node(actual_inputs[name], dtype, shape, f"input {name}")
+    for name, (dtype, shape, batch_axes) in expected_inputs.items():
+        check_node(actual_inputs[name], dtype, shape, f"input {name}", batch_axes)
     if len(outputs) != 1:
         raise ValueError(f"{role}: expected exactly one output, got {len(outputs)}")
-    check_node(outputs[0], expected_output_type, expected_output_shape, "output")
+    check_node(outputs[0], expected_output_type, expected_output_shape,
+               "output", output_batch_axes)
 
 
 def _download(url: str, destination: Path) -> tuple[int, str]:
