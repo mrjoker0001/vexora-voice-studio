@@ -218,3 +218,5 @@ The main Android production app remains separate from the lab. No Galaxy A17 inf
 - 27 Dec 2026: hardened the emulator job before app installation: it now checks ADB device state and Android boot completion, attempts `adb reconnect offline` with bounded retries, and installs the already-built APK directly only after shell access is healthy. This targets the observed `device offline` / install failure; it does not claim the retry has passed until a fresh emulator run completes.
 
 - Emulator workflow repair: corrected shell block quoting and made boot readiness checks explicit before APK installation. Fresh CI run required to validate.
+
+- 27 Dec 2026: diagnosed Runs #376–#379 as workflow syntax failures: an orphaned duplicate emulator-script tail (including a second `facodec-model-inspection` job) had been appended after the valid job. Removed the entire duplicate suffix; the workflow now contains one model-inspection job and one emulator job. Fresh CI validation is still required.
