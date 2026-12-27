@@ -1,0 +1,171 @@
+package com.kbsoftware.vexoravoicestudio.facodecpoc;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+/** Bounded PCM16 WAV import, stereo downmix, linear resampling to 16 kHz, and PCM16 WAV export. */
+final class FacodecWavAudio {
+    static final int TARGET_RATE = 16000;
+    static final long MAX_INPUT_BYTES = 64L * 1024L * 1024L;
+
+    static final class Audio {
+        final float[] samples16k;
+        final int sourceRate;
+        final int sourceChannels;
+        Audio(float[] samples16k, int sourceRate, int sourceChannels) {
+            this.samples16k = samples16k;
+            this.sourceRate = sourceRate;
+            this.sourceChannels = sourceChannels;
+        }
+    }
+
+    private FacodecWavAudio() {}
+
+    static Audio read(InputStream input) throws IOException {
+        if (input == null) throw new IllegalArgumentException("No WAV input stream.");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        byte[] buffer = new byte[32 * 1024];
+        long total = 0;
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            total += count;
+            if (total > MAX_INPUT_BYTES) throw new IOException("WAV exceeds the 64 MiB import limit.");
+            bytes.write(buffer, 0, count);
+        }
+        return decode(bytes.toByteArray());
+    }
+
+    static Audio decode(byte[] wav) throws IOException {
+        if (wav == null || wav.length < 12) throw new IOException("WAV file is too short.");
+        if (!ascii(wav, 0, "RIFF") || !ascii(wav, 8, "WAVE")) {
+            throw new IOException("File is not a RIFF/WAVE container.");
+        }
+        long riffEndLong = 8L + u32(wav, 4);
+        if (riffEndLong < 12 || riffEndLong > wav.length) throw new IOException("RIFF boundary exceeds file length.");
+        int riffEnd = (int) riffEndLong;
+        int sampleRate = -1, channels = -1, bits = -1, blockAlign = -1, format = -1;
+        int dataOffset = -1, dataLength = -1;
+        int offset = 12;
+        while (offset + 8 <= riffEnd) {
+            long chunkLengthLong = u32(wav, offset + 4);
+            long chunkEndLong = offset + 8L + chunkLengthLong;
+            long paddedEndLong = chunkEndLong + (chunkLengthLong & 1L);
+            if (chunkEndLong > riffEnd || paddedEndLong > riffEnd) {
+                throw new IOException("WAV chunk exceeds the declared RIFF boundary.");
+            }
+            int chunkLength = (int) chunkLengthLong;
+            if (ascii(wav, offset, "fmt ")) {
+                if (chunkLength < 16) throw new IOException("WAV fmt chunk is incomplete.");
+                format = u16(wav, offset + 8);
+                channels = u16(wav, offset + 10);
+                long rate = u32(wav, offset + 12);
+                if (rate > Integer.MAX_VALUE) throw new IOException("Unsupported sample rate.");
+                sampleRate = (int) rate;
+                blockAlign = u16(wav, offset + 20);
+                bits = u16(wav, offset + 22);
+            } else if (ascii(wav, offset, "data")) {
+                if (dataOffset != -1) throw new IOException("Multiple WAV data chunks are not supported.");
+                dataOffset = offset + 8;
+                dataLength = chunkLength;
+            }
+            offset = (int) paddedEndLong;
+        }
+        if (format != 1) throw new IOException("Only uncompressed integer PCM WAV is supported.");
+        if (channels != 1 && channels != 2) throw new IOException("WAV must be mono or stereo.");
+        if (bits != 16) throw new IOException("Only 16-bit PCM WAV is supported.");
+        if (sampleRate < 8000 || sampleRate > 96000) throw new IOException("WAV sample rate must be 8–96 kHz.");
+        if (blockAlign != channels * 2) throw new IOException("Invalid PCM block alignment.");
+        if (dataOffset < 0 || dataLength <= 0 || dataLength % blockAlign != 0) {
+            throw new IOException("WAV PCM data is missing or incomplete.");
+        }
+        int frames = dataLength / blockAlign;
+        if (frames < 2) throw new IOException("WAV must contain at least two audio frames.");
+        float[] mono = new float[frames];
+        int cursor = dataOffset;
+        for (int i = 0; i < frames; i++) {
+            int left = (short) u16(wav, cursor);
+            cursor += 2;
+            if (channels == 1) {
+                mono[i] = left / 32768.0f;
+            } else {
+                int right = (short) u16(wav, cursor);
+                cursor += 2;
+                mono[i] = ((left / 32768.0f) + (right / 32768.0f)) * 0.5f;
+            }
+        }
+        return new Audio(resampleLinear(mono, sampleRate, TARGET_RATE), sampleRate, channels);
+    }
+
+    static byte[] encodePcm16Mono(float[] samples, int sampleRate) throws IOException {
+        if (samples == null || samples.length < 1) throw new IllegalArgumentException("No audio samples to export.");
+        if (sampleRate < 8000 || sampleRate > 96000) throw new IllegalArgumentException("Unsupported output sample rate.");
+        long dataBytes = (long) samples.length * 2L;
+        if (dataBytes > 0x7fffffffL - 36L) throw new IOException("Output WAV is too large.");
+        int dataLength = (int) dataBytes;
+        byte[] wav = new byte[44 + dataLength];
+        putAscii(wav, 0, "RIFF");
+        put32(wav, 4, 36L + dataLength);
+        putAscii(wav, 8, "WAVE");
+        putAscii(wav, 12, "fmt ");
+        put32(wav, 16, 16);
+        put16(wav, 20, 1);
+        put16(wav, 22, 1);
+        put32(wav, 24, sampleRate);
+        put32(wav, 28, (long) sampleRate * 2L);
+        put16(wav, 32, 2);
+        put16(wav, 34, 16);
+        putAscii(wav, 36, "data");
+        put32(wav, 40, dataLength);
+        int offset = 44;
+        for (float sample : samples) {
+            if (!Float.isFinite(sample)) throw new IllegalArgumentException("Audio contains non-finite samples.");
+            float clipped = Math.max(-1.0f, Math.min(1.0f, sample));
+            int value = clipped <= -1.0f ? -32768 : Math.round(clipped * 32767.0f);
+            put16(wav, offset, value);
+            offset += 2;
+        }
+        return wav;
+    }
+
+    static float[] resampleLinear(float[] input, int inputRate, int outputRate) {
+        if (input == null || input.length < 2) throw new IllegalArgumentException("Audio must contain at least two samples.");
+        if (inputRate < 1 || outputRate < 1) throw new IllegalArgumentException("Sample rates must be positive.");
+        if (inputRate == outputRate) return input.clone();
+        long countLong = Math.round((double) input.length * outputRate / inputRate);
+        if (countLong < 2 || countLong > Integer.MAX_VALUE) throw new IllegalArgumentException("Resampled audio length is invalid.");
+        float[] output = new float[(int) countLong];
+        double ratio = (double) inputRate / outputRate;
+        for (int i = 0; i < output.length; i++) {
+            double position = i * ratio;
+            int left = Math.min((int) position, input.length - 1);
+            int right = Math.min(left + 1, input.length - 1);
+            double fraction = position - left;
+            output[i] = (float) (input[left] + (input[right] - input[left]) * fraction);
+        }
+        return output;
+    }
+
+    private static boolean ascii(byte[] data, int offset, String value) {
+        if (offset < 0 || offset + value.length() > data.length) return false;
+        for (int i = 0; i < value.length(); i++) if (data[offset + i] != (byte) value.charAt(i)) return false;
+        return true;
+    }
+    private static int u16(byte[] data, int offset) {
+        return (data[offset] & 255) | ((data[offset + 1] & 255) << 8);
+    }
+    private static long u32(byte[] data, int offset) {
+        return (data[offset] & 255L) | ((data[offset + 1] & 255L) << 8)
+                | ((data[offset + 2] & 255L) << 16) | ((data[offset + 3] & 255L) << 24);
+    }
+    private static void putAscii(byte[] data, int offset, String value) {
+        for (int i = 0; i < value.length(); i++) data[offset + i] = (byte) value.charAt(i);
+    }
+    private static void put16(byte[] data, int offset, int value) {
+        data[offset] = (byte) value; data[offset + 1] = (byte) (value >>> 8);
+    }
+    private static void put32(byte[] data, int offset, long value) {
+        data[offset] = (byte) value; data[offset + 1] = (byte) (value >>> 8);
+        data[offset + 2] = (byte) (value >>> 16); data[offset + 3] = (byte) (value >>> 24);
+    }
+}
