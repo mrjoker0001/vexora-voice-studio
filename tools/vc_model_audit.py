@@ -101,7 +101,13 @@ def audit_manifest(manifest_path: Path, require_device_validation: bool = False)
             continue
         if _sha256_file(resolved_asset) != digest:
             errors.append(f"{prefix} SHA-256 mismatch: {rel}")
-    missing_roles = sorted(REQUIRED_ROLES - present_roles)
+    required_roles_value = data.get("required_asset_roles", sorted(REQUIRED_ROLES))
+    if not isinstance(required_roles_value, list) or not required_roles_value or any(not _nonempty(role) for role in required_roles_value):
+        errors.append("required_asset_roles must be a non-empty array of role strings when supplied")
+        required_roles = set(REQUIRED_ROLES)
+    else:
+        required_roles = set(required_roles_value)
+    missing_roles = sorted(required_roles - present_roles)
     if missing_roles:
         errors.append("assets missing required roles: " + ", ".join(missing_roles))
     device = data.get("device_validation")
