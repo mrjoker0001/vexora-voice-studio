@@ -113,6 +113,16 @@ public final class MainActivity extends Activity {
         worker.execute(() -> {
             String result;
             try {
+                File modelDirectory = getExternalFilesDir("facodec");
+                if (modelDirectory != null && modelDirectory.isDirectory()) {
+                    for (String modelName : MODEL_FILES) {
+                        File destination = new File(modelDirectory, modelName);
+                        File backup = new File(modelDirectory, modelName + ".bak");
+                        if (!GraphImportTransaction.recoverInterruptedSwap(destination, backup)) {
+                            throw new IllegalStateException("Could not recover interrupted model import: " + modelName);
+                        }
+                    }
+                }
                 OrtEnvironment env = OrtEnvironment.getEnvironment();
                 result = "Native ONNX Runtime loaded. Version: " + env.getVersion()
                         + "\nRuntime ready. Select a local FACodec graph.";
