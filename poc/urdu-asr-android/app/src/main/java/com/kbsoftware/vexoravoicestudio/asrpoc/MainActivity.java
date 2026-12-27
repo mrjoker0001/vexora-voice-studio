@@ -17,6 +17,7 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizer;
 
 import java.io.InputStream;
 import java.io.File;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -194,18 +195,28 @@ public final class MainActivity extends Activity {
             }
             File modelDirectory =
                     IndicLekhanModelInstaller.getInstalledDirectory(getApplicationContext());
+            long initStartedAt = System.nanoTime();
             recognizer = WavPcm16Transcriber.createRecognizer(modelDirectory.getAbsolutePath());
+            long recognizerInitMs = (System.nanoTime() - initStartedAt) / 1_000_000L;
             OnlineRecognizer activeRecognizer = recognizer;
-            final String transcript;
+            final WavPcm16Transcriber.TranscriptionResult result;
             try (InputStream input = getContentResolver().openInputStream(uri)) {
                 if (input == null) throw new IllegalStateException("Cannot open selected audio file");
-                transcript = WavPcm16Transcriber.transcribe(input, activeRecognizer);
+                result = WavPcm16Transcriber.transcribeDetailed(input, activeRecognizer);
             }
+            String transcript = result.transcript == null ? "" : result.transcript;
+            String report = String.format(Locale.US,
+                    "\\n\\nAudio: %.2f sec\\nRecognizer init: %d ms"
+                            + "\\nProcessing: %d ms\\nReal-time factor: %.3f"
+                            + "\\n(RTF below 1.0 means faster than playback)",
+                    result.audioDurationMs / 1000.0, recognizerInitMs,
+                    result.processingDurationMs, result.realTimeFactor);
             runOnUiThread(() -> status.setText(
-                    transcript == null || transcript.trim().isEmpty()
+                    (transcript.trim().isEmpty()
                             ? "Transcription completed, but no words were recognized."
-                            : "OFFLINE URDU TRANSCRIPT\n\n" + transcript
-                                    + "\n\nReview the text; this is ASR, not voice conversion."));
+                            : "OFFLINE URDU TRANSCRIPT\\n\\n" + transcript)
+                            + report
+                            + "\\n\\nReview the text; this is ASR, not voice conversion."));
         } catch (Exception error) {
             runOnUiThread(() -> status.setText("TRANSCRIPTION FAILED\n"
                     + error.getClass().getSimpleName() + ": " + error.getMessage()));
