@@ -213,3 +213,6 @@ A later repeat attempt, Run #367, did not reach instrumentation. Its software em
 The exact model-file allowlist has now been centralized in PinnedFacodecModelIntegrity.java. Both the manual graph import path and FacodecInferencePipeline call the same verifier. It streams SHA-256 over each file and requires both the exact pinned byte count and SHA-256 for the selected role. The pipeline repeats verification immediately before opening sessions, so post-import replacement is rejected. PinnedFacodecModelIntegrityTest.java covers a valid known SHA-256 fixture, same-size altered bytes, wrong size, malformed hashes, missing files, wrong pinned role and unknown role. The new unit tests and shared verifier are being checked in CI runs #371–#373; do not treat them as passed until the FACodec POC job completes.
 
 The main Android production app remains separate from the lab. No Galaxy A17 inference, Urdu speech-quality or naturalness result is claimed.
+
+
+- 27 Dec 2026: hardened the emulator job before app installation: it now checks ADB device state and Android boot completion, attempts `adb reconnect offline` with bounded retries, and installs the already-built APK directly only after shell access is healthy. This targets the observed `device offline` / install failure; it does not claim the retry has passed until a fresh emulator run completes.
