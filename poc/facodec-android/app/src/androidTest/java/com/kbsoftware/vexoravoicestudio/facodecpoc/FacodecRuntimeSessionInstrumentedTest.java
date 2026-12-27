@@ -50,7 +50,7 @@ public final class FacodecRuntimeSessionInstrumentedTest {
                 .getTargetContext().getFilesDir(), "facodec");
         assertNotNull("External app files directory unavailable", directory);
         Log.i(TAG, "Session test: begin opening four pinned graphs");
-        OrtEnvironment environment = OrtEnvironment.getEnvironment();
+        OrtEnvironment environment = FacodecOrtRuntime.createOfflineEnvironment();
         for (int i = 0; i < FILES.length; i++) {
             File graph = new File(directory, FILES[i]);
             Log.i(TAG, "Session test: opening " + FILES[i] + " bytes=" + graph.length());
