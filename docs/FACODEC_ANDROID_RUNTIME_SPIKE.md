@@ -251,3 +251,14 @@ New unit tests compare InputStream import samples exactly with byte-array decodi
 Run #400 (workflow run ID `52135114484`) completed successfully for all five active jobs: main APK build/audit, FACodec Android POC compilation and unit tests, Urdu ASR POC and WAV adapter tests, dataset audit tests, and FACodec model inspection dependencies where applicable. The emulator and model-inspection conditional jobs were skipped on this ordinary commit trigger. This verifies the WAV buffer reduction and its new InputStream/16 MiB tests compile and pass; it is not an Android emulator inference result. Run #399's FACodec POC test step also completed successfully, while its job was still finishing post-build cleanup at the last poll.
 
 Run #398's five supporting jobs all passed, including exact pinned graph inspection, but its Android emulator instrumentation step remained in progress at the last status poll. GitHub log retrieval returned BlobNotFound while that step was active. No final result is claimed until the emulator job reaches a terminal state.
+
+
+### Native-rate WAV memory path verification (27 Dec 2026)
+
+The WAV adapter now avoids an unnecessary sample-array copy when the input is already 16 kHz. Inputs at other supported sample rates continue through the existing windowed-sinc resampler. Dedicated tests verify that native-rate samples are preserved and the no-resample path remains valid. CI runs #403 (commit `ce312d96829e66777abf418ee2224d635a3f1897`) and #404 (commit `56403c975b51665e7b0e10c234c4bea85a06ce8b`) completed successfully. Run #404 also passed the main Android build/APK audit, FACodec Android POC compilation and unit tests, Urdu ASR POC tests, and dataset audit tests.
+
+This reduces one avoidable allocation only; WAV import still buffers up to 16 MiB, and the conversion activity retains source/reference audio while inference allocates model tensors and output. Peak RAM on Android has not been measured. No Galaxy A17 or Urdu speech-quality result is implied by these CI checks.
+
+### Outstanding emulator run status (27 Dec 2026)
+
+Exact-model Android API 35 x86_64 emulator run #398 (run ID `52134390255`) remains reported by GitHub as `in_progress`, despite the last update timestamp being `2026-12-27T16:02:49Z`. Its five supporting jobs completed successfully, but the emulator job has not produced retrievable job logs (GitHub returned BlobNotFound). The emulator result is therefore unresolved; do not report it as pass or fail. Later ordinary CI runs #399–#404 did not execute the emulator job.
