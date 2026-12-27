@@ -47,7 +47,7 @@ The FACodec Android runtime POC now includes a four-graph Java inference pipelin
 
 - No Android session has yet been validated against the exact pinned Q8 graphs on the Galaxy A17.
 - WAV import/resampling/export is wired into the isolated lab screen, not the production app. It accepts PCM16 mono/stereo WAV, downmixes stereo, linearly resamples to 16 kHz, and exports mono PCM16 WAV. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work.
-- Source/reference alignment, high-quality anti-alias resampling, and upstream tensor parity remain incomplete; linear interpolation is only a baseline.
+- Source/reference alignment and upstream tensor parity remain incomplete. WAV import now uses a windowed-sinc low-pass resampler; its passband and alias-rejection unit tests are being verified in CI.
 - The inference pipeline independently enforces the 60-second/16 kHz input ceiling and rejects silent, non-finite or out-of-range samples, even if called outside the WAV adapter. Unit tests cover these guards.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
 - No FACodec weights are committed to the repository or embedded in the production app.
@@ -111,7 +111,7 @@ The first pinned Android emulator attempt did not reach Android boot: ADB repeat
 
 ## PCM WAV adapter (27 Dec 2026)
 
-A pure-Java lab adapter now imports bounded PCM16 RIFF/WAVE files, validates RIFF/chunk boundaries and PCM format, supports mono or stereo input, downmixes stereo to mono, and linearly resamples 8–96 kHz audio to 16 kHz. It exports decoded samples as mono PCM16 WAV without peak normalization and clips only values outside the PCM range. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work. Unit tests cover 44.1 kHz resampling, stereo cancellation/downmix, WAV export round-trip, invalid input, unsupported bit depth, truncated data and RIFF boundary violations. The adapter is wired into the isolated lab screen, not the production app. Linear interpolation is a basic resampler and needs quality comparison and anti-aliasing work before adoption.
+A pure-Java lab adapter now imports bounded PCM16 RIFF/WAVE files, validates RIFF/chunk boundaries and PCM format, supports mono or stereo input, downmixes stereo to mono, and uses a windowed-sinc low-pass resampler for 8–96 kHz audio to 16 kHz. It exports decoded samples as mono PCM16 WAV without peak normalization and clips only values outside the PCM range. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work. Unit tests cover 44.1 kHz resampling, stereo cancellation/downmix, WAV export round-trip, invalid input, unsupported bit depth, truncated data and RIFF boundary violations. The adapter is wired into the isolated lab screen, not the production app. The windowed-sinc resampler has focused passband/alias-rejection tests; broader speech-sample comparison and on-device performance checks are still required.
 
 
 ### WAV adapter test correction
