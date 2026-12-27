@@ -72,16 +72,20 @@ Before production integration:
 8. Separately score word preservation, target speaker similarity, natural feminine timbre, intelligibility, latency/RTF, peak memory, thermal behavior, battery and stability on Galaxy A17 4G.
 9. Use a fictional or explicitly authorized adult target voice. Do not imitate a real person without permission.
 
-## Current status
+## Current status (27 Dec 2026)
 
-- Research shortlist: **FACodec V2 is the first Android feasibility candidate**.
-- ONNX assets downloaded into VEXORA: no.
-- Immutable model revision identified: yes (`14d48bc77685c763692015f4518007d30eb4bcb1`).
-- Adapter input names and expected tensor shapes documented: yes; actual graph metadata still needs local verification.
-- Exact pinned-file byte counts and SHA-256 recorded: no.
-- Android ONNX integration: no.
+- Research shortlist: **FACodec V2 remains the first Android feasibility candidate**.
+- Exact pinned Q8 ONNX assets downloaded into an opt-in CI artifact and inspected: yes; not committed to the repository or embedded in the production APK.
+- Immutable model revision: `14d48bc77685c763692015f4518007d30eb4bcb1`.
+- Exact four-graph byte counts and SHA-256 recorded: yes, in `examples/facodec-model-pack/manifest.template.json` and the runtime spike report.
+- Actual ONNX graph input/output names, types, ranks and shapes inspected: yes; strict adapter contracts pass.
+- Host ONNX Runtime 1.32.0 CPU session creation for all four pinned Q8 graphs: yes.
+- Isolated Android ONNX Runtime 1.32.0 POC: yes; Java pipeline, graph-contract tests, WAV import/resampling/export and manual lab UI exist outside the production app.
+- Android API 35 x86_64 emulator exact-graph synthetic end-to-end inference: pending Run #331; the emulator has booted and reached the connected instrumentation step, but no result is available yet.
+- Java prosody-mel numerical comparison: selected NumPy-reference values pass for 1,600-, 4,000-, 16,000- and 32,000-sample synthetic inputs in CI Run #332. Full intermediate-tensor parity remains open.
 - Urdu performance measured: no.
-- Galaxy A17 inference measured: no.
+- Galaxy A17 ARM64 inference measured: no.
+- Female target voice naturalness, speaker similarity and word preservation evaluated with consenting Pakistani Urdu speakers: no.
 - Production voice-conversion feature: no.
 
 The existing Urdu ASR POC remains separate and is not a voice-conversion engine. Do not label ASR+TTS, pitch shifting or EQ as speech-to-speech voice conversion.
