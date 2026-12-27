@@ -253,6 +253,11 @@ jobs:
           name: FACodec-Q8-pinned-model-pack-and-report
           path: facodec-pack
 
+      - name: Build FACodec Android POC APK for emulator
+        run: gradle --no-daemon -p poc/facodec-android assembleDebug
+
+      - name: Verify FACodec Android POC APK exists
+        run: test -s poc/facodec-android/app/build/outputs/apk/debug/app-debug.apk
       - name: Test all four graphs with Android ONNX Runtime on emulator
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 35
