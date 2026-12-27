@@ -25,7 +25,7 @@ final class FacodecWavAudio {
 
     static Audio read(InputStream input) throws IOException {
         if (input == null) throw new IllegalArgumentException("No WAV input stream.");
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        BoundedWavBuffer bytes = new BoundedWavBuffer();
         byte[] buffer = new byte[32 * 1024];
         long total = 0;
         int count;
@@ -34,16 +34,26 @@ final class FacodecWavAudio {
             if (total > MAX_INPUT_BYTES) throw new IOException("WAV exceeds the 16 MiB import limit.");
             bytes.write(buffer, 0, count);
         }
-        return decode(bytes.toByteArray());
+        return decode(bytes.data(), bytes.length());
+    }
+
+    /** Exposes the bounded internal buffer so WAV parsing avoids a second full-file copy. */
+    private static final class BoundedWavBuffer extends ByteArrayOutputStream {
+        byte[] data() { return buf; }
+        int length() { return count; }
     }
 
     static Audio decode(byte[] wav) throws IOException {
-        if (wav == null || wav.length < 12) throw new IOException("WAV file is too short.");
+        return decode(wav, wav == null ? 0 : wav.length);
+    }
+
+    private static Audio decode(byte[] wav, int length) throws IOException {
+        if (wav == null || length < 12 || length > wav.length) throw new IOException("WAV file is too short.");
         if (!ascii(wav, 0, "RIFF") || !ascii(wav, 8, "WAVE")) {
             throw new IOException("File is not a RIFF/WAVE container.");
         }
         long riffEndLong = 8L + u32(wav, 4);
-        if (riffEndLong < 12 || riffEndLong > wav.length) throw new IOException("RIFF boundary exceeds file length.");
+        if (riffEndLong < 12 || riffEndLong > length) throw new IOException("RIFF boundary exceeds file length.");
         int riffEnd = (int) riffEndLong;
         int sampleRate = -1, channels = -1, bits = -1, blockAlign = -1, format = -1;
         int dataOffset = -1, dataLength = -1;
