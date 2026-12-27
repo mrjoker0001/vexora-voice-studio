@@ -41,7 +41,7 @@ The exported graphs use a symbolic batch dimension; validators permit that axis 
 
 The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The pinned four graphs now all create CPU sessions in Python ONNX Runtime 1.32.0. This is host-runtime evidence, not Android evidence; the Android AAR still needs a real emulator/device session test.
 
-The FACodec Android runtime POC currently loads ONNX Runtime and can inspect one user-selected graph. CI verifies compilation, ARM64 native library packaging and Java contract tests. CI is not physical-device runtime proof.
+The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. CI still needs to complete the Android emulator run; it is not physical-device runtime proof.
 
 ## Current limits
 
@@ -86,3 +86,12 @@ An Android instrumentation test now opens all four graphs through the Android Ja
 The Android POC now contains a pure-Java implementation of the upstream FACodec V2 prosody feature: 16 kHz mono float input, reflect padding of 412 samples per side, symmetric 800-sample Hann window, 1024-point real FFT, 200-sample hop, 80 HTK triangular mel filters with Slaney area normalization, magnitude spectrum, log floor at 1e-5, and the first 20 bins. The implementation is deliberately isolated and not yet wired into conversion.
 
 JUnit tests compare deterministic output samples against a reference generated from the pinned upstream NumPy algorithm and verify silence-floor behavior. These tests are numerical preprocessing checks, not full graph parity. Remaining parity work includes testing several lengths and real reference fixtures, verifying exact resampling/loading behavior, and matching the resulting encoder/quantizer tensors against upstream.
+
+
+## Isolated Java inference pipeline (new)
+
+`FacodecInferencePipeline.java` is a lab-only implementation of the upstream five-stage recipe. It creates the four ONNX sessions from a local model directory, runs the encoder separately for source and reference, derives the source frame count from the actual encoder output tensor shape (never from a guessed hop formula), computes the source's 20-bin mel features, trims or silence-pads mel to the encoder frame count, quantizes source features, extracts the reference timbre embedding, and decodes the waveform.
+
+The current Android instrumentation test synthesizes two deterministic 16 kHz tones and executes all four graph stages. It checks that the decoded output is non-empty, finite, and not digital silence. This proves only that the Android AAR can execute the graph pipeline for synthetic inputs if the test passes. It does not establish speech intelligibility, Urdu preservation, female voice quality, or real-device performance.
+
+The Java mel unit tests have passed in CI on the synthetic reference fixture. Exact parity across multiple lengths and actual audio fixtures remains required before production integration.
