@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
         worker.execute(() -> {
             String result;
             try {
-                File modelDirectory = getExternalFilesDir("facodec");
+                File modelDirectory = new File(getFilesDir(), "facodec");
                 if (modelDirectory == null) {
                     throw new IllegalStateException("FACodec app storage is unavailable");
                 }
@@ -181,7 +181,7 @@ public final class MainActivity extends Activity {
     }
 
     private void updateConversionAvailability() {
-        File modelDirectory = getExternalFilesDir("facodec");
+        File modelDirectory = new File(getFilesDir(), "facodec");
         boolean modelsReady = modelDirectory != null;
         if (modelsReady) {
             for (String name : MODEL_FILES) {
@@ -212,7 +212,7 @@ public final class MainActivity extends Activity {
         status.setText("Reading WAV files, resampling to 16 kHz and running FACodec...");
         worker.execute(() -> {
             try {
-                File modelDirectory = getExternalFilesDir("facodec");
+                File modelDirectory = new File(getFilesDir(), "facodec");
                 if (modelDirectory == null) throw new IllegalStateException("App model directory unavailable.");
                 FacodecWavAudio.Audio source;
                 FacodecWavAudio.Audio reference;
@@ -308,7 +308,7 @@ public final class MainActivity extends Activity {
                 if (contractError != null) text.append(contractError).append("\n");
                 text.append("Note: output node names are reported but not hard-coded; only documented output tensor types and shapes are checked.");
                 if (contractError == null) {
-                    File modelDirectory = getExternalFilesDir("facodec");
+                    File modelDirectory = new File(getFilesDir(), "facodec");
                     if (modelDirectory == null) throw new IllegalStateException("App model directory unavailable.");
                     if (!modelDirectory.exists() && !modelDirectory.mkdirs()) {
                         throw new IllegalStateException("Could not create private FACodec model directory.");
