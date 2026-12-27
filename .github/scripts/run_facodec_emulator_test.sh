@@ -20,7 +20,7 @@ if [[ "$ready" -ne 1 ]]; then
   exit 1
 fi
 
-# The emulator can report boot-complete before Package Manager is ready.
+# Run FACodec emulator: recover Package Manager if boot-complete arrives before it is ready.
 # Retry installation after reconnecting ADB and probing the package service.
 apk="poc/facodec-android/app/build/outputs/apk/debug/app-debug.apk"
 installed=0
