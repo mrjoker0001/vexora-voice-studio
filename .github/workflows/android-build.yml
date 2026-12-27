@@ -217,6 +217,53 @@ jobs:
                   print(name)
           PY
 
+
+  facodec-android-emulator-runtime:
+    if: (github.event_name == 'workflow_dispatch' && inputs.inspect_facodec_models == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Run pinned FACodec model inspection')
+    needs: facodec-model-inspection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android 35 SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "emulator"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Download exact pinned FACodec model artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: FACodec-Q8-pinned-model-pack-and-report
+          path: facodec-pack
+
+      - name: Test all four graphs with Android ONNX Runtime on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          script: |
+            adb shell mkdir -p /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec
+            adb push facodec-pack/facodec_encoder_q8.onnx /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec/
+            adb push facodec-pack/facodec_timbre_q8.onnx /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec/
+            adb push facodec-pack/facodec_quantize_q8.onnx /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec/
+            adb push facodec-pack/facodec_decoder_q8.onnx /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec/
+            gradle --no-daemon -p poc/facodec-android connectedDebugAndroidTest
+
   facodec-model-inspection:
     if: (github.event_name == 'workflow_dispatch' && inputs.inspect_facodec_models == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Run pinned FACodec model inspection')
     runs-on: ubuntu-latest
