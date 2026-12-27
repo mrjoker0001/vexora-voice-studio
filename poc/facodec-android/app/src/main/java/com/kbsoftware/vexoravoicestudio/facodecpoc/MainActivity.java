@@ -185,13 +185,13 @@ public final class MainActivity extends Activity {
                     FacodecInferencePipeline.Conversion result =
                             pipeline.convert(source.samples16k, reference.samples16k);
                     convertedWav = FacodecWavAudio.encodePcm16Mono(result.waveform, 16000);
-                    String report = "CONVERSION: COMPLETE (lab POC)\\n"
-                            + "Source: " + source.sourceRate + " Hz, " + source.sourceChannels + " channel(s)\\n"
-                            + "Reference: " + reference.sourceRate + " Hz, " + reference.sourceChannels + " channel(s)\\n"
-                            + "Source frames: " + result.sourceFrames + "\\n"
-                            + "Reference frames: " + result.referenceFrames + "\\n"
-                            + "Output samples: " + result.waveform.length + "\\n"
-                            + "Output: mono PCM16 WAV at 16 kHz\\n"
+                    String report = "CONVERSION: COMPLETE (lab POC)\n"
+                            + "Source: " + source.sourceRate + " Hz, " + source.sourceChannels + " channel(s)\n"
+                            + "Reference: " + reference.sourceRate + " Hz, " + reference.sourceChannels + " channel(s)\n"
+                            + "Source frames: " + result.sourceFrames + "\n"
+                            + "Reference frames: " + result.referenceFrames + "\n"
+                            + "Output samples: " + result.waveform.length + "\n"
+                            + "Output: mono PCM16 WAV at 16 kHz\n"
                             + "Synthetic model test only; Urdu speech quality and naturalness are not validated.";
                     runOnUiThread(() -> {
                         status.setText(report);
@@ -201,7 +201,7 @@ public final class MainActivity extends Activity {
                 }
             } catch (Throwable error) {
                 runOnUiThread(() -> {
-                    status.setText("CONVERSION FAILED\\n" + error.getClass().getSimpleName()
+                    status.setText("CONVERSION FAILED\n" + error.getClass().getSimpleName()
                             + ": " + String.valueOf(error.getMessage()));
                     convertButton.setEnabled(true);
                 });
