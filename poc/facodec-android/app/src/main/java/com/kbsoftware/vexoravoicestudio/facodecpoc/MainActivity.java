@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
     private Button exportButton;
     private Uri sourceUri;
     private Uri referenceUri;
-    private File convertedWavFile;
+    private volatile File convertedWavFile;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -115,9 +115,10 @@ public final class MainActivity extends Activity {
                 if (!modelDirectory.isDirectory() && !modelDirectory.mkdirs()) {
                     throw new IllegalStateException("Could not prepare FACodec app storage");
                 }
+                cleanupTemporaryWavs(modelDirectory);
                 for (String modelName : MODEL_FILES) {
-                        File destination = new File(modelDirectory, modelName);
-                        File backup = new File(modelDirectory, modelName + ".bak");
+                    File destination = new File(modelDirectory, modelName);
+                    File backup = new File(modelDirectory, modelName + ".bak");
                     if (!GraphImportTransaction.recoverInterruptedSwap(destination, backup)) {
                         throw new IllegalStateException("Could not recover interrupted model import: " + modelName);
                     }
@@ -209,7 +210,11 @@ public final class MainActivity extends Activity {
             try {
                 ConversionArtifact artifact = createConversionArtifact(
                         getContentResolver(), new File(getFilesDir(), "facodec"), sourceUri, referenceUri);
+                File previousArtifact = convertedWavFile;
                 convertedWavFile = artifact.wavFile;
+                if (previousArtifact != null && !previousArtifact.equals(artifact.wavFile)) {
+                    previousArtifact.delete();
+                }
                 runOnUiThread(() -> {
                     status.setText(artifact.report);
                     exportButton.setEnabled(true);
@@ -220,6 +225,8 @@ public final class MainActivity extends Activity {
                     status.setText("CONVERSION FAILED\\n" + error.getClass().getSimpleName()
                             + ": " + String.valueOf(error.getMessage()));
                     convertButton.setEnabled(true);
+                    File current = convertedWavFile;
+                    exportButton.setEnabled(current != null && current.isFile());
                 });
             }
         });
@@ -278,11 +285,12 @@ public final class MainActivity extends Activity {
     }
 
     private void saveConvertedWav(Uri destination) {
-        if (convertedWavFile == null || !convertedWavFile.isFile() || destination == null) return;
+        final File sourceFile = convertedWavFile;
+        if (sourceFile == null || !sourceFile.isFile() || destination == null) return;
         exportButton.setEnabled(false);
         worker.execute(() -> {
             String report;
-            try (InputStream input = new java.io.FileInputStream(convertedWavFile);
+            try (InputStream input = new java.io.FileInputStream(sourceFile);
                  OutputStream output = getContentResolver().openOutputStream(destination, "w")) {
                 if (output == null) throw new IllegalStateException("Could not open output document.");
                 byte[] buffer = new byte[32 * 1024];
@@ -423,9 +431,28 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static void cleanupTemporaryWavs(File directory) {
+        File[] files = directory.listFiles((dir, name) ->
+                name.startsWith("vexora-facodec-") && name.endsWith(".wav"));
+        if (files == null) return;
+        for (File file : files) {
+            if (file.isFile()) file.delete();
+        }
+    }
+
     @Override
     protected void onDestroy() {
-        worker.shutdownNow();
+        // Queue cleanup after active conversion/export so export keeps a stable source file.
+        try {
+            worker.execute(() -> {
+                File artifact = convertedWavFile;
+                convertedWavFile = null;
+                if (artifact != null && artifact.isFile()) artifact.delete();
+            });
+            worker.shutdown();
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            worker.shutdown();
+        }
         super.onDestroy();
     }
 }
