@@ -2,7 +2,7 @@
 
 Updated: 2026-12-27
 
-Current CI evidence: host ONNX Runtime 1.32.0 creates all four pinned Q8 sessions; the isolated FACodec POC, WAV adapter tests and main app build pass in CI. Exact-model Android API 35 emulator instrumentation is still running; no physical-device result exists.
+Current CI evidence: host ONNX Runtime 1.32.0 creates all four pinned Q8 sessions; the isolated FACodec POC, expanded multi-duration Java mel-reference tests, WAV adapter tests and main app build pass in CI run #332. Exact-model Android API 35 emulator instrumentation from run #331 is still running; no physical-device result exists.
 
 ## Scope
 
@@ -88,7 +88,7 @@ An Android instrumentation test now opens all four graphs through the Android Ja
 
 The Android POC now contains a pure-Java implementation of the upstream FACodec V2 prosody feature: 16 kHz mono float input, reflect padding of 412 samples per side, symmetric 800-sample Hann window, 1024-point real FFT, 200-sample hop, 80 HTK triangular mel filters with Slaney area normalization, magnitude spectrum, log floor at 1e-5, and the first 20 bins. This is wired into the isolated lab inference pipeline.
 
-JUnit tests compare deterministic output samples against a reference generated from the pinned upstream NumPy algorithm and verify silence-floor behavior. These tests are numerical preprocessing checks, not full graph parity. Remaining parity work includes testing several lengths and real reference fixtures, verifying exact resampling/loading behavior, and matching the resulting encoder/quantizer tensors against upstream.
+JUnit tests compare deterministic output samples against a reference generated from the pinned upstream NumPy algorithm and verify silence-floor behavior. The expanded tests now compare additional selected bins/frames for 4,000, 16,000 and 32,000-sample inputs, alongside the original 1,600-sample fixture; these numerical tests passed in CI run #332. This is still limited selected-value preprocessing parity, not full tensor parity. Remaining work includes real reference audio fixtures, verifying exact resampling/loading behavior, and matching resulting encoder/quantizer tensors against upstream.
 
 
 ## Isolated Java inference pipeline (new)
@@ -126,3 +126,8 @@ The first WAV test run compiled successfully but one stereo fixture assertion ex
 ## Lab conversion screen wiring (27 Dec 2026)
 
 The isolated FACodec POC screen offers separate source-WAV and target-reference-WAV pickers, runs the local four-graph pipeline on a worker thread, and exports the resulting 16 kHz mono PCM16 WAV through Android's document picker. Each input is limited to 16 MiB and 60 seconds. It expects the four pinned graph files in the app's `getExternalFilesDir("facodec")` directory; the emulator workflow stages them there explicitly. This is a manual lab workflow, not production integration. The exact-graph Android emulator result is still pending, and no Urdu speech quality or A17 performance result exists.
+
+
+### Multi-duration Java mel reference coverage (27 Dec 2026)
+
+The Java mel tests now compare selected output bins and frames against independently generated NumPy reference values for 4,000-, 16,000- and 32,000-sample synthetic inputs, in addition to the original 1,600-sample fixture. The new selected-value fixtures were cross-checked against the upstream-style NumPy calculation and passed in CI run #332. This increases confidence in the Java STFT/mel port across durations, but does not yet establish full intermediate-tensor parity, speech quality, or target-device performance.
