@@ -1,0 +1,45 @@
+# FACodec Android runtime spike
+
+Updated: 2026-12-27
+
+## Scope
+
+This is a separate Android feasibility app at `poc/facodec-android/`. It does not alter the production app or the existing Urdu ASR POC.
+
+- Android Java 17, min SDK 29, compile/target SDK 35.
+- Uses the official Microsoft Android ONNX Runtime AAR, pinned to `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`.
+- The app starts the native runtime and reports its version.
+- A user can select one local ONNX file through Android's document picker. The file is staged temporarily in app cache, opened as an ONNX session, and its input/output node names, tensor types and shapes are displayed.
+- Temporary staged model files are deleted after inspection.
+- No model is downloaded, no network permission is declared, and no audio is recorded, uploaded or converted.
+- The selected graph is inspected individually; the four-graph conversion pipeline is not implemented.
+
+## Why this first step
+
+The FACodec adapter documents four graph contracts, but these declarations must be checked against the actual pinned ONNX files. This spike establishes whether the Android ONNX Runtime package loads and can parse a selected graph on a supported device. CI additionally checks that the APK contains the ARM64 runtime libraries.
+
+The official ONNX Runtime Java documentation describes session creation and inspection through `getInputInfo()` / `getOutputInfo()`; Microsoft publishes Java artifacts through Maven Central. See:
+- https://onnxruntime.ai/docs/get-started/with-java.html
+- https://central.sonatype.com/artifact/com.microsoft.onnxruntime/onnxruntime-android
+
+## Current limits
+
+- CI compilation and APK ABI inspection are not physical-device runtime proof.
+- No FACodec weights are included or downloaded by this POC.
+- No graph contract is approved until each pinned graph is selected and its metadata is compared against the adapter's expected names, types and ranks.
+- No preprocessing, mel feature extraction, quantizer tensor handling, decoder inference, WAV output or source/reference alignment is implemented.
+- No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
+- Production app remains unchanged.
+
+## Next engineering gates
+
+1. Obtain the exact four Q8 graph files from the pinned immutable model revision; record exact bytes and SHA-256 only after downloading and independently hashing the files.
+2. Run the graph inspector against all four graphs and compare actual metadata to the adapter contract; reject mismatches.
+3. Add reproducible Java tests for the contract validator.
+4. Port the upstream preprocessing and compare intermediate tensors against a pinned upstream reference fixture before attempting conversion.
+5. Implement one offline conversion pass only after graph and preprocessing parity pass.
+6. Measure memory, latency, thermal behavior and audio quality on the Galaxy A17; do not infer these from CI.
+
+## Safety and privacy
+
+Use an original fictional target voice or a voice whose owner has explicitly authorized synthetic reproduction and the intended use. This spike only inspects model files and does not clone or generate any voice.
