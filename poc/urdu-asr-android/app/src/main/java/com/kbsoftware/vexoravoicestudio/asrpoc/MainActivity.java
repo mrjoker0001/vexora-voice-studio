@@ -8,6 +8,8 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Debug;
+import android.os.PowerManager;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -195,9 +197,11 @@ public final class MainActivity extends Activity {
             }
             File modelDirectory =
                     IndicLekhanModelInstaller.getInstalledDirectory(getApplicationContext());
+            int pssBeforeInitKb = getProcessPssKb();
             long initStartedAt = System.nanoTime();
             recognizer = WavPcm16Transcriber.createRecognizer(modelDirectory.getAbsolutePath());
             long recognizerInitMs = (System.nanoTime() - initStartedAt) / 1_000_000L;
+            int pssAfterInitKb = getProcessPssKb();
             OnlineRecognizer activeRecognizer = recognizer;
             final WavPcm16Transcriber.TranscriptionResult result;
             try (InputStream input = getContentResolver().openInputStream(uri)) {
@@ -205,12 +209,20 @@ public final class MainActivity extends Activity {
                 result = WavPcm16Transcriber.transcribeDetailed(input, activeRecognizer);
             }
             String transcript = result.transcript == null ? "" : result.transcript;
+            int pssAfterInferenceKb = getProcessPssKb();
+            String thermalStatus = getThermalStatusLabel();
             String report = String.format(Locale.US,
                     "\n\nAudio: %.2f sec\nRecognizer init: %d ms"
                             + "\nProcessing: %d ms\nReal-time factor: %.3f"
+                            + "\nProcess PSS before init: %s"
+                            + "\nProcess PSS after init: %s"
+                            + "\nProcess PSS after inference: %s"
+                            + "\nThermal status: %s"
                             + "\n(RTF below 1.0 means faster than playback)",
                     result.audioDurationMs / 1000.0, recognizerInitMs,
-                    result.processingDurationMs, result.realTimeFactor);
+                    result.processingDurationMs, result.realTimeFactor,
+                    formatKb(pssBeforeInitKb), formatKb(pssAfterInitKb),
+                    formatKb(pssAfterInferenceKb), thermalStatus);
             runOnUiThread(() -> status.setText(
                     (transcript.trim().isEmpty()
                             ? "Transcription completed, but no words were recognized."
@@ -226,6 +238,35 @@ public final class MainActivity extends Activity {
                 transcribeButton.setEnabled(modelReady && nativeReady);
                 downloadButton.setEnabled(true);
             });
+        }
+    }
+
+    private int getProcessPssKb() {
+        try {
+            Debug.MemoryInfo memoryInfo = new Debug.MemoryInfo();
+            Debug.getMemoryInfo(memoryInfo);
+            return memoryInfo.getTotalPss();
+        } catch (RuntimeException error) {
+            return -1;
+        }
+    }
+
+    private static String formatKb(int value) {
+        return value < 0 ? "unavailable" : String.format(Locale.US, "%,d KB", value);
+    }
+
+    private String getThermalStatusLabel() {
+        PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+        if (powerManager == null) return "unavailable";
+        switch (powerManager.getCurrentThermalStatus()) {
+            case PowerManager.THERMAL_STATUS_NONE: return "none";
+            case PowerManager.THERMAL_STATUS_LIGHT: return "light";
+            case PowerManager.THERMAL_STATUS_MODERATE: return "moderate";
+            case PowerManager.THERMAL_STATUS_SEVERE: return "severe";
+            case PowerManager.THERMAL_STATUS_CRITICAL: return "critical";
+            case PowerManager.THERMAL_STATUS_EMERGENCY: return "emergency";
+            case PowerManager.THERMAL_STATUS_SHUTDOWN: return "shutdown";
+            default: return "unknown";
         }
     }
 
