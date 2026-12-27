@@ -1,0 +1,101 @@
+package com.kbsoftware.vexoravoicestudio.facodecpoc;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.IOException;
+import org.junit.Test;
+
+public final class FacodecWavAudioTest {
+    @Test
+    public void readsMono44100AndResamplesToSixteenKhz() throws Exception {
+        float[] source = new float[4410];
+        for (int i = 0; i < source.length; i++) {
+            source[i] = (float) (0.25 * Math.sin(2.0 * Math.PI * 440.0 * i / 44100.0));
+        }
+        FacodecWavAudio.Audio decoded = FacodecWavAudio.decode(
+                FacodecWavAudio.encodePcm16Mono(source, 44100));
+        assertEquals(44100, decoded.sourceRate);
+        assertEquals(1, decoded.sourceChannels);
+        assertEquals(1600, decoded.samples16k.length);
+        assertTrue(maxAbs(decoded.samples16k) > 0.20f);
+    }
+
+    @Test
+    public void downmixesStereoBeforeResampling() throws Exception {
+        byte[] wav = stereoWav(new short[]{12000, -12000, 6000, -6000}, 16000);
+        FacodecWavAudio.Audio decoded = FacodecWavAudio.decode(wav);
+        assertEquals(2, decoded.sourceChannels);
+        assertEquals(4, decoded.samples16k.length);
+        for (float sample : decoded.samples16k) assertEquals(0.0f, sample, 1.0e-6f);
+    }
+
+    @Test
+    public void exportedWaveHasPcmMonoHeaderAndClipsSamples() throws Exception {
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(new float[]{-1.2f, 0.0f, 1.2f}, 16000);
+        assertEquals("RIFF", new String(wav, 0, 4, "US-ASCII"));
+        assertEquals("WAVE", new String(wav, 8, 4, "US-ASCII"));
+        assertEquals(50, wav.length);
+        FacodecWavAudio.Audio decoded = FacodecWavAudio.decode(wav);
+        assertEquals(3, decoded.samples16k.length);
+        assertEquals(-1.0f, decoded.samples16k[0], 1.0e-5f);
+        assertEquals(0.0f, decoded.samples16k[1], 1.0e-5f);
+        assertTrue(decoded.samples16k[2] > 0.999f);
+    }
+
+    @Test(expected = IOException.class)
+    public void rejectsNonWavBytes() throws Exception {
+        FacodecWavAudio.decode(new byte[128]);
+    }
+
+    @Test(expected = IOException.class)
+    public void rejectsEightBitPcm() throws Exception {
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(new float[]{0.1f, 0.2f}, 16000);
+        wav[34] = 8;
+        FacodecWavAudio.decode(wav);
+    }
+
+    @Test(expected = IOException.class)
+    public void rejectsRiffBoundaryBeyondFile() throws Exception {
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(new float[]{0.1f, 0.2f}, 16000);
+        wav[4] = (byte) 0xff; wav[5] = (byte) 0xff;
+        wav[6] = (byte) 0xff; wav[7] = 0x7f;
+        FacodecWavAudio.decode(wav);
+    }
+
+    @Test(expected = IOException.class)
+    public void rejectsTruncatedDataChunk() throws Exception {
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(new float[]{0.1f, 0.2f}, 16000);
+        wav[40] = 100;
+        FacodecWavAudio.decode(wav);
+    }
+
+    private static float maxAbs(float[] values) {
+        float max = 0;
+        for (float value : values) max = Math.max(max, Math.abs(value));
+        return max;
+    }
+
+    private static byte[] stereoWav(short[] interleaved, int rate) {
+        int dataLength = interleaved.length * 2;
+        byte[] wav = new byte[44 + dataLength];
+        putAscii(wav, 0, "RIFF"); put32(wav, 4, 36 + dataLength); putAscii(wav, 8, "WAVE");
+        putAscii(wav, 12, "fmt "); put32(wav, 16, 16);
+        put16(wav, 20, 1); put16(wav, 22, 2); put32(wav, 24, rate);
+        put32(wav, 28, rate * 4L); put16(wav, 32, 4); put16(wav, 34, 16);
+        putAscii(wav, 36, "data"); put32(wav, 40, dataLength);
+        for (int i = 0; i < interleaved.length; i++) put16(wav, 44 + i * 2, interleaved[i]);
+        return wav;
+    }
+
+    private static void putAscii(byte[] data, int offset, String value) {
+        for (int i = 0; i < value.length(); i++) data[offset + i] = (byte) value.charAt(i);
+    }
+    private static void put16(byte[] data, int offset, int value) {
+        data[offset] = (byte) value; data[offset + 1] = (byte) (value >>> 8);
+    }
+    private static void put32(byte[] data, int offset, long value) {
+        data[offset] = (byte) value; data[offset + 1] = (byte) (value >>> 8);
+        data[offset + 2] = (byte) (value >>> 16); data[offset + 3] = (byte) (value >>> 24);
+    }
+}
