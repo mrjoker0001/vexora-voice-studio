@@ -86,8 +86,8 @@ final class FacodecInferencePipeline implements AutoCloseable {
         long[] sourceVq = runLong(quantizer, namedInputs(
                 "enc_feats", tensor(sourceFeatures, new long[]{1, 256, sourceFrames}),
                 "mel_20", tensor(alignedMel, new long[]{1, 20, sourceFrames})));
-        float[] speaker = runFloat(timbre, "enc_feats",
-                tensor(referenceFeatures, new long[]{1, 256, referenceFrames}));
+        float[] speaker = runFloat(timbre, namedInputs("enc_feats",
+                tensor(referenceFeatures, new long[]{1, 256, referenceFrames})));
         if (sourceVq.length != 6L * sourceFrames || speaker.length != 256) {
             throw new IllegalStateException("Quantizer or timbre output dimensions are invalid.");
         }
