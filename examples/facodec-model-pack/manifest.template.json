@@ -3,9 +3,7 @@
   "model_id": "OpenVoiceOS-Model-Exports/facodec",
   "revision": "14d48bc77685c763692015f4518007d30eb4bcb1",
   "task": "speech_to_speech_voice_conversion",
-  "languages": [
-    "ur-PK"
-  ],
+  "languages": ["ur-PK"],
   "source_url": "https://huggingface.co/OpenVoiceOS-Model-Exports/facodec",
   "code_license": "Apache-2.0",
   "weights_license": "Apache-2.0",
@@ -25,26 +23,26 @@
     {
       "role": "content_encoder",
       "path": "facodec_encoder_q8.onnx",
-      "bytes": 1,
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      "bytes": 4979562,
+      "sha256": "db6c42b9d5e0ad10353ba5a193d7794ba6dfe039c958571ede56c1eb2777a658"
     },
     {
       "role": "timbre_encoder",
       "path": "facodec_timbre_q8.onnx",
-      "bytes": 1,
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      "bytes": 12659511,
+      "sha256": "7102d36a9621de25a52a46c9b3ec1e7c731429d7140d7de22de8e57d0dcef73f"
     },
     {
       "role": "prosody_quantizer",
       "path": "facodec_quantize_q8.onnx",
-      "bytes": 1,
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      "bytes": 13061686,
+      "sha256": "0db5c5243d08285f4609e623df202936a4bfab04bf1b338ba275b6e49132f8b2"
     },
     {
       "role": "waveform_decoder",
       "path": "facodec_decoder_q8.onnx",
-      "bytes": 1,
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      "bytes": 38604746,
+      "sha256": "75316291882b9d14653ffc6da4c3f85ad724fe8a71f40f8096b039cdd09bda69"
     }
   ],
   "device_validation": {
