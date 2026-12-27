@@ -135,9 +135,9 @@ def _download(url: str, destination: Path) -> tuple[int, str]:
 
 
 def _onnx_value_metadata(value_info, onnx_module) -> dict:
-    tensor_type = value_info.type.tensor_type
     if not value_info.type.HasField("tensor_type"):
         raise ValueError(f"{value_info.name}: expected a tensor value")
+    tensor_type = value_info.type.tensor_type
     dtype = onnx_module.TensorProto.DataType.Name(tensor_type.elem_type)
     shape = []
     for dimension in tensor_type.shape.dim:
