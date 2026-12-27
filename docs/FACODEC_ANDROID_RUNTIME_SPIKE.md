@@ -2,7 +2,7 @@
 
 Updated: 2026-12-27
 
-Current CI evidence: host ONNX Runtime 1.32.0 creates all four pinned Q8 sessions; Android API 35 emulator instrumentation is now the next gate. This is not yet a device result.
+Current CI evidence: host ONNX Runtime 1.32.0 creates all four pinned Q8 sessions; the isolated FACodec POC, WAV adapter tests and main app build pass in CI. Exact-model Android API 35 emulator instrumentation is still running; no physical-device result exists.
 
 ## Scope
 
@@ -13,8 +13,8 @@ This is a separate Android feasibility app at `poc/facodec-android/`. It does no
 - The app starts the native runtime and reports its version.
 - A user can select one local ONNX file through Android's document picker. The file is staged temporarily in app cache, opened as an ONNX session, and its input/output node names, tensor types and shapes are displayed.
 - Temporary staged model files are deleted after inspection.
-- No model is downloaded, no network permission is declared, and no audio is recorded, uploaded or converted.
-- The selected-graph inspection screen remains available. A separate lab-only Java pipeline now opens all four pinned graphs and attempts source/reference inference on caller-provided 16 kHz float arrays.
+- The lab screen does not automatically download models or audio and does not upload or record audio. The user selects local model files and local WAV files.
+- The selected-graph inspection screen remains available. A separate lab-only Java pipeline opens all four pinned graphs and processes a selected source/reference pair.
 
 ## Verified pinned Q8 model assets
 
@@ -41,12 +41,13 @@ The exported graphs use a symbolic batch dimension; validators permit that axis 
 
 The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The pinned four graphs now all create CPU sessions in Python ONNX Runtime 1.32.0. This is host-runtime evidence, not Android evidence; the Android AAR still needs a real emulator/device session test.
 
-The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles, graph-contract unit tests pass, and its exact-model emulator workflow is running. The emulator result is not yet available; this is not physical-device runtime proof.
+The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles, graph-contract tests pass, and the WAV adapter suite passes. The exact-model emulator workflow remains in progress; its result is not yet available and this is not physical-device runtime proof.
 
 ## Current limits
 
 - No Android session has yet been validated against the exact pinned Q8 graphs on the Galaxy A17.
-- WAV import/resampling/export and production source/reference alignment are not implemented. The lab pipeline accepts pre-resampled 16 kHz float arrays and executes encoder, mel, quantizer, timbre and decoder stages; parity with upstream is still incomplete.
+- WAV import/resampling/export is wired into the isolated lab screen, not the production app. It accepts PCM16 mono/stereo WAV, downmixes stereo, linearly resamples to 16 kHz, and exports mono PCM16 WAV. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work.
+- Source/reference alignment, high-quality anti-alias resampling, and upstream tensor parity remain incomplete; linear interpolation is only a baseline.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
 - No FACodec weights are committed to the repository or embedded in the production app.
 - Production app remains unchanged.
@@ -56,8 +57,9 @@ The FACodec Android runtime POC now includes a four-graph Java inference pipelin
 1. **Complete:** obtain exact pinned Q8 graphs and verify file bytes and SHA-256; recorded above.
 2. **Pending emulator result:** parse the real four ONNX graphs and verify their tensor contracts (complete); verify exact graph session creation and synthetic end-to-end inference through the Android ONNX Runtime 1.32.0 AAR (currently running in the emulator workflow). Galaxy A17 ARM64 validation remains a separate gate.
 3. Reproduce upstream preprocessing exactly and compare intermediate tensors against a pinned reference fixture, including 16 kHz waveform normalization, mel extraction, frame alignment and quantizer inputs.
-4. Implement one offline source-plus-reference conversion pass only after runtime and preprocessing parity pass.
-5. Validate output WAV integrity and listening quality, then measure memory, latency, thermal behavior and battery impact on the Galaxy A17. Do not infer device results from CI.
+4. Compare the Android preprocessing and intermediate encoder/quantizer tensors against pinned upstream reference fixtures across multiple lengths and real audio samples.
+5. Improve resampling and source/reference validation, then test speech output quality with consented Pakistani Urdu samples.
+6. Measure memory, latency, thermal behavior and battery impact on the Galaxy A17. Do not infer device results from CI.
 
 ## Opt-in exact-model inspection
 
@@ -108,14 +110,14 @@ The first pinned Android emulator attempt did not reach Android boot: ADB repeat
 
 ## PCM WAV adapter (27 Dec 2026)
 
-A pure-Java lab adapter now imports bounded PCM16 RIFF/WAVE files, validates RIFF/chunk boundaries and PCM format, supports mono or stereo input, downmixes stereo to mono, and linearly resamples 8–96 kHz audio to 16 kHz. It exports decoded samples as mono PCM16 WAV without peak normalization and clips only values outside the PCM range. Import is capped at 64 MiB to avoid unbounded file reads. Unit tests cover 44.1 kHz resampling, stereo cancellation/downmix, WAV export round-trip, invalid input, unsupported bit depth, truncated data and RIFF boundary violations. This helper is not yet wired into the POC screen or production app; linear interpolation is a basic resampler and needs quality comparison against the pinned upstream preprocessing before adoption.
+A pure-Java lab adapter now imports bounded PCM16 RIFF/WAVE files, validates RIFF/chunk boundaries and PCM format, supports mono or stereo input, downmixes stereo to mono, and linearly resamples 8–96 kHz audio to 16 kHz. It exports decoded samples as mono PCM16 WAV without peak normalization and clips only values outside the PCM range. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work. Unit tests cover 44.1 kHz resampling, stereo cancellation/downmix, WAV export round-trip, invalid input, unsupported bit depth, truncated data and RIFF boundary violations. The adapter is wired into the isolated lab screen, not the production app. Linear interpolation is a basic resampler and needs quality comparison and anti-aliasing work before adoption.
 
 
 ### WAV adapter test correction
 
-The first WAV test run compiled successfully but one stereo fixture assertion expected four output frames from a fixture containing only two stereo frames. The parser/downmix path was not the failing assertion; the test expectation was corrected to two frames. The full unit suite is being rerun. No WAV test pass is claimed until that CI run completes.
+The first WAV test run compiled successfully but one stereo fixture assertion expected four output frames from a fixture containing only two stereo frames. The parser/downmix path was not the failing assertion; the test expectation was corrected to two frames. The expected-frame assertion was corrected, and the complete WAV unit suite subsequently passed in CI runs #303–#307.
 
 
 ## Lab conversion screen wiring (27 Dec 2026)
 
-The isolated FACodec POC screen now offers separate source-WAV and target-reference-WAV pickers, runs the local four-graph pipeline on a worker thread, and exports the resulting 16 kHz mono PCM16 WAV through Android's document picker. It expects the four pinned graph files to be present in the app's `getExternalFilesDir("facodec")` directory; the emulator workflow stages them there explicitly. This is a manual lab workflow, not production integration. It has not yet passed the exact-graph Android emulator run, and no Urdu speech quality or A17 performance result exists.
+The isolated FACodec POC screen offers separate source-WAV and target-reference-WAV pickers, runs the local four-graph pipeline on a worker thread, and exports the resulting 16 kHz mono PCM16 WAV through Android's document picker. Each input is limited to 16 MiB and 60 seconds. It expects the four pinned graph files in the app's `getExternalFilesDir("facodec")` directory; the emulator workflow stages them there explicitly. This is a manual lab workflow, not production integration. The exact-graph Android emulator result is still pending, and no Urdu speech quality or A17 performance result exists.
