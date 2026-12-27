@@ -59,3 +59,12 @@ A deterministic synthetic input (1,600 samples at 16 kHz, composed of 220 Hz and
 The Android unit test compares all 20 output bands × 9 frames (180 float values), not only selected coordinates. It currently gates maximum absolute error at 0.02 and RMS error at 0.005. The test also validates the expected row/column dimensions. This is a stronger regression check for this one synthetic fixture, but it is not full-duration, multi-input parity and does not prove that the upstream model's complete production preprocessing is equivalent for speech.
 
 The initial run that added the test before the CSV resource was present failed with a missing-reference assertion. The follow-up run containing the fixture completed successfully, including the FACodec Android unit-test job. Do not count the failed run as a model or runtime failure; it was a test-fixture ordering issue.
+
+
+### SciPy polyphase resampler candidate
+
+An isolated Java candidate, `FacodecWavAudio.resamplePolyphase`, now implements the default constant-padding `scipy.signal.resample_poly` path using a Kaiser(5.0) FIR design, rational up/down factors, filter centering, and zero extension. It is deliberately separate from the existing WAV import resampler: no production path was switched.
+
+Pinned sample fixtures cover 44.1 kHz → 16 kHz, 48 kHz → 16 kHz, 16 kHz → 44.1 kHz, and same-rate identity. The first fixture initially had incorrect expected boundary values and failed; corrected SciPy-derived values were committed, and the subsequent full workflow passed. Additional rate fixtures were added after that run and must pass CI before this candidate is considered validated.
+
+This remains a limited deterministic tone-fixture comparison, not a full waveform corpus or proof of bit-identical SciPy behavior. Before replacing the production resampler, expand to impulse, silence, deterministic noise, short clips, stereo/downmix integration, and multiple speech-like signals; compare full arrays with explicit max/RMS tolerances. Keep the existing path until that gate passes.
