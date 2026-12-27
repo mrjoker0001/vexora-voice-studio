@@ -26,7 +26,7 @@ public final class FacodecWavAudioTest {
         byte[] wav = stereoWav(new short[]{12000, -12000, 6000, -6000}, 16000);
         FacodecWavAudio.Audio decoded = FacodecWavAudio.decode(wav);
         assertEquals(2, decoded.sourceChannels);
-        assertEquals(4, decoded.samples16k.length);
+        assertEquals(2, decoded.samples16k.length);
         for (float sample : decoded.samples16k) assertEquals(0.0f, sample, 1.0e-6f);
     }
 
