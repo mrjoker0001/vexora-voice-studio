@@ -266,6 +266,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
+            # Install the target app first so Android creates its app-specific external files directory.
+            gradle --no-daemon -p poc/facodec-android installDebug
             adb shell mkdir -p /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec
             adb push facodec-pack/facodec_encoder_q8.onnx /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec/
             adb push facodec-pack/facodec_timbre_q8.onnx /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec/
