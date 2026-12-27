@@ -251,11 +251,18 @@ jobs:
 
       - name: Test all four graphs with Android ONNX Runtime on emulator
         uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 35
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          emulator-boot-timeout: 1200
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
           script: |
             adb shell mkdir -p /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec
             adb push facodec-pack/facodec_encoder_q8.onnx /sdcard/Android/data/com.kbsoftware.vexoravoicestudio.facodecpoc/files/facodec/
