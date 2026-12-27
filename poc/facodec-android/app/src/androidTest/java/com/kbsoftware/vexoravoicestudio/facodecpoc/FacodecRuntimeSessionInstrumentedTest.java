@@ -64,6 +64,37 @@ public final class FacodecRuntimeSessionInstrumentedTest {
         }
     }
 
+    @Test
+    public void pinnedGraphsRunEndToEndOnSyntheticAudio() throws Exception {
+        File directory = InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getExternalFilesDir("facodec");
+        assertNotNull("External app files directory unavailable", directory);
+        float[] source = tone(2.0, 220.0, 0.12f);
+        float[] reference = tone(2.0, 173.0, 0.12f);
+        try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(directory)) {
+            FacodecInferencePipeline.Conversion result = pipeline.convert(source, reference);
+            assertTrue("Source encoder frames must be positive", result.sourceFrames > 0);
+            assertTrue("Reference encoder frames must be positive", result.referenceFrames > 0);
+            assertTrue("Decoder output must contain audio samples", result.waveform.length > 1600);
+            double energy = 0.0;
+            for (float sample : result.waveform) {
+                assertTrue("Output must be finite", Float.isFinite(sample));
+                energy += sample * sample;
+            }
+            assertTrue("Decoder output must not be all digital silence", energy > 1.0e-8);
+        }
+    }
+
+    private static float[] tone(double seconds, double frequency, float amplitude) {
+        int count = (int) (seconds * FacodecProsodyMel.SAMPLE_RATE);
+        float[] audio = new float[count];
+        for (int i = 0; i < count; i++) {
+            audio[i] = (float) (amplitude * Math.sin(2.0 * Math.PI * frequency * i
+                    / FacodecProsodyMel.SAMPLE_RATE));
+        }
+        return audio;
+    }
+
     private static Map<String, FacodecGraphContract.NodeDescriptor> describe(
             Map<String, NodeInfo> nodes) {
         Map<String, FacodecGraphContract.NodeDescriptor> result = new LinkedHashMap<>();
