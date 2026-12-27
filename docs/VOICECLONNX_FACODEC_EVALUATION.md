@@ -81,7 +81,7 @@ Before production integration:
 - Actual ONNX graph input/output names, types, ranks and shapes inspected: yes; strict adapter contracts pass.
 - Host ONNX Runtime 1.32.0 CPU session creation for all four pinned Q8 graphs: yes.
 - Isolated Android ONNX Runtime 1.32.0 POC: yes; Java pipeline, graph-contract tests, WAV import/resampling/export and manual lab UI exist outside the production app.
-- Android API 35 x86_64 emulator exact-graph synthetic end-to-end inference: pending Run #331; the emulator has booted and reached the connected instrumentation step, but no result is available yet.
+- Android API 35 x86_64 emulator exact-graph synthetic end-to-end inference: pending Run #358. The five supporting jobs passed, exact model artifact downloaded and emulator reached connected instrumentation; no inference result is available yet. Run #356 failed, and Run #358 remains the active attempt.
 - Java prosody-mel numerical comparison: selected NumPy-reference values pass for 1,600-, 4,000-, 16,000- and 32,000-sample synthetic inputs in CI Run #332. Full intermediate-tensor parity remains open.
 - Urdu performance measured: no.
 - Galaxy A17 ARM64 inference measured: no.
