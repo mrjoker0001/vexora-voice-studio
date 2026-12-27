@@ -4,75 +4,84 @@ Updated: 2026-12-27
 
 ## Decision
 
-Add **FACodec through voiceclonnx** to the genuine speech-to-speech voice-conversion research shortlist as the next candidate for a controlled prototype. Do not integrate it into the production Android app yet.
+Keep **FACodec V2 through voiceclonnx** as the first genuine speech-to-speech conversion candidate for a controlled Android feasibility prototype. Do not integrate it into the production Android app yet.
 
 Project: https://github.com/TigreGotico/voiceclonnx  
 Engine documentation: https://github.com/TigreGotico/voiceclonnx/blob/dev/docs/engines/facodec.md  
+ONNX model repository: https://huggingface.co/OpenVoiceOS-Model-Exports/facodec  
 Upstream model family: NaturalSpeech 3 / Amphion.
 
 ## Why it is relevant
 
-The project describes actual audio-to-audio conversion: it takes a source speech file and a separate target-speaker reference recording, then produces the source words using the target timbre. It is not ASR followed by TTS.
+This is audio-to-audio conversion: a source speech recording and a separate target-speaker reference recording produce converted speech. It is not ASR followed by TTS.
 
-FACodec's documented conversion path is:
+The documented conversion path:
 1. Encode source audio into speech features.
-2. Encode the reference audio and extract a 256-dimensional target timbre embedding.
-3. Preserve source content and prosody codes.
-4. Decode those source features using the reference speaker's timbre embedding.
+2. Encode reference audio and extract a 256-dimensional target timbre embedding.
+3. Compute factorized VQ codes for source prosody/content/acoustic detail.
+4. Reconstruct using source codes and the reference timbre embedding. The documented VC recipe excludes residual codes to maximize timbre transfer.
 
-The documented sample rate is 16 kHz. The engine documentation identifies the FACodec model weights as Apache-2.0. The wrapper repository's code is also Apache-2.0. This is a materially better licensing starting point than an unlicensed Android RVC reference or a GPL-only model path, subject to checking every exact model asset and dependency before redistribution.
+The ONNX graphs are split into four components:
+- `facodec_encoder`: waveform to 256-channel encoded features.
+- `facodec_timbre`: encoded features to a 256-dimensional speaker embedding.
+- `facodec_quantize`: encoded features plus 20-bin log-mel prosody features to six code streams.
+- `facodec_decoder`: codes plus speaker embedding to waveform.
+
+The model uses 16 kHz audio, 200-sample hop length and ONNX opset 14. The model card and provenance file identify the upstream Amphion model and ONNX exports as Apache-2.0. The voiceclonnx wrapper code is Apache-2.0. This is a promising licensing starting point, but final distribution still requires preserving notices and auditing the exact pinned assets and runtime dependency license.
+
+## Model footprint and export evidence
+
+The Hugging Face model repository currently lists both FP32 and INT8/Q8 graphs. The four Q8 model-card sizes total approximately **66.1 MB** (4.7 + 12.1 + 12.5 + 36.8 MB). The repository file browser shows the four Q8 files as approximately 69.4 MB in decimal display (4.98 + 12.7 + 13.1 + 38.6 MB). The complete repository also contains FP32 alternatives, license, provenance, README and config; it is not necessary to ship both precision variants.
+
+The published FP32-vs-ONNX Runtime parity report records:
+- encoder max absolute difference: about 1.62e-05;
+- timbre extractor: about 1.43e-06;
+- quantizer: exact integer code match;
+- decoder: about 7.50e-09.
+
+The adapter documentation says the 20-bin log-mel prosody feature can be computed in NumPy using a 1024 FFT, 200 hop, 800 window, 80 mel bins at 16 kHz, then trimmed/padded to the encoder frame count. This is a practical porting target for Java/Kotlin, but it still needs parity tests against upstream.
+
+The model repository config marks the pack distributable and records Apache-2.0, opset 14, 16 kHz output, six quantizers and component names. The provenance records the upstream Amphion repository and export script revision. The Hugging Face repository's current full commit SHA has not yet been independently pinned in this project; do not download or release assets until the exact immutable revision and each file's byte size/SHA-256 are recorded.
 
 ## Evidence and limits
 
-The project's public demo verification uses faster-whisper `base.en` on a single English sentence of 26 words. Its published FACodec demo outputs scored 0% WER on that one sentence. Its quantization page also reports 0% for FACodec FP32 and INT8 on the same tiny English sample.
+The public demo reports 0% WER for two converted English reference voices, but the test uses edge-tts English source speech and Whisper base.en. It is a very small English demonstration, not a meaningful Urdu benchmark:
+- no held-out Pakistani Urdu or Urdu-English code-switch evaluation is reported;
+- English-specific recognition does not validate Urdu word preservation;
+- WER does not measure target-speaker similarity, feminine voice quality, naturalness, prosody or artifacts;
+- the Q8/INT8 result must be quality-tested on a proper corpus before choosing quantization.
 
-These figures are **not** a meaningful Urdu benchmark:
-- one short English sentence is not a held-out corpus;
-- the recognizer is English-specific;
-- no Pakistani Urdu or Urdu-English code-switch evaluation is reported;
-- WER alone does not measure target-speaker similarity, feminine voice quality, naturalness, prosody, or artifact levels;
-- the quantization page explicitly warns that one sentence is too small to recommend INT8.
-
-The repository says all engines run with ONNX Runtime and NumPy at runtime, but its user-facing implementation is a Python library. That does not prove an Android Java/Kotlin implementation exists. The feature extraction, mel calculation, codebook handling, model I/O, audio resampling and decoding glue would need to be mapped to Android-compatible code and exact ONNX graph signatures.
-
-The repository currently shows a small community footprint. Treat it as a research lead, not a production-grade dependency.
-
-## Candidate comparison within voiceclonnx
-
-- **FACodec:** Apache-2.0 weights; 16 kHz; source content/prosody separated from target timbre; first candidate to prototype.
-- **Chatterbox VC path:** MIT model licensing is documented, but its engine page notes a license disagreement between upstream and one export card. Resolve provenance before use.
-- **OpenVoice:** MIT, but tone-colour transfer may not preserve all source performance details as desired; compare empirically.
-- **CosyVoice:** Apache-2.0 weights, but 22.05 kHz and a more involved flow-matching runtime; defer until FACodec.
-- **Bicodec:** weights are CC-BY-NC-SA 4.0; exclude from any commercial-capable build.
-- Other engines have separate licenses and quality/performance risks; do not treat the wrapper's Apache license as covering all model weights.
+The repository's runtime is Python using ONNX Runtime and NumPy. That does not prove Android Java/Kotlin integration. Android must supply a compatible ONNX Runtime build and a tested implementation of preprocessing, mel extraction, graph I/O, codebook conversion, audio resampling and output decoding. No A17 inference benchmark exists.
 
 ## Android prototype gates
 
-Before any production integration:
-1. Pin the exact voiceclonnx commit and exact FACodec Hugging Face model revision.
-2. Download only the FACodec assets needed for inference and record exact byte sizes, SHA-256 hashes, upstream owners and licenses.
-3. Audit every ONNX graph input/output name, type, rank, dynamic dimension and sample-rate expectation.
-4. Confirm the model can run through Android ONNX Runtime on arm64-v8a without Python, CUDA or network access at inference time.
-5. Port the NumPy mel/prosody and audio preprocessing operations to tested Java/Kotlin or a small license-cleared native component, with parity tests against upstream outputs.
-6. Test source/reference lengths, silence, clipping, mono/stereo, sample-rate conversion, and bounded-memory streaming.
-7. Evaluate with consented Pakistani Urdu speakers and native transcript reviewers. Include Urdu-English code switching, names, numbers, aspirated/retroflex consonants, emotional delivery and varied speaking rates.
-8. Separately score source-to-output word preservation, speaker similarity, natural feminine timbre, intelligibility, latency/RTF, peak memory, thermal behavior and battery on the Galaxy A17 4G.
-9. Use only a fictional or explicitly authorized adult target voice. Do not imitate a real person without permission.
+Before production integration:
+1. Pin the exact voiceclonnx source commit and full immutable Hugging Face model revision.
+2. Record SHA-256 and exact byte size for the four chosen Q8 or FP32 graphs, plus LICENSE, provenance and config.
+3. Audit all ONNX graph input/output names, element types, ranks, dynamic dimensions and sample-rate expectations from the actual graph metadata.
+4. Confirm Android ONNX Runtime loads and executes all four graphs on arm64-v8a without Python, CUDA or network access during inference.
+5. Port NumPy preprocessing and log-mel calculation to tested Java/Kotlin and compare intermediate tensors and output against upstream.
+6. Test source/reference lengths, silence, clipping, mono/stereo, resampling, chunking, cancellation and bounded-memory behavior.
+7. Evaluate with consented Pakistani Urdu speakers and native transcript reviewers, including code-switching, names, numbers, aspirated/retroflex sounds, emotion and speaking-rate variation.
+8. Separately score word preservation, target speaker similarity, natural feminine timbre, intelligibility, latency/RTF, peak memory, thermal behavior, battery and stability on Galaxy A17 4G.
+9. Use a fictional or explicitly authorized adult target voice. Do not imitate a real person without permission.
 
 ## Current status
 
-- Research shortlist: **added; FACodec is the first Android feasibility candidate**.
-- Model assets downloaded into VEXORA: no.
+- Research shortlist: **FACodec V2 is the first Android feasibility candidate**.
+- ONNX assets downloaded into VEXORA: no.
 - Android ONNX integration: no.
 - Urdu performance measured: no.
 - Galaxy A17 inference measured: no.
 - Production voice-conversion feature: no.
 
-The existing Urdu ASR POC remains separate and is not a voice-conversion engine. No production UI should label ASR+TTS, pitch shifting or EQ as speech-to-speech voice conversion.
+The existing Urdu ASR POC remains separate and is not a voice-conversion engine. Do not label ASR+TTS, pitch shifting or EQ as speech-to-speech voice conversion.
 
 ## Sources
 
-- voiceclonnx repository and engine/license matrix: https://github.com/TigreGotico/voiceclonnx
-- FACodec architecture and Apache-2.0 model note: https://github.com/TigreGotico/voiceclonnx/blob/dev/docs/engines/facodec.md
-- English demo verification: https://github.com/TigreGotico/voiceclonnx/blob/dev/demo/VERIFICATION.md
-- Quantization comparison and its one-sentence limitation: https://github.com/TigreGotico/voiceclonnx/blob/dev/docs/QUANTS.md
+- voiceclonnx repository and runtime description: https://github.com/TigreGotico/voiceclonnx
+- FACodec adapter, graph contract, prosody mel and conversion recipe: https://github.com/TigreGotico/voiceclonnx/blob/dev/docs/engines/facodec.md
+- ONNX model card and parity report: https://huggingface.co/OpenVoiceOS-Model-Exports/facodec
+- Model file list and approximate Q8 sizes: https://huggingface.co/OpenVoiceOS-Model-Exports/facodec/tree/main
+- Model provenance: https://huggingface.co/OpenVoiceOS-Model-Exports/facodec/blob/main/PROVENANCE.md
+- Upstream FACodec architecture and 16 kHz support: https://huggingface.co/amphion/naturalspeech3_facodec
