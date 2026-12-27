@@ -176,3 +176,8 @@ A new opt-in exact-model inspection/emulator run is being triggered against the 
 A comparison with the pinned upstream `voiceclonnx/audio.py` helper shows that its audio loader downmixes channels by arithmetic mean, then uses `scipy.signal.resample_poly` (default Kaiser window, beta 5) for downsampling and linear interpolation for upsampling. The Android WAV adapter currently downmixes PCM16 to float mono and uses a Blackman-windowed sinc resampler for both directions. The Android filter has focused passband and alias-rejection tests, but it is intentionally not numerically identical to the upstream SciPy resampler. Therefore, any future intermediate-tensor parity fixture must either use native 16 kHz PCM16 inputs (so no resampling is applied) or explicitly account for this resampler difference; do not interpret resampled-input tensor deltas as a FACodec graph mismatch. Exact parity for arbitrary input sample rates remains open.
 
 The Java mel path itself mirrors the upstream reflect padding, Hann window, 1024-point magnitude STFT, 200-sample hop, 80-bin HTK/Slaney filterbank, log floor and first-20-bin selection. Existing unit tests cover selected mel values on synthetic lengths, not the full waveform-to-quantizer tensor chain. No claim of full preprocessing parity is made.
+
+
+### Emulator diagnostic instrumentation (27 Dec 2026)
+
+The Android instrumentation tests now emit stage markers for each graph session open and for synthetic conversion setup, session creation, conversion start, and conversion completion. These markers are diagnostic only and do not include audio samples or user content. They are intended to distinguish slow emulator initialization from a graph-specific execution stall when the connected Android test runs.
