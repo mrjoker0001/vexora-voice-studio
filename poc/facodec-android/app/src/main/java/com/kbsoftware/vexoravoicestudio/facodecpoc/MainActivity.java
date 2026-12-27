@@ -35,6 +35,8 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView status;
     private Button inspectButton;
+    private Button sourceButton;
+    private Button referenceButton;
     private Button convertButton;
     private Button exportButton;
     private Uri sourceUri;
@@ -68,12 +70,12 @@ public final class MainActivity extends Activity {
         });
         root.addView(inspectButton);
 
-        Button sourceButton = new Button(this);
+        sourceButton = new Button(this);
         sourceButton.setText("Choose source voice WAV");
         sourceButton.setOnClickListener(v -> chooseAudio(PICK_SOURCE));
         root.addView(sourceButton);
 
-        Button referenceButton = new Button(this);
+        referenceButton = new Button(this);
         referenceButton.setText("Choose target voice reference WAV");
         referenceButton.setOnClickListener(v -> chooseAudio(PICK_REFERENCE));
         root.addView(referenceButton);
@@ -203,13 +205,18 @@ public final class MainActivity extends Activity {
 
     private void runConversion() {
         if (sourceUri == null || referenceUri == null) return;
+        final Uri selectedSource = sourceUri;
+        final Uri selectedReference = referenceUri;
         convertButton.setEnabled(false);
+        sourceButton.setEnabled(false);
+        referenceButton.setEnabled(false);
         exportButton.setEnabled(false);
         status.setText("Reading WAV files, resampling to 16 kHz and running FACodec...");
         worker.execute(() -> {
             try {
                 ConversionArtifact artifact = createConversionArtifact(
-                        getContentResolver(), new File(getFilesDir(), "facodec"), sourceUri, referenceUri);
+                        getContentResolver(), new File(getFilesDir(), "facodec"),
+                        selectedSource, selectedReference);
                 File previousArtifact = convertedWavFile;
                 convertedWavFile = artifact.wavFile;
                 if (previousArtifact != null && !previousArtifact.equals(artifact.wavFile)) {
@@ -218,12 +225,16 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     status.setText(artifact.report);
                     exportButton.setEnabled(true);
+                    sourceButton.setEnabled(true);
+                    referenceButton.setEnabled(true);
                     convertButton.setEnabled(true);
                 });
             } catch (Throwable error) {
                 runOnUiThread(() -> {
                     status.setText("CONVERSION FAILED\\n" + error.getClass().getSimpleName()
                             + ": " + String.valueOf(error.getMessage()));
+                    sourceButton.setEnabled(true);
+                    referenceButton.setEnabled(true);
                     convertButton.setEnabled(true);
                     File current = convertedWavFile;
                     exportButton.setEnabled(current != null && current.isFile());
