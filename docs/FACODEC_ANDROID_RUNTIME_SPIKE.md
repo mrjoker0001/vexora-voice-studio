@@ -114,3 +114,8 @@ A pure-Java lab adapter now imports bounded PCM16 RIFF/WAVE files, validates RIF
 ### WAV adapter test correction
 
 The first WAV test run compiled successfully but one stereo fixture assertion expected four output frames from a fixture containing only two stereo frames. The parser/downmix path was not the failing assertion; the test expectation was corrected to two frames. The full unit suite is being rerun. No WAV test pass is claimed until that CI run completes.
+
+
+## Lab conversion screen wiring (27 Dec 2026)
+
+The isolated FACodec POC screen now offers separate source-WAV and target-reference-WAV pickers, runs the local four-graph pipeline on a worker thread, and exports the resulting 16 kHz mono PCM16 WAV through Android's document picker. It expects the four pinned graph files to be present in the app's `getExternalFilesDir("facodec")` directory; the emulator workflow stages them there explicitly. This is a manual lab workflow, not production integration. It has not yet passed the exact-graph Android emulator run, and no Urdu speech quality or A17 performance result exists.
