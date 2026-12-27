@@ -21,3 +21,5 @@ The Q8 graphs are a feasibility candidate, not a quality selection. Compare FP32
 ## Android runtime caution
 
 The Q8 graph export must pass an actual runtime-kernel check before it can be used on Android. A first CPU ONNX Runtime session attempt in CI reported `NOT_IMPLEMENTED` for a `ConvInteger(10)` node. The metadata-only inspector can verify graph structure and hashes, but it does not prove executable compatibility. Keep this as a blocking gate; do not ship the Q8 graphs based only on metadata inspection.
+
+The exported graphs may declare a symbolic batch dimension. The validation contract accepts that symbol only on documented batch axes; all other fixed dimensions must match exactly.
