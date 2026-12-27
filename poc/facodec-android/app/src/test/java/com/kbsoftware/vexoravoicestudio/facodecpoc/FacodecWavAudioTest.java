@@ -1,5 +1,6 @@
 package com.kbsoftware.vexoravoicestudio.facodecpoc;
 
+import java.io.ByteArrayOutputStream;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
