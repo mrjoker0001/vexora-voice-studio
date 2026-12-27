@@ -266,7 +266,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            # Install the target app first so Android creates its app-specific external files directory.
+            # Install the target app first, then stage verified graphs into app-private internal storage.
             gradle --no-daemon -p poc/facodec-android installDebug
             # Stage shell-readable temporary files, then copy into app-private internal storage.
             adb shell run-as com.kbsoftware.vexoravoicestudio.facodecpoc mkdir -p files/facodec
