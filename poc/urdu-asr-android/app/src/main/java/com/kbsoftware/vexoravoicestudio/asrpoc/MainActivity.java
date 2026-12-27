@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
     private Button downloadButton;
     private Button transcribeButton;
     private volatile boolean modelReady = false;
+    private boolean nativeReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,6 +41,7 @@ public final class MainActivity extends Activity {
         try {
             Class.forName(OnlineRecognizer.class.getName(), true,
                     OnlineRecognizer.class.getClassLoader());
+            nativeReady = true;
             nativeStatus = "JNI native library load: SUCCESS";
         } catch (Throwable error) {
             nativeStatus = "JNI native library load: FAILED\n"
@@ -97,7 +99,7 @@ public final class MainActivity extends Activity {
                 boolean valid = IndicLekhanModelInstaller.verifyInstalled(getApplicationContext());
                 modelReady = valid;
                 runOnUiThread(() -> {
-                    transcribeButton.setEnabled(valid);
+                    transcribeButton.setEnabled(valid && nativeReady);
                     if (valid) {
                         status.setText(status.getText() + "\nVerified model already installed.");
                         downloadButton.setText("Re-download verified model");
@@ -139,7 +141,7 @@ public final class MainActivity extends Activity {
                             : "Installed model failed its final integrity check.");
                     downloadButton.setText("Re-download verified model");
                     downloadButton.setEnabled(true);
-                    transcribeButton.setEnabled(valid);
+                    transcribeButton.setEnabled(valid && nativeReady);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
@@ -154,6 +156,10 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseWav() {
+        if (!nativeReady) {
+            status.setText("Native audio runtime is unavailable on this device. Transcription is disabled.");
+            return;
+        }
         if (!modelReady) {
             status.setText("Install and verify the Urdu model first.");
             return;
@@ -206,7 +212,7 @@ public final class MainActivity extends Activity {
         } finally {
             if (recognizer != null) recognizer.release();
             runOnUiThread(() -> {
-                transcribeButton.setEnabled(modelReady);
+                transcribeButton.setEnabled(modelReady && nativeReady);
                 downloadButton.setEnabled(true);
             });
         }
