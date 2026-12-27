@@ -89,6 +89,18 @@ public class WavPcm16TranscriberTest {
     }
 
     @Test
+    public void rejectsChunkBeyondDeclaredRiffBoundary() throws Exception {
+        byte[] wav = wav(16000, 1, 16, new short[] {1234, 2345});
+        // The RIFF payload is shorter than the declared fmt + data chunks.
+        wav[4] = 35;
+        wav[5] = 0;
+        wav[6] = 0;
+        wav[7] = 0;
+        assertThrows(IOException.class, () -> WavPcm16Transcriber.readPcm16Wav(
+                new ByteArrayInputStream(wav), (samples, rate) -> {}));
+    }
+
+    @Test
     public void rejectsTruncatedDataChunk() throws Exception {
         byte[] wav = wav(16000, 1, 16, new short[] {1234});
         // Increase declared data length by one PCM16 sample without adding bytes.
