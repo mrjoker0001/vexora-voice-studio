@@ -435,8 +435,13 @@ public final class MainActivity extends Activity {
         File[] files = directory.listFiles((dir, name) ->
                 name.startsWith("vexora-facodec-") && name.endsWith(".wav"));
         if (files == null) return;
+        // A recreated Activity may share an export in progress with its predecessor.
+        // Only remove abandoned artifacts older than 24 hours.
+        long staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L;
         for (File file : files) {
-            if (file.isFile()) file.delete();
+            if (file.isFile() && file.lastModified() < staleBefore) {
+                file.delete();
+            }
         }
     }
 
