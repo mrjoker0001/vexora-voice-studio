@@ -312,13 +312,10 @@ public final class MainActivity extends Activity {
                         partial.delete();
                         throw new IllegalStateException("Imported graph size verification failed.");
                     }
-                    if (destination.exists() && !destination.delete()) {
+                    File backup = new File(modelDirectory, MODEL_FILES[role] + ".bak");
+                    if (!GraphImportTransaction.activate(partial, destination, backup)) {
                         partial.delete();
-                        throw new IllegalStateException("Could not replace the previously imported graph.");
-                    }
-                    if (!partial.renameTo(destination)) {
-                        partial.delete();
-                        throw new IllegalStateException("Could not activate the imported graph.");
+                        throw new IllegalStateException("Could not safely activate the imported graph; the previous graph was preserved where possible.");
                     }
                     text.append("\nIMPORTED: ").append(destination.getName())
                             .append("\nStored in private app storage.\n");
