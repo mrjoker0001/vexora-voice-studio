@@ -1,7 +1,6 @@
 package com.kbsoftware.vexoravoicestudio.facodecpoc;
 
 import ai.onnxruntime.NodeInfo;
-import ai.onnxruntime.OnnxJavaType;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
@@ -153,68 +152,29 @@ public final class MainActivity extends Activity {
 
     private static String validateContract(int role, Map<String, NodeInfo> inputs,
                                            Map<String, NodeInfo> outputs) {
-        String[] expectedNames;
-        OnnxJavaType[] expectedTypes;
-        long[][] expectedShapes;
-        OnnxJavaType outputType = OnnxJavaType.FLOAT;
-        long[] outputShape;
-        switch (role) {
-            case 0:
-                expectedNames = new String[]{"wav"};
-                expectedTypes = new OnnxJavaType[]{OnnxJavaType.FLOAT};
-                expectedShapes = new long[][]{{1, 1, -1}};
-                outputShape = new long[]{1, 256, -1};
-                break;
-            case 1:
-                expectedNames = new String[]{"enc_feats"};
-                expectedTypes = new OnnxJavaType[]{OnnxJavaType.FLOAT};
-                expectedShapes = new long[][]{{1, 256, -1}};
-                outputShape = new long[]{1, 256};
-                break;
-            case 2:
-                expectedNames = new String[]{"enc_feats", "mel_20"};
-                expectedTypes = new OnnxJavaType[]{OnnxJavaType.FLOAT, OnnxJavaType.FLOAT};
-                expectedShapes = new long[][]{{1, 256, -1}, {1, 20, -1}};
-                outputType = OnnxJavaType.INT64;
-                outputShape = new long[]{6, 1, -1};
-                break;
-            case 3:
-                expectedNames = new String[]{"vq_ids", "spk_embs"};
-                expectedTypes = new OnnxJavaType[]{OnnxJavaType.INT64, OnnxJavaType.FLOAT};
-                expectedShapes = new long[][]{{6, 1, -1}, {1, 256}};
-                outputShape = new long[]{1, 1, -1};
-                break;
-            default:
-                return "Unknown graph role.";
-        }
-        if (inputs.size() != expectedNames.length) return "Expected " + expectedNames.length + " input(s), found " + inputs.size();
-        for (int i = 0; i < expectedNames.length; i++) {
-            NodeInfo node = inputs.get(expectedNames[i]);
-            if (node == null) return "Missing expected input: " + expectedNames[i];
-            if (!(node.getInfo() instanceof TensorInfo)) return "Input is not a tensor: " + expectedNames[i];
-            TensorInfo tensor = (TensorInfo) node.getInfo();
-            String issue = checkTensor(expectedNames[i], tensor, expectedTypes[i], expectedShapes[i]);
-            if (issue != null) return issue;
-        }
-        if (outputs.size() != 1) return "Expected one output tensor, found " + outputs.size();
-        NodeInfo output = outputs.values().iterator().next();
-        if (!(output.getInfo() instanceof TensorInfo)) return "Output is not a tensor.";
-        return checkTensor("output", (TensorInfo) output.getInfo(), outputType, outputShape);
+        Map<String, FacodecGraphContract.NodeDescriptor> inputDescriptors =
+                describeNodes(inputs);
+        Map<String, FacodecGraphContract.NodeDescriptor> outputDescriptors =
+                describeNodes(outputs);
+        return FacodecGraphContract.validate(role, inputDescriptors, outputDescriptors);
     }
 
-    private static String checkTensor(String name, TensorInfo tensor,
-                                      OnnxJavaType expectedType, long[] expectedShape) {
-        if (tensor.type != expectedType) return name + " type mismatch: expected " + expectedType + ", got " + tensor.type;
-        long[] actual = tensor.getShape();
-        if (actual.length != expectedShape.length) {
-            return name + " rank mismatch: expected " + expectedShape.length + ", got " + actual.length;
-        }
-        for (int i = 0; i < expectedShape.length; i++) {
-            if (expectedShape[i] >= 0 && actual[i] >= 0 && actual[i] != expectedShape[i]) {
-                return name + " dimension " + i + " mismatch: expected " + expectedShape[i] + ", got " + actual[i];
+    private static Map<String, FacodecGraphContract.NodeDescriptor> describeNodes(
+            Map<String, NodeInfo> nodes) {
+        Map<String, FacodecGraphContract.NodeDescriptor> described = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, NodeInfo> entry : nodes.entrySet()) {
+            NodeInfo node = entry.getValue();
+            if (node.getInfo() instanceof TensorInfo) {
+                TensorInfo tensor = (TensorInfo) node.getInfo();
+                described.put(entry.getKey(), new FacodecGraphContract.NodeDescriptor(
+                        entry.getKey(), tensor.type.name(), tensor.getShape(), true));
+            } else {
+                described.put(entry.getKey(), new FacodecGraphContract.NodeDescriptor(
+                        entry.getKey(), node.getInfo().getClass().getSimpleName(),
+                        new long[0], false));
             }
         }
-        return null;
+        return described;
     }
 
     private static void appendNodes(StringBuilder text, Map<String, NodeInfo> nodes) {
