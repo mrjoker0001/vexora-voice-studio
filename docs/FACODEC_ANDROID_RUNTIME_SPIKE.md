@@ -181,3 +181,8 @@ The Java mel path itself mirrors the upstream reflect padding, Hann window, 1024
 ### Emulator diagnostic instrumentation (27 Dec 2026)
 
 The Android instrumentation tests now emit stage markers for each graph session open and for synthetic conversion setup, session creation, conversion start, and conversion completion. These markers are diagnostic only and do not include audio samples or user content. They are intended to distinguish slow emulator initialization from a graph-specific execution stall when the connected Android test runs.
+
+
+### Bounded emulator diagnostics (27 Dec 2026)
+
+The connected Android instrumentation step now has an 18-minute inner timeout inside the 35-minute emulator job. Before the test it clears logcat; after completion or timeout it prints the `VEXORA_FACODEC_TEST` stage markers. This preserves diagnostic evidence even if ONNX inference stalls under software CPU emulation. A timeout is reported as an inconclusive runtime test, not as proof that the model graphs are invalid.
