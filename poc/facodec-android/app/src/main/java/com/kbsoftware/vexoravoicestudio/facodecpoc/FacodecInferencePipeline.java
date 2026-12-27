@@ -19,6 +19,7 @@ import java.util.Map;
 final class FacodecInferencePipeline implements AutoCloseable {
     static final int SAMPLE_RATE = 16000;
     static final int MAX_AUDIO_SAMPLES = SAMPLE_RATE * 60;
+    static final int MAX_OUTPUT_SAMPLES = SAMPLE_RATE * 65;
     private final OrtEnvironment environment;
     private final OrtSession encoder;
     private final OrtSession timbre;
@@ -95,7 +96,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
         if (sourceVq.length != 6L * sourceFrames || speaker.length != 256) {
             throw new IllegalStateException("Quantizer or timbre output dimensions are invalid.");
         }
-        float[] waveform = runFloat(decoder, namedInputs(
+        float[] waveform = runFloatWaveform(decoder, namedInputs(
                 "vq_ids", tensor(sourceVq, new long[]{6, 1, sourceFrames}),
                 "spk_embs", tensor(speaker, new long[]{1, 256})));
         if (waveform.length == 0) throw new IllegalStateException("Decoder returned an empty waveform.");
@@ -125,6 +126,24 @@ final class FacodecInferencePipeline implements AutoCloseable {
         if (shape.length != 3 || shape[0] != 1 || shape[1] != 256 || shape[2] < 1
                 || shape[2] > Integer.MAX_VALUE) {
             throw new IllegalStateException(label + " returned unexpected shape " + java.util.Arrays.toString(shape));
+        }
+        return (int) shape[2];
+    }
+
+    private float[] runFloatWaveform(OrtSession session, Map<String, OnnxTensor> inputs) throws Exception {
+        try (OrtSession.Result result = session.run(inputs)) {
+            TensorInfo info = (TensorInfo) result.get(0).getInfo();
+            checkedWaveformSamples(info.getShape());
+            return flattenFloat(result.get(0).getValue());
+        } finally {
+            closeInputs(inputs);
+        }
+    }
+
+    static int checkedWaveformSamples(long[] shape) {
+        if (shape == null || shape.length != 3 || shape[0] != 1 || shape[1] != 1
+                || shape[2] < 1 || shape[2] > MAX_OUTPUT_SAMPLES) {
+            throw new IllegalStateException("Decoder returned an unexpected or oversized waveform shape.");
         }
         return (int) shape[2];
     }
