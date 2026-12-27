@@ -2,7 +2,7 @@
 
 Updated: 2026-12-27
 
-Current CI evidence (27 Dec 2026): CI run #341 passed the main Android build/APK audit, FACodec Android POC compile and graph-contract tests, ARM64 native-library audit, Urdu ASR POC tests, and dataset/APK audit tests. Run #340 also passed all standard jobs. Exact-model Android API 35 emulator run #331 booted and staged the pinned graphs, but its instrumentation step timed out after 35 minutes: the graph-session test completed and the second synthetic end-to-end inference test did not finish before timeout; no test failure was reported before timeout. This is not an Android inference pass. No physical Galaxy A17 result exists.
+Current CI evidence (27 Dec 2026): Run #358 has passed all five supporting jobs: production APK build/structure audit, exact pinned model inspection and host CPU session creation, FACodec Android POC compile/graph-contract tests/ARM64 native-library audit, Urdu ASR POC tests, and WAV/APK audit tests. Its Android API 35 x86_64 emulator job has successfully set up the SDK and downloaded the exact model artifact; the connected instrumentation step is still running. GitHub job-log retrieval currently returns BlobNotFound, so no stage output or inference result is yet available. Run #356's emulator job ended in failure; it is not an inference success. No physical Galaxy A17 result exists.
 
 ## Scope
 
@@ -41,7 +41,7 @@ The exported graphs use a symbolic batch dimension; validators permit that axis 
 
 The graph report shows `ConvInteger` operators in all four Q8 graphs (59 encoder, 4 timbre, 4 quantizer, 55 decoder). A prior Python ONNX Runtime CPU session-creation attempt failed on `ConvInteger(10)` with `NOT_IMPLEMENTED`. Metadata inspection is not execution, so the successful graph-contract audit does not resolve this risk. The pinned four graphs now all create CPU sessions in Python ONNX Runtime 1.32.0. This is host-runtime evidence, not Android evidence; the Android AAR still needs a real emulator/device session test.
 
-The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles, graph-contract tests pass, and the WAV adapter suite passes. The exact-model emulator workflow has reached the connected instrumentation step after the Linux TCG boot fix; its result is not yet available and this is not physical-device runtime proof.
+The FACodec Android runtime POC now includes a four-graph Java inference pipeline and a synthetic-audio end-to-end instrumentation test. The pipeline uses the actual encoder output tensor dimensions for mel alignment and checks decoded samples for finite values. The isolated Android POC compiles, graph-contract tests pass, and the WAV adapter suite passes. The exact-model emulator workflow Run #358 has reached the connected instrumentation step after Linux TCG boot and model staging; its result is still pending. Run #358's five supporting jobs passed. This is not physical-device runtime proof.
 
 ## Current limits
 
@@ -56,7 +56,7 @@ The FACodec Android runtime POC now includes a four-graph Java inference pipelin
 ## Next engineering gates
 
 1. **Complete:** obtain exact pinned Q8 graphs and verify file bytes and SHA-256; recorded above.
-2. **Pending emulator result:** parse the real four ONNX graphs and verify their tensor contracts (complete); verify exact graph session creation and synthetic end-to-end inference through the Android ONNX Runtime 1.32.0 AAR (currently running in the emulator workflow). Galaxy A17 ARM64 validation remains a separate gate.
+2. **Pending emulator result:** parse the real four ONNX graphs and verify their tensor contracts (complete); verify exact graph session creation and synthetic end-to-end inference through the Android ONNX Runtime 1.32.0 AAR (currently running in emulator workflow Run #358). Galaxy A17 ARM64 validation remains a separate gate.
 3. Reproduce upstream preprocessing exactly and compare intermediate tensors against a pinned reference fixture, including 16 kHz waveform normalization, mel extraction, frame alignment and quantizer inputs.
 4. Compare the Android preprocessing and intermediate encoder/quantizer tensors against pinned upstream reference fixtures across multiple lengths and real audio samples.
 5. Improve resampling and source/reference validation, then test speech output quality with consented Pakistani Urdu samples.
