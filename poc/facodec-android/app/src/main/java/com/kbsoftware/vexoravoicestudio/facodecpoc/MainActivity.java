@@ -15,6 +15,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Map;
@@ -23,6 +24,9 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final int PICK_MODEL = 41;
+    private static final int PICK_SOURCE = 42;
+    private static final int PICK_REFERENCE = 43;
+    private static final int CREATE_OUTPUT = 44;
     private static final long MAX_MODEL_BYTES = 160L * 1024L * 1024L;
     private static final String[] GRAPH_ROLES = {
             "Encoder", "Timbre extractor", "Prosody quantizer", "Waveform decoder"
@@ -30,6 +34,11 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView status;
     private Button inspectButton;
+    private Button convertButton;
+    private Button exportButton;
+    private Uri sourceUri;
+    private Uri referenceUri;
+    private byte[] convertedWav;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -58,6 +67,34 @@ public final class MainActivity extends Activity {
         });
         root.addView(inspectButton);
 
+        Button sourceButton = new Button(this);
+        sourceButton.setText("Choose source voice WAV");
+        sourceButton.setOnClickListener(v -> chooseAudio(PICK_SOURCE));
+        root.addView(sourceButton);
+
+        Button referenceButton = new Button(this);
+        referenceButton.setText("Choose target voice reference WAV");
+        referenceButton.setOnClickListener(v -> chooseAudio(PICK_REFERENCE));
+        root.addView(referenceButton);
+
+        convertButton = new Button(this);
+        convertButton.setText("Convert source to reference voice");
+        convertButton.setEnabled(false);
+        convertButton.setOnClickListener(v -> runConversion());
+        root.addView(convertButton);
+
+        exportButton = new Button(this);
+        exportButton.setText("Save converted WAV");
+        exportButton.setEnabled(false);
+        exportButton.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("audio/wav");
+            intent.putExtra(Intent.EXTRA_TITLE, "vexora-converted.wav");
+            startActivityForResult(intent, CREATE_OUTPUT);
+        });
+        root.addView(exportButton);
+
         status = new TextView(this);
         status.setTextSize(13);
         status.setText("Checking ONNX Runtime...");
@@ -85,10 +122,25 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PICK_MODEL || resultCode != RESULT_OK || data == null || data.getData() == null) {
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (requestCode == PICK_SOURCE) {
+            sourceUri = uri;
+            updateConversionAvailability();
+            status.setText("Source audio selected. Choose a target voice reference.");
             return;
         }
-        Uri uri = data.getData();
+        if (requestCode == PICK_REFERENCE) {
+            referenceUri = uri;
+            updateConversionAvailability();
+            status.setText("Target reference selected. Ready for offline conversion.");
+            return;
+        }
+        if (requestCode == CREATE_OUTPUT) {
+            saveConvertedWav(uri);
+            return;
+        }
+        if (requestCode != PICK_MODEL) return;
         new AlertDialog.Builder(this)
                 .setTitle("Which FACodec graph is this?")
                 .setItems(GRAPH_ROLES, (dialog, which) -> {
@@ -98,6 +150,85 @@ public final class MainActivity extends Activity {
                 })
                 .setOnCancelListener(dialog -> status.setText("Graph inspection cancelled."))
                 .show();
+    }
+
+    private void chooseAudio(int requestCode) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("audio/wav");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/wav", "audio/x-wav", "audio/wave"});
+        startActivityForResult(intent, requestCode);
+    }
+
+    private void updateConversionAvailability() {
+        convertButton.setEnabled(sourceUri != null && referenceUri != null);
+    }
+
+    private void runConversion() {
+        if (sourceUri == null || referenceUri == null) return;
+        convertButton.setEnabled(false);
+        exportButton.setEnabled(false);
+        status.setText("Reading WAV files, resampling to 16 kHz and running FACodec...");
+        worker.execute(() -> {
+            try {
+                File modelDirectory = getExternalFilesDir("facodec");
+                if (modelDirectory == null) throw new IllegalStateException("App model directory unavailable.");
+                FacodecWavAudio.Audio source;
+                FacodecWavAudio.Audio reference;
+                try (InputStream in = getContentResolver().openInputStream(sourceUri)) {
+                    source = FacodecWavAudio.read(in);
+                }
+                try (InputStream in = getContentResolver().openInputStream(referenceUri)) {
+                    reference = FacodecWavAudio.read(in);
+                }
+                try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(modelDirectory)) {
+                    FacodecInferencePipeline.Conversion result =
+                            pipeline.convert(source.samples16k, reference.samples16k);
+                    convertedWav = FacodecWavAudio.encodePcm16Mono(result.waveform, 16000);
+                    String report = "CONVERSION: COMPLETE (lab POC)\\n"
+                            + "Source: " + source.sourceRate + " Hz, " + source.sourceChannels + " channel(s)\\n"
+                            + "Reference: " + reference.sourceRate + " Hz, " + reference.sourceChannels + " channel(s)\\n"
+                            + "Source frames: " + result.sourceFrames + "\\n"
+                            + "Reference frames: " + result.referenceFrames + "\\n"
+                            + "Output samples: " + result.waveform.length + "\\n"
+                            + "Output: mono PCM16 WAV at 16 kHz\\n"
+                            + "Synthetic model test only; Urdu speech quality and naturalness are not validated.";
+                    runOnUiThread(() -> {
+                        status.setText(report);
+                        exportButton.setEnabled(true);
+                        convertButton.setEnabled(true);
+                    });
+                }
+            } catch (Throwable error) {
+                runOnUiThread(() -> {
+                    status.setText("CONVERSION FAILED\\n" + error.getClass().getSimpleName()
+                            + ": " + String.valueOf(error.getMessage()));
+                    convertButton.setEnabled(true);
+                });
+            }
+        });
+    }
+
+    private void saveConvertedWav(Uri destination) {
+        if (convertedWav == null || destination == null) return;
+        exportButton.setEnabled(false);
+        worker.execute(() -> {
+            String report;
+            try (OutputStream output = getContentResolver().openOutputStream(destination, "w")) {
+                if (output == null) throw new IllegalStateException("Could not open output document.");
+                output.write(convertedWav);
+                output.flush();
+                report = "Converted WAV saved successfully.";
+            } catch (Throwable error) {
+                report = "WAV export failed: " + error.getClass().getSimpleName()
+                        + ": " + String.valueOf(error.getMessage());
+            }
+            final String message = report;
+            runOnUiThread(() -> {
+                status.setText(message);
+                exportButton.setEnabled(convertedWav != null);
+            });
+        });
     }
 
     private void inspectGraph(Uri uri, int role) {
