@@ -9,7 +9,7 @@ conversion quality.
 Create a UTF-8 JSONL file with one record per utterance:
 
 ```json
-{"id":"sample-001","reference":"السلام علیکم، آپ کیسے ہیں؟","hypothesis":"السلام علیکم آپ کیسے ہیں"}
+{"id":"sample-001","category":"pakistani_urdu","reference":"السلام علیکم، آپ کیسے ہیں؟","hypothesis":"السلام علیکم آپ کیسے ہیں"}
 ```
 
 ## Run
@@ -19,8 +19,11 @@ python tools/urdu_asr_eval.py path/to/results.jsonl --output report.json
 python -m unittest tests.test_urdu_asr_eval -v
 ```
 
-The report includes corpus and per-utterance word error rate (WER) and character
-error rate (CER), with substitution/deletion/insertion counts. Normalization
+The optional `category` field enables separate metrics for groups such as
+`pakistani_urdu`, `urdu_english_code_switch`, `names_numbers`, and `noisy_speech`.
+Records without a category are grouped as `unspecified`. The report includes
+overall and per-category corpus WER/CER, plus per-utterance scores and
+substitution/deletion/insertion counts. Normalization
 uses Unicode NFC, removes tatweel and combining marks, strips punctuation,
 collapses whitespace, and excludes spaces from CER. It intentionally does not
 fold Urdu letter variants (for example ی/ي or ہ/ه); decide any such equivalence
