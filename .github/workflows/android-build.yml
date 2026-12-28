@@ -290,7 +290,9 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_atd
+          # Use the full Google APIs image: the lean ATD image repeatedly
+          # booted without Android system services on hosted runners.
+          target: google_apis
           profile: pixel_6
           cores: 4
           ram-size: 3072M
