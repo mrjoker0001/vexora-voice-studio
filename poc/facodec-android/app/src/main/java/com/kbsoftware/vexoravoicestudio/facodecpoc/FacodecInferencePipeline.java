@@ -311,10 +311,28 @@ final class FacodecInferencePipeline implements AutoCloseable {
     }
 
     static float[] alignMel(float[][] mel, int targetFrames) {
+        if (mel == null || mel.length != 20 || targetFrames < 1
+                || targetFrames > MAX_AUDIO_SAMPLES / 200 + 2) {
+            throw new IllegalArgumentException("FACodec mel tensor must contain 20 bands and a bounded positive frame count.");
+        }
+        if (mel[0] == null || mel[0].length < 1) {
+            throw new IllegalArgumentException("FACodec mel tensor must contain at least one frame.");
+        }
+        int inputFrames = mel[0].length;
+        for (int band = 0; band < mel.length; band++) {
+            if (mel[band] == null || mel[band].length != inputFrames) {
+                throw new IllegalArgumentException("FACodec mel bands must have equal frame counts.");
+            }
+            for (float value : mel[band]) {
+                if (!Float.isFinite(value)) {
+                    throw new IllegalArgumentException("FACodec mel tensor contains a non-finite value.");
+                }
+            }
+        }
         float[] aligned = new float[20 * targetFrames];
         float silence = (float) Math.log(1.0e-5);
         java.util.Arrays.fill(aligned, silence);
-        int copyFrames = Math.min(targetFrames, mel[0].length);
+        int copyFrames = Math.min(targetFrames, inputFrames);
         for (int band = 0; band < 20; band++) {
             System.arraycopy(mel[band], 0, aligned, band * targetFrames, copyFrames);
         }
