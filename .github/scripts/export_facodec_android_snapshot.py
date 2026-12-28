@@ -23,8 +23,7 @@ EXPECTED_FILES = {
 def adb_read(path: str) -> bytes:
     result = subprocess.run(
         ["adb", "-s", "emulator-5554", "exec-out", "run-as", PACKAGE,
-         "sh", "-c", 'cat "$1"', "snapshot-export",
-         f"/data/user/0/{PACKAGE}/{REMOTE}/{path}"],
+         "cat", f"{REMOTE}/{path}"],
         check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
     return result.stdout
