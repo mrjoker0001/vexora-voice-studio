@@ -310,7 +310,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
         for (OnnxTensor tensor : inputs.values()) if (tensor != null) tensor.close();
     }
 
-    private static float[] alignMel(float[][] mel, int targetFrames) {
+    static float[] alignMel(float[][] mel, int targetFrames) {
         float[] aligned = new float[20 * targetFrames];
         float silence = (float) Math.log(1.0e-5);
         java.util.Arrays.fill(aligned, silence);
