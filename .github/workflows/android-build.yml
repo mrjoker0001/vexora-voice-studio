@@ -273,6 +273,9 @@ jobs:
 
       - name: Verify FACodec Android POC APK exists
         run: test -s poc/facodec-android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Syntax-check Android snapshot exporter
+        run: python -m py_compile .github/scripts/export_facodec_android_snapshot.py
       - name: Test all four graphs with Android ONNX Runtime on emulator
         uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 35
