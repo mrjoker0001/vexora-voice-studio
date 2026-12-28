@@ -147,3 +147,8 @@ The current Android WAV importer follows the pinned upstream direction-specific 
 ### Remaining numerical-parity work
 
 The next parity milestone is not another resampler-only test. It requires a reproducible Python reference runner pinned to the exact adapter and ONNX graph revisions, then deterministic synthetic fixtures for each intermediate tensor: decoded/resampled waveform, full source Mel tensor, source and reference encoder outputs, aligned quantizer inputs, exact VQ IDs, reference timbre embedding, and decoder waveform. Floating-point stages need documented max/RMS tolerances; VQ IDs must match exactly. Until that harness exists and passes, Android-vs-Python model parity remains unproven. No user speech should be used for these synthetic fixtures.
+
+
+### Upstream source pin recorded
+
+The direction-specific input-resampling rule above was checked against `voiceclonnx/audio.py` at adapter source revision `4c34ef6d84de50037f84e74ebf0709b87eb66186`. The fetched file blob is `2e4a799ff0813648dfb7d3f8997ec9b1e793cce1`. This records the source identity used for the rule; the FACodec ONNX graph pack remains separately pinned to its own Hugging Face revision and hashes.
