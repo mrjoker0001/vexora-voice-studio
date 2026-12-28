@@ -113,8 +113,16 @@ final class FacodecWavAudio {
             }
         }
         // At the model's native rate, the mono buffer is already the final input; avoid cloning it.
-        float[] modelRateSamples = sampleRate == TARGET_RATE
-                ? mono : resamplePolyphase(mono, sampleRate, TARGET_RATE);
+        float[] modelRateSamples;
+        if (sampleRate == TARGET_RATE) {
+            modelRateSamples = mono;
+        } else if (sampleRate > TARGET_RATE) {
+            // Upstream voiceclonnx.audio.resample uses scipy.signal.resample_poly only for downsampling.
+            modelRateSamples = resamplePolyphase(mono, sampleRate, TARGET_RATE);
+        } else {
+            // Upstream uses numpy.interp with an endpoint-inclusive linspace for upsampling.
+            modelRateSamples = resampleLinear(mono, sampleRate, TARGET_RATE);
+        }
         return new Audio(modelRateSamples, sampleRate, channels);
     }
 
@@ -288,7 +296,7 @@ final class FacodecWavAudio {
         return (long) Math.rint(value);
     }
 
-    /** Legacy linear implementation retained only for historical regression tests. */
+    /** Matches upstream numpy.interp(np.linspace(0, len(input)-1, n_out), ...). */
     static float[] resampleLinear(float[] input, int inputRate, int outputRate) {
         if (input == null || input.length < 2) throw new IllegalArgumentException("Audio must contain at least two samples.");
         if (inputRate < 1 || outputRate < 1) throw new IllegalArgumentException("Sample rates must be positive.");
@@ -296,9 +304,10 @@ final class FacodecWavAudio {
         long countLong = pythonCompatibleRound((double) input.length * outputRate / inputRate);
         if (countLong < 2 || countLong > Integer.MAX_VALUE) throw new IllegalArgumentException("Resampled audio length is invalid.");
         float[] output = new float[(int) countLong];
-        double ratio = (double) inputRate / outputRate;
+        double step = output.length == 1 ? 0.0
+                : (double) (input.length - 1) / (output.length - 1);
         for (int i = 0; i < output.length; i++) {
-            double position = i * ratio;
+            double position = i * step;
             int left = Math.min((int) position, input.length - 1);
             int right = Math.min(left + 1, input.length - 1);
             double fraction = position - left;
