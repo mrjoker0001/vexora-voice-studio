@@ -77,36 +77,48 @@ public final class FacodecInferencePipelineShapeTest {
 
     @Test
     public void alignsMelInBandMajorOrderWithoutChangingValues() {
-        float[][] mel = {
-                {1.0f, 2.0f, 3.0f},
-                {4.0f, 5.0f, 6.0f}
-        };
+        float[][] mel = melFixture(3);
         float[] aligned = FacodecInferencePipeline.alignMel(mel, 3);
-        org.junit.Assert.assertArrayEquals(
-                new float[]{1, 2, 3, 4, 5, 6}, aligned, 0.0f);
+        assertEquals(60, aligned.length);
+        for (int band = 0; band < 20; band++) {
+            for (int frame = 0; frame < 3; frame++) {
+                assertEquals(mel[band][frame], aligned[band * 3 + frame], 0.0f);
+            }
+        }
     }
 
     @Test
     public void padsShortMelWithUpstreamLogSilenceValuePerBand() {
-        float[][] mel = {
-                {-1.0f, -2.0f},
-                {-3.0f, -4.0f}
-        };
+        float[][] mel = melFixture(2);
         float silence = (float) Math.log(1.0e-5);
         float[] aligned = FacodecInferencePipeline.alignMel(mel, 3);
-        org.junit.Assert.assertArrayEquals(
-                new float[]{-1, -2, silence, -3, -4, silence}, aligned, 0.0f);
+        assertEquals(60, aligned.length);
+        for (int band = 0; band < 20; band++) {
+            assertEquals(mel[band][0], aligned[band * 3], 0.0f);
+            assertEquals(mel[band][1], aligned[band * 3 + 1], 0.0f);
+            assertEquals(silence, aligned[band * 3 + 2], 0.0f);
+        }
     }
 
     @Test
     public void truncatesLongMelIndependentlyForEachBand() {
-        float[][] mel = {
-                {1.0f, 2.0f, 3.0f},
-                {4.0f, 5.0f, 6.0f}
-        };
+        float[][] mel = melFixture(3);
         float[] aligned = FacodecInferencePipeline.alignMel(mel, 2);
-        org.junit.Assert.assertArrayEquals(
-                new float[]{1, 2, 4, 5}, aligned, 0.0f);
+        assertEquals(40, aligned.length);
+        for (int band = 0; band < 20; band++) {
+            assertEquals(mel[band][0], aligned[band * 2], 0.0f);
+            assertEquals(mel[band][1], aligned[band * 2 + 1], 0.0f);
+        }
+    }
+
+    private static float[][] melFixture(int frames) {
+        float[][] mel = new float[20][frames];
+        for (int band = 0; band < 20; band++) {
+            for (int frame = 0; frame < frames; frame++) {
+                mel[band][frame] = band * 10.0f + frame + 1.0f;
+            }
+        }
+        return mel;
     }
 
     @Test
