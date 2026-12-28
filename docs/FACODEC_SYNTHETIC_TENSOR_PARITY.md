@@ -1,0 +1,46 @@
+# FACodec synthetic tensor parity workflow
+
+## Purpose
+
+The Android emulator instrumentation test and the Python ONNX reference now use the same deterministic 16 kHz synthetic source and reference tones. The workflow exports the Android tensor snapshot from app-private storage, downloads the independently generated Python reference, and compares all nine intermediate stages.
+
+This is a numerical diagnostics workflow only. It does not validate speech quality, Pakistani Urdu word preservation, speaker similarity, or naturalness.
+
+## Captured stages
+
+- Source and reference waveforms
+- Source and reference encoder features
+- Source 20-band Mel tensor and aligned Mel tensor
+- Source INT64 VQ IDs
+- Reference speaker embedding
+- Decoder waveform
+
+The Android snapshot stores FLOAT values as little-endian float32 and VQ IDs as little-endian int64. The manifest file records tensor names, shapes, dtypes, element counts, and payload filenames.
+
+## Automated workflow
+
+When a commit message contains "Run FACodec emulator", GitHub Actions:
+1. Downloads and verifies the four pinned Q8 model graphs.
+2. Creates Python reference tensors with tools/facodec_reference_dump.py.
+3. Builds and runs the Android instrumentation test on the API 35 x86_64 software emulator.
+4. Exports the synthetic Android tensor snapshot from the app-private directory.
+5. Runs tools/compare_facodec_tensors.py and uploads the comparison report plus raw synthetic snapshots as a short-retention artifact.
+
+## Manual comparison
+
+After extracting the Android snapshot tar so that the manifest is at facodec-tensor-snapshot/manifest.jsonl:
+
+~~~bash
+python tools/compare_facodec_tensors.py \
+  --reference-npz facodec-reference-tensors/facodec_reference_tensors.npz \
+  --android-snapshot-dir facodec-tensor-snapshot \
+  --report-json facodec-tensor-comparison.json
+~~~
+
+The default run is report-only. FLOAT stages report maximum absolute error, RMS error, maximum relative error, and allclose using the displayed tolerances. INT64 VQ IDs require exact element equality. The --strict option returns a nonzero exit code if any FLOAT tensor exceeds tolerance or any VQ ID differs.
+
+The default tolerance is diagnostic, not an approved production acceptance threshold. Do not enable strict CI gating until observed differences have been investigated, especially resampling and Mel preprocessing. A passing shape check or graph execution is not numerical parity.
+
+## Privacy and limitations
+
+Only deterministic synthetic tones are used by this CI path. Do not place personal recordings in CI artifacts. Snapshots and reports have seven-day retention. The emulator is x86_64 software emulation, not a Galaxy A17 ARM64 device. No consented Pakistani Urdu speech has been evaluated by this workflow.
