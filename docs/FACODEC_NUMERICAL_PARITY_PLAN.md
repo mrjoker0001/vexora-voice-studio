@@ -121,3 +121,15 @@ This is a verified migration of the isolated FACodeC WAV lab's resampling path, 
 Run #463 (workflow ID 52263842325) completed successfully. The FACodeC Android POC unit-test job passed with additional end-to-end WAV-adapter checks for 8 kHz and 96 kHz mono imports and 44.1 kHz stereo downmix followed by polyphase resampling. Each integration test compares every imported output sample to the expected polyphase result generated from the exact decoded PCM16 samples. Runs #461 and #462 also completed successfully; their build, dataset audit, Urdu ASR POC and FACodeC POC jobs passed.
 
 These tests establish the tested adapter wiring and rate/downmix combinations. They do not establish full upstream model parity, long-form speech fidelity, or performance on ARM64 hardware. The opt-in model inspection and emulator runtime jobs were skipped in runs #461–#463.
+
+
+### Upstream resampling branch correction
+
+A follow-up review of the pinned voiceclonnx FACodec adapter source found an important distinction that the earlier generic polyphase migration had not captured: its shared `audio.resample` function uses SciPy `resample_poly` only when downsampling. When upsampling (for example, 8 kHz input to 16 kHz), it uses NumPy `interp` over an endpoint-inclusive `linspace(0, len(audio)-1, n_out)`. The 16 kHz → 44.1 kHz polyphase fixture remains a valid test of the isolated candidate, but it is not the upstream FACodec input-resampling behavior for that direction.
+
+The Android WAV importer has therefore been corrected to select:
+- source rate above 16 kHz: the SciPy-compatible Kaiser polyphase path;
+- source rate below 16 kHz: endpoint-inclusive linear interpolation matching the upstream NumPy path;
+- source rate exactly 16 kHz: preserve the decoded mono samples without resampling.
+
+A focused test checks the complete six-sample output for a three-sample 8 kHz input, distinguishing NumPy's endpoint-inclusive positions from the earlier input/output-ratio stepping. The 8 kHz WAV integration expectation now uses the linear path; 96 kHz and 44.1 kHz downsampling continue to use polyphase. This is a correction to the input-resampling branch selection, not a new speech-quality result. CI verification for this correction is pending.
