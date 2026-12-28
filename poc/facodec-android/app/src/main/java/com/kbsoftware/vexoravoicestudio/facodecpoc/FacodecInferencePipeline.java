@@ -246,7 +246,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
         }
     }
 
-    private static long checkedElementCount(long[] shape) {
+    static long checkedElementCount(long[] shape) {
         if (shape == null || shape.length == 0) {
             throw new IllegalStateException("Model returned a scalar or missing tensor shape.");
         }
