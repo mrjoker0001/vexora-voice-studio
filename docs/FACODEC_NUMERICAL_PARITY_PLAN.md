@@ -78,3 +78,8 @@ These are defensive correctness checks, not proof of model numerical parity or s
 
 
 The resampler regression suite has been extended with SciPy 1.17.0 reference samples for a centered unit impulse and a constant 0.25 signal, including the boundary regions. The constant fixture deliberately checks edge transients rather than assuming a finite, zero-padded signal remains constant at the boundaries. These are deterministic point-sample checks with a 2e-4 absolute tolerance; they complement, but do not replace, full-array comparisons and broader sample-rate coverage.
+
+
+### Tensor allocation-boundary tests
+
+The FACodec adapter's tensor element-count guard is now directly unit-tested for valid rank-1/rank-3 shapes, null and scalar shapes, zero and negative dimensions, 64-bit multiplication overflow, and products larger than Java's supported array index range. The guard rejects invalid dimensions before any flattening or downstream decoder/export work. These tests validate defensive shape handling only; they do not establish model numerical parity.
