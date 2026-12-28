@@ -102,3 +102,15 @@ The complete-array fixtures are stored as Base64 text wrapping gzip-compressed l
 The corrected Base64-then-GZIP fixture reader was verified by GitHub Actions run #452 (workflow run ID 52254638082). The build, dataset audit, Urdu ASR Android POC, and FACodeC Android POC jobs all completed successfully. The FACodeC Android POC job includes the unit-test suite containing the three complete-array SciPy fixtures. Run #453 (workflow run ID 52254679784) also completed successfully for the documentation update; its build, dataset, Urdu ASR, and FACodeC POC jobs passed. Model-inspection and emulator-runtime jobs were skipped in both runs, so these results do not add fresh emulator or device evidence.
 
 The complete-array checks therefore pass for the three short deterministic synthetic fixtures and the stated tolerances. They do not cover every supported input/output rate, long-form audio, speech, stereo downmix combined with resampling, or full FACodec model-stage parity. The production WAV importer still intentionally uses the prior windowed-sinc path; the polyphase candidate has not been promoted.
+
+
+
+### Expanded rate coverage and production WAV-import migration
+
+GitHub Actions runs #455–#458 completed successfully after adding full-array SciPy 1.17.0 fixtures for 8 kHz → 16 kHz, 32 kHz → 16 kHz, and 96 kHz → 16 kHz. The active build, dataset-audit, Urdu ASR Android POC, and FACodeC Android POC jobs passed in these runs. Model-inspection and emulator-runtime jobs were skipped. The fixture suite now checks complete arrays for the covered sample-rate pairs, but does not establish parity for every possible rate, long recordings, or speech.
+
+After that regression coverage passed, the WAV import path was switched from the earlier custom windowed-sinc resampler to the SciPy-compatible polyphase candidate. The production-path integration test constructs a 44.1 kHz PCM16 WAV, independently decodes its PCM16 samples, applies the polyphase routine, then compares every imported model-rate sample against that expected result.
+
+GitHub Actions run #459 (ID 52263244945) verified the migration commit; run #460 (ID 52263257323) verified the integration-test commit. Both completed successfully with build, dataset audit, Urdu ASR Android POC, and FACodeC Android POC jobs passing. Model-inspection and emulator-runtime jobs were skipped in both runs.
+
+This is a verified migration of the isolated FACodeC WAV lab's resampling path, not proof that the complete Python and Android FACodec pipelines are numerically identical. It does not validate natural Pakistani Urdu speech, voice identity, intelligibility, ARM64 native runtime performance, or Galaxy A17 operation. The older windowed-sinc helper should not be described as the active WAV-import path; it remains in the source until a separate safe cleanup confirms there are no remaining callers.
