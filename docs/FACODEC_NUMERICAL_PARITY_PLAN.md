@@ -136,3 +136,14 @@ A focused test checks the complete six-sample output for a three-sample 8 kHz in
 
 
 The upsampling correction passed the FACodeC Android POC test suite in run #467 (ID 52266232036). Runs #468 (ID 52266243290) and #469 (ID 52266256456) also completed successfully with the build, dataset audit, Urdu ASR POC and FACodeC POC jobs passing. Run #466 failed because it checked out the intermediate implementation commit before the test expectation was updated to the new direction-specific upsampling path; the subsequent #467 run includes the corrected integration test and passed. Model-inspection and emulator-runtime jobs were skipped in these runs.
+
+
+### Latest resampling correction verification
+
+GitHub Actions runs #470 (ID 52266273116) and #471 (ID 52266530473) completed successfully after the upstream resampling branch correction and documentation updates. The active Android build, dataset-audit, Urdu ASR POC, and FACodeC Android POC jobs passed. The model-inspection and emulator-runtime jobs were skipped, so these runs add no new model-graph or emulator evidence.
+
+The current Android WAV importer follows the pinned upstream direction-specific rule: identity at 16 kHz, endpoint-inclusive NumPy-style linear interpolation below 16 kHz, and the SciPy-compatible polyphase filter above 16 kHz. Tests cover the current integration branches and multiple deterministic synthetic rate fixtures. The polyphase helper's 16 kHz → 44.1 kHz test is a standalone helper regression, not the upstream FACodeC input path (which only resamples input down to 16 kHz).
+
+### Remaining numerical-parity work
+
+The next parity milestone is not another resampler-only test. It requires a reproducible Python reference runner pinned to the exact adapter and ONNX graph revisions, then deterministic synthetic fixtures for each intermediate tensor: decoded/resampled waveform, full source Mel tensor, source and reference encoder outputs, aligned quantizer inputs, exact VQ IDs, reference timbre embedding, and decoder waveform. Floating-point stages need documented max/RMS tolerances; VQ IDs must match exactly. Until that harness exists and passes, Android-vs-Python model parity remains unproven. No user speech should be used for these synthetic fixtures.
