@@ -437,7 +437,7 @@ public final class FacodecWavAudioTest {
 
 
     @Test
-    public void wavImportUsesPolyphasePathAt8000And96000Hz() throws Exception {
+    public void wavImportUsesUpstreamResamplerAt8000And96000Hz() throws Exception {
         assertWavImportMatchesPolyphase(8000, 800);
         assertWavImportMatchesPolyphase(96000, 9600);
     }
