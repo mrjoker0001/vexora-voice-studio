@@ -36,3 +36,10 @@ The NPZ archive includes deterministic source/reference waveforms, source 20-ban
 ## Next parity step
 
 Add an Android diagnostic export for the same intermediate stages and deterministic inputs, then compare matching tensor names, shapes and values. Keep synthetic numerical parity separate from later consented Pakistani Urdu listening and word-preservation evaluation.
+
+
+## Android-side tensor observation
+
+The isolated Android inference pipeline now offers an optional in-memory TensorObserver overload. It reports the source and reference 16 kHz waveforms, source/reference encoder features, source Mel tensor before and after alignment, exact INT64 source VQ IDs, reference speaker embedding, and decoder waveform. Every callback receives defensive array copies and shape/dtype metadata. The default conversion overload uses a no-op observer and preserves the normal path without retaining diagnostic copies.
+
+The synthetic Android instrumentation test now asserts that all nine named stages are emitted once, their array lengths match declared shapes, floating-point values are finite, and the VQ tensor is INT64. This is a diagnostic plumbing check, not yet a numerical comparison: the current instrumentation logs stage names/shapes/counts but does not persist or compare full arrays with the Python NPZ reference. The next step is a controlled binary snapshot/export and stage-wise comparator, followed by actual Android ARM64 device validation.
