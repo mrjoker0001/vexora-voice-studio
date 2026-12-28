@@ -28,6 +28,25 @@ public final class FacodecWavAudioTest {
     }
 
     @Test
+    public void wavDecodeUsesPinnedPolyphaseResamplerFor44100Input() throws Exception {
+        float[] source = tone(44100, 317.0, 4410);
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(source, 44100);
+        float[] pcmDecoded = new float[source.length];
+        for (int i = 0; i < pcmDecoded.length; i++) {
+            int offset = 44 + i * 2;
+            int sample = (short) ((wav[offset] & 255) | ((wav[offset + 1] & 255) << 8));
+            pcmDecoded[i] = sample / 32768.0f;
+        }
+        float[] expected = FacodecWavAudio.resamplePolyphase(pcmDecoded, 44100, 16000);
+        FacodecWavAudio.Audio decoded = FacodecWavAudio.decode(wav);
+        assertEquals(expected.length, decoded.samples16k.length);
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals("Polyphase WAV import sample " + i, expected[i],
+                    decoded.samples16k[i], 0.0f);
+        }
+    }
+
+    @Test
     public void readsWavFromInputStreamWithoutChangingDecodedSamples() throws Exception {
         byte[] wav = FacodecWavAudio.encodePcm16Mono(tone(44100, 440.0, 4410), 44100);
         FacodecWavAudio.Audio expected = FacodecWavAudio.decode(wav);
