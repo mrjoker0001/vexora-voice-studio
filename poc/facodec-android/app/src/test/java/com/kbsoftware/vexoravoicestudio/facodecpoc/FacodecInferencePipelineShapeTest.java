@@ -43,4 +43,35 @@ public final class FacodecInferencePipelineShapeTest {
             // Expected: malformed model output must never reach WAV export.
         }
     }
+
+    @Test
+    public void acceptsValidTensorElementCounts() {
+        assertEquals(1, FacodecInferencePipeline.checkedElementCount(new long[]{1}));
+        assertEquals(512, FacodecInferencePipeline.checkedElementCount(new long[]{1, 256, 2}));
+        assertEquals(6L * 80L, FacodecInferencePipeline.checkedElementCount(new long[]{6, 1, 80}));
+    }
+
+    @Test
+    public void rejectsMissingScalarZeroAndNegativeTensorShapes() {
+        expectInvalidElementCount(null);
+        expectInvalidElementCount(new long[0]);
+        expectInvalidElementCount(new long[]{0, 10});
+        expectInvalidElementCount(new long[]{1, -1, 10});
+    }
+
+    @Test
+    public void rejectsTensorElementCountOverflowAndJavaArrayOversize() {
+        expectInvalidElementCount(new long[]{Long.MAX_VALUE, 2});
+        expectInvalidElementCount(new long[]{46341, 46341});
+    }
+
+    private static void expectInvalidElementCount(long[] shape) {
+        try {
+            FacodecInferencePipeline.checkedElementCount(shape);
+            fail("Expected invalid tensor dimensions to be rejected.");
+        } catch (IllegalStateException expected) {
+            // Invalid model tensor sizes must not trigger allocation or decoding.
+        }
+    }
+
 }
