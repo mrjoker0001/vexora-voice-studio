@@ -435,4 +435,55 @@ public final class FacodecWavAudioTest {
         }
     }
 
+
+    @Test
+    public void wavImportUsesPolyphasePathAt8000And96000Hz() throws Exception {
+        assertWavImportMatchesPolyphase(8000, 800);
+        assertWavImportMatchesPolyphase(96000, 9600);
+    }
+
+    @Test
+    public void stereoWavImportDownmixesBeforePolyphaseResampling() throws Exception {
+        int rate = 44100;
+        short[] interleaved = new short[4410 * 2];
+        float[] expectedMono = new float[4410];
+        for (int i = 0; i < expectedMono.length; i++) {
+            short left = (short) Math.round(12000.0 * Math.sin(2.0 * Math.PI * 440.0 * i / rate));
+            short right = (short) Math.round(6000.0 * Math.sin(2.0 * Math.PI * 880.0 * i / rate));
+            interleaved[i * 2] = left;
+            interleaved[i * 2 + 1] = right;
+            expectedMono[i] = ((left / 32768.0f) + (right / 32768.0f)) * 0.5f;
+        }
+        byte[] wav = stereoWav(interleaved, rate);
+        FacodecWavAudio.Audio decoded = FacodecWavAudio.decode(wav);
+        float[] expected = FacodecWavAudio.resamplePolyphase(expectedMono, rate, 16000);
+        assertEquals(2, decoded.sourceChannels);
+        assertEquals(expected.length, decoded.samples16k.length);
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals("Stereo downmix/resample sample " + i, expected[i],
+                    decoded.samples16k[i], 0.0f);
+        }
+    }
+
+    private static void assertWavImportMatchesPolyphase(int rate, int frames) throws Exception {
+        float[] source = tone(rate, 523.25, frames);
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(source, rate);
+        float[] pcmDecoded = new float[frames];
+        for (int i = 0; i < frames; i++) {
+            int offset = 44 + i * 2;
+            int sample = (short) ((wav[offset] & 255) | ((wav[offset + 1] & 255) << 8));
+            pcmDecoded[i] = sample / 32768.0f;
+        }
+        float[] expected = FacodecWavAudio.resamplePolyphase(pcmDecoded, rate, 16000);
+        FacodecWavAudio.Audio actual = FacodecWavAudio.decode(wav);
+        assertEquals(rate, actual.sourceRate);
+        assertEquals(1, actual.sourceChannels);
+        assertEquals(expected.length, actual.samples16k.length);
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(rate + " Hz WAV import sample " + i, expected[i],
+                    actual.samples16k[i], 0.0f);
+        }
+    }
+
+
 }
