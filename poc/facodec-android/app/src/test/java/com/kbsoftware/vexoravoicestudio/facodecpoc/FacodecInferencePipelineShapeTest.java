@@ -109,4 +109,36 @@ public final class FacodecInferencePipelineShapeTest {
                 new float[]{1, 2, 4, 5}, aligned, 0.0f);
     }
 
+    @Test
+    public void rejectsMalformedMelBandCountAndFrameCount() {
+        expectInvalidMel(null, 2);
+        expectInvalidMel(new float[19][2], 2);
+        expectInvalidMel(new float[20][2], 0);
+        expectInvalidMel(new float[20][2], -1);
+        expectInvalidMel(new float[20][2], FacodecInferencePipeline.MAX_AUDIO_SAMPLES / 200 + 3);
+    }
+
+    @Test
+    public void rejectsRaggedAndNonFiniteMelBands() {
+        float[][] ragged = new float[20][];
+        for (int i = 0; i < ragged.length; i++) ragged[i] = new float[2];
+        ragged[7] = new float[1];
+        expectInvalidMel(ragged, 2);
+
+        float[][] nonFinite = new float[20][2];
+        nonFinite[3][1] = Float.NaN;
+        expectInvalidMel(nonFinite, 2);
+        nonFinite[3][1] = Float.POSITIVE_INFINITY;
+        expectInvalidMel(nonFinite, 2);
+    }
+
+    private static void expectInvalidMel(float[][] mel, int frames) {
+        try {
+            FacodecInferencePipeline.alignMel(mel, frames);
+            fail("Expected malformed FACodec mel input to be rejected.");
+        } catch (IllegalArgumentException expected) {
+            // Malformed feature tensors must not reach ONNX Runtime.
+        }
+    }
+
 }
