@@ -93,6 +93,15 @@ def compare(reference_path: Path, android_dir: Path, abs_tol: float, rel_tol: fl
                 raise ValueError(f"Dtype mismatch for {name}: Android={dtype}, expected={expected_dtype}")
             if tuple(ref.shape) != shape:
                 raise ValueError(f"Shape mismatch for {name}: Python={ref.shape}, Android={shape}")
+            expected_kind, expected_itemsize = ("i", 8) if name in INT64_TENSORS else ("f", 4)
+            if ref.dtype.kind != expected_kind or ref.dtype.itemsize != expected_itemsize:
+                expected_label = "int64" if name in INT64_TENSORS else "float32"
+                raise ValueError(
+                    f"Python reference dtype mismatch for {name}: "
+                    f"got {ref.dtype}, expected {expected_label}"
+                )
+            if name in FLOAT_TENSORS and not np.isfinite(ref).all():
+                raise ValueError(f"Non-finite Python reference tensor values: {name}")
             if name in INT64_TENSORS:
                 exact = bool(np.array_equal(ref, actual))
                 rows.append({
