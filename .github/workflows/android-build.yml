@@ -228,6 +228,10 @@ jobs:
   facodec-android-emulator-runtime:
     if: (github.event_name == 'workflow_dispatch' && inputs.inspect_facodec_models == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Run FACodec emulator'))
     needs: facodec-model-inspection
+    concurrency:
+      group: facodec-emulator-${{ github.ref }}
+      cancel-in-progress: true
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     env:
       ANDROID_I_WANT_MY_TCG: "yes"
