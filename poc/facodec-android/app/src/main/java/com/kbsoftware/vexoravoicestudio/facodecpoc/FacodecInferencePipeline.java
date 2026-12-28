@@ -101,8 +101,6 @@ final class FacodecInferencePipeline implements AutoCloseable {
         if (sourceVq.length != 6L * sourceFrames || speaker.length != 256) {
             throw new IllegalStateException("Quantizer or timbre output dimensions are invalid.");
         }
-        observer.onLongTensor("source_vq_ids", "INT64", new long[]{6, 1, sourceFrames}, sourceVq.clone());
-        observer.onTensor("reference_speaker_embedding", "FLOAT", new long[]{1, 256}, speaker.clone());
         float[] waveform = runFloatWaveform(decoder, namedInputs(
                 "vq_ids", tensor(sourceVq, new long[]{6, 1, sourceFrames}),
                 "spk_embs", tensor(speaker, new long[]{1, 256})));
