@@ -81,6 +81,16 @@ class FacodecTensorCompareTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Shape mismatch"):
                 compare(reference, snapshot, 1e-4, 1e-4)
 
+    def test_python_reference_dtype_is_validated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, snapshot = self.write_fixture(Path(tmp))
+            with np.load(reference) as archive:
+                tensors = {name: archive[name] for name in archive.files}
+            tensors["decoder_waveform"] = tensors["decoder_waveform"].astype(np.float64)
+            np.savez(reference, **tensors)
+            with self.assertRaisesRegex(ValueError, "Python reference dtype mismatch"):
+                compare(reference, snapshot, 1e-4, 1e-4)
+
     def test_missing_payload_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             reference, snapshot = self.write_fixture(Path(tmp))
