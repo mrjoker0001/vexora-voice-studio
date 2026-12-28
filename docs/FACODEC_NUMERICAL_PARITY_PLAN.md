@@ -152,3 +152,14 @@ The next parity milestone is not another resampler-only test. It requires a repr
 ### Upstream source pin recorded
 
 The direction-specific input-resampling rule above was checked against `voiceclonnx/audio.py` at adapter source revision `4c34ef6d84de50037f84e74ebf0709b87eb66186`. The fetched file blob is `2e4a799ff0813648dfb7d3f8997ec9b1e793cce1`. This records the source identity used for the rule; the FACodec ONNX graph pack remains separately pinned to its own Hugging Face revision and hashes.
+
+
+### Mel alignment guard and regression result (run #478)
+
+The Android alignMel helper now rejects malformed inputs before creating the quantizer tensor: the input must contain exactly 20 bands, each band must have the same non-zero frame count, the requested target frame count must be positive and bounded, and every feature value must be finite. Valid inputs are copied in band-major order; excess frames are truncated per band, and missing frames are padded with the upstream log-floor value ln(1e-5).
+
+The first tests for this helper used two-band fixtures. Once the production guard correctly enforced the model's 20-band contract, those tests failed; this was a fixture defect, not evidence that valid 20-band alignment failed. A later malformed-input test commit also ran against the same two-band fixtures and therefore failed for the same reason. The fixture helper was corrected to generate 20 bands.
+
+GitHub Actions run #478 (workflow ID 52270327656, commit cc575cad7d61) completed successfully. The build, dataset-audit, Urdu ASR Android POC and FACodeC Android POC jobs all passed. The FACodeC unit suite therefore verifies valid band-major alignment, per-band silence padding, per-band truncation, and rejection of null/wrong-band-count/ragged/non-finite/invalid-target inputs. Model-inspection and emulator-runtime jobs were skipped in this run.
+
+Runs #475–#477 failed in the FACodeC unit-test job because the alignment tests still supplied two-band fixtures while the new guard required 20 bands. Those failures are retained in CI history; run #478 is the corrected passing revision. This result validates the Java alignment helper's tested contract only. It does not establish that the padding value or Mel computation is numerically identical to every detail of the pinned Python adapter, nor does it establish end-to-end Android/Python model parity.
