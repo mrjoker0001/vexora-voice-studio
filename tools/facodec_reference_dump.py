@@ -44,17 +44,11 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def synthetic_audio(seconds: float, seed: int, phase: float) -> np.ndarray:
-    count = int(round(seconds * SAMPLE_RATE))
-    time = np.arange(count, dtype=np.float64) / SAMPLE_RATE
-    rng = np.random.default_rng(seed)
-    signal = (
-        0.18 * np.sin(2.0 * np.pi * 173.0 * time + phase)
-        + 0.09 * np.sin(2.0 * np.pi * 431.0 * time + phase * 0.5)
-        + 0.025 * np.sin(2.0 * np.pi * 997.0 * time)
-        + 0.002 * rng.standard_normal(count)
-    )
-    return signal.astype(np.float32)
+def synthetic_tone(seconds: float, frequency: float, amplitude: float) -> np.ndarray:
+    """Match the Android instrumentation tone fixture sample-for-sample."""
+    count = int(seconds * SAMPLE_RATE)
+    indices = np.arange(count, dtype=np.float64)
+    return (amplitude * np.sin(2.0 * np.pi * frequency * indices / SAMPLE_RATE)).astype(np.float32)
 
 
 def mel_filterbank() -> np.ndarray:
@@ -111,8 +105,8 @@ def make_session(model_dir: Path, role: str) -> ort.InferenceSession:
 
 
 def run_reference(model_dir: Path, output: Path) -> None:
-    source = synthetic_audio(1.0, 1701, 0.2)
-    reference = synthetic_audio(1.2, 2903, 1.1)
+    source = synthetic_tone(0.25, 220.0, 0.12)
+    reference = synthetic_tone(0.35, 173.0, 0.12)
     encoder = make_session(model_dir, "encoder")
     timbre = make_session(model_dir, "timbre")
     quantizer = make_session(model_dir, "quantizer")
