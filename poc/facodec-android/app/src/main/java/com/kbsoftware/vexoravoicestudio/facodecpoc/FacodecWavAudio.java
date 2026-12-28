@@ -288,7 +288,7 @@ final class FacodecWavAudio {
         return (long) Math.rint(value);
     }
 
-    /** Kept only for test comparisons; production WAV import uses resampleSinc. */
+    /** Legacy linear implementation retained only for historical regression tests. */
     static float[] resampleLinear(float[] input, int inputRate, int outputRate) {
         if (input == null || input.length < 2) throw new IllegalArgumentException("Audio must contain at least two samples.");
         if (inputRate < 1 || outputRate < 1) throw new IllegalArgumentException("Sample rates must be positive.");
