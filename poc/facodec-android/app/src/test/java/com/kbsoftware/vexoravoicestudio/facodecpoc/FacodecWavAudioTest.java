@@ -284,4 +284,31 @@ public final class FacodecWavAudioTest {
         }
     }
 
+
+    @Test
+    public void scipyPolyphaseCandidateKeepsSilenceFiniteAndSilent() {
+        float[] input = new float[4410];
+        float[] output = FacodecWavAudio.resamplePolyphase(input, 44100, 16000);
+        assertEquals(1600, output.length);
+        for (int i = 0; i < output.length; i++) {
+            assertTrue("Silence output must be finite", Float.isFinite(output[i]));
+            assertEquals("Silence sample " + i, 0.0f, output[i], 1.0e-7f);
+        }
+    }
+
+    @Test
+    public void scipyPolyphaseCandidateImpulseResponseIsFiniteAndBounded() {
+        float[] input = new float[4410];
+        input[2205] = 1.0f;
+        float[] output = FacodecWavAudio.resamplePolyphase(input, 44100, 16000);
+        assertEquals(1600, output.length);
+        float max = 0.0f;
+        for (float sample : output) {
+            assertTrue("Impulse response must be finite", Float.isFinite(sample));
+            max = Math.max(max, Math.abs(sample));
+        }
+        assertTrue("Impulse response must not be all zero", max > 0.01f);
+        assertTrue("Impulse response must remain bounded", max <= 1.1f);
+    }
+
 }
