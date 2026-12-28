@@ -95,3 +95,10 @@ The Java candidate was independently mirrored against SciPy during fixture prepa
 ### Fixture transport and test failure correction
 
 The complete-array fixtures are stored as Base64 text wrapping gzip-compressed little-endian float32 arrays so they remain safe in text-based repository APIs. The first Android test revision passed the text bytes directly to GZIPInputStream, producing a ZipException before any numerical comparison. The test reader has now been corrected to Base64-decode the resource before gzip decompression. This was a fixture transport/reader mismatch, not a resampler parity failure. The corrected test is awaiting its CI run; do not mark full-array parity as passed until that run completes.
+
+
+### Full-array resampler CI result
+
+The corrected Base64-then-GZIP fixture reader was verified by GitHub Actions run #452 (workflow run ID 52254638082). The build, dataset audit, Urdu ASR Android POC, and FACodeC Android POC jobs all completed successfully. The FACodeC Android POC job includes the unit-test suite containing the three complete-array SciPy fixtures. Run #453 (workflow run ID 52254679784) also completed successfully for the documentation update; its build, dataset, Urdu ASR, and FACodeC POC jobs passed. Model-inspection and emulator-runtime jobs were skipped in both runs, so these results do not add fresh emulator or device evidence.
+
+The complete-array checks therefore pass for the three short deterministic synthetic fixtures and the stated tolerances. They do not cover every supported input/output rate, long-form audio, speech, stereo downmix combined with resampling, or full FACodec model-stage parity. The production WAV importer still intentionally uses the prior windowed-sinc path; the polyphase candidate has not been promoted.
