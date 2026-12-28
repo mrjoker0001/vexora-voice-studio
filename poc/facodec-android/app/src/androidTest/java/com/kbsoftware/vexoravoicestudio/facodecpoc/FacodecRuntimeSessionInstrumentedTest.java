@@ -90,8 +90,33 @@ public final class FacodecRuntimeSessionInstrumentedTest {
                     + " pssKb=" + pssAfterInitKb);
             Log.i(TAG, "Inference test: sessions ready; running conversion");
             long inferenceStartedMs = SystemClock.elapsedRealtime();
-            FacodecInferencePipeline.Conversion result = pipeline.convert(source, reference);
+            Set<String> observedTensors = new HashSet<>();
+            FacodecInferencePipeline.TensorObserver observer = new FacodecInferencePipeline.TensorObserver() {
+                @Override public void onTensor(String name, String dtype, long[] shape, float[] values) {
+                    assertTrue("Duplicate diagnostic tensor: " + name, observedTensors.add(name));
+                    assertEquals("FLOAT", dtype);
+                    assertEquals("Tensor shape/value count mismatch: " + name,
+                            FacodecInferencePipeline.checkedElementCount(shape), values.length);
+                    for (float value : values) assertTrue("Non-finite diagnostic value: " + name, Float.isFinite(value));
+                    Log.i(TAG, "Tensor parity capture: " + name + " shape=" + Arrays.toString(shape)
+                            + " dtype=" + dtype + " values=" + values.length);
+                }
+                @Override public void onLongTensor(String name, String dtype, long[] shape, long[] values) {
+                    assertTrue("Duplicate diagnostic tensor: " + name, observedTensors.add(name));
+                    assertEquals("INT64", dtype);
+                    assertEquals("Tensor shape/value count mismatch: " + name,
+                            FacodecInferencePipeline.checkedElementCount(shape), values.length);
+                    Log.i(TAG, "Tensor parity capture: " + name + " shape=" + Arrays.toString(shape)
+                            + " dtype=" + dtype + " values=" + values.length);
+                }
+            };
+            FacodecInferencePipeline.Conversion result = pipeline.convert(source, reference, observer);
             long inferenceMs = SystemClock.elapsedRealtime() - inferenceStartedMs;
+            Set<String> expectedTensors = new HashSet<>(Arrays.asList(
+                    "source_waveform_16k", "reference_waveform_16k", "source_encoder_features",
+                    "source_mel_20", "source_mel_aligned", "source_vq_ids",
+                    "reference_encoder_features", "reference_speaker_embedding", "decoder_waveform"));
+            assertEquals("All Python-reference stages must be observed", expectedTensors, observedTensors);
             long pssAfterInferenceKb = Debug.getPss();
             double sumSquares = 0.0;
             float peak = 0.0f;
