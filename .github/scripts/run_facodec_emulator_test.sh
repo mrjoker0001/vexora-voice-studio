@@ -79,11 +79,9 @@ grep -E "VEXORA_FACODEC_TEST|FATAL EXCEPTION|AndroidRuntime|Fatal signal|SIGABRT
 echo "===== End FACodec Android instrumentation diagnostics ====="
 if [[ "$test_status" -eq 0 ]]; then
   mkdir -p facodec-android-tensor-artifact
-  adb -s emulator-5554 exec-out run-as com.kbsoftware.vexoravoicestudio.facodecpoc \
-    sh -c 'cd files && tar -cf - facodec-tensor-snapshot' \
-    > facodec-android-tensor-artifact/facodec-android-tensors.tar
-  test -s facodec-android-tensor-artifact/facodec-android-tensors.tar
-  echo "Saved synthetic Android tensor snapshot artifact."
+  python .github/scripts/export_facodec_android_snapshot.py facodec-android-tensor-artifact/android-snapshot
+  test -s facodec-android-tensor-artifact/android-snapshot/manifest.jsonl
+  echo "Saved and verified synthetic Android tensor snapshot files."
 else
   echo "Instrumentation failed; no parity snapshot artifact will be exported."
 fi
