@@ -311,4 +311,40 @@ public final class FacodecWavAudioTest {
         assertTrue("Impulse response must remain bounded", max <= 1.1f);
     }
 
+
+    @Test
+    public void scipyPolyphaseCandidateMatchesCenteredImpulseReference() {
+        float[] input = new float[4410];
+        input[2205] = 1.0f;
+        float[] actual = FacodecWavAudio.resamplePolyphase(input, 44100, 16000);
+        assertEquals(1600, actual.length);
+        int[] indices = {0, 100, 399, 400, 799, 800, 801, 1200, 1599};
+        float[] expected = {
+                0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                0.363056719f, 0.0f, 0.0f, 0.0f
+        };
+        for (int i = 0; i < indices.length; i++) {
+            assertEquals("Impulse response sample " + indices[i], expected[i],
+                    actual[indices[i]], 0.0002f);
+        }
+    }
+
+    @Test
+    public void scipyPolyphaseCandidateMatchesConstantSignalReferenceIncludingEdges() {
+        float[] input = new float[4410];
+        java.util.Arrays.fill(input, 0.25f);
+        float[] actual = FacodecWavAudio.resamplePolyphase(input, 44100, 16000);
+        assertEquals(1600, actual.length);
+        int[] indices = {0, 1, 2, 100, 400, 800, 1200, 1597, 1598, 1599};
+        float[] expected = {
+                0.170376852f, 0.269199759f, 0.240310803f, 0.250008017f,
+                0.250014395f, 0.249989480f, 0.250014395f, 0.256028831f,
+                0.240310803f, 0.269199789f
+        };
+        for (int i = 0; i < indices.length; i++) {
+            assertEquals("DC response sample " + indices[i], expected[i],
+                    actual[indices[i]], 0.0002f);
+        }
+    }
+
 }
