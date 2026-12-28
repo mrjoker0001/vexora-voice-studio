@@ -180,6 +180,12 @@ public final class FacodecWavAudioTest {
                 480, 48000, 16000, 160);
         assertFullResampleFixture("facodec_scipy_resample_16000_to_44100.f32.gz",
                 160, 16000, 44100, 441);
+        assertFullResampleFixture("facodec_scipy_resample_8000_to_16000.f32.gz.b64",
+                80, 8000, 16000, 160);
+        assertFullResampleFixture("facodec_scipy_resample_32000_to_16000.f32.gz.b64",
+                320, 32000, 16000, 160);
+        assertFullResampleFixture("facodec_scipy_resample_96000_to_16000.f32.gz.b64",
+                960, 96000, 16000, 160);
     }
 
     private static void assertFullResampleFixture(String resource, int inputCount,
