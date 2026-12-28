@@ -159,7 +159,17 @@ final class FacodecInferencePipeline implements AutoCloseable {
         Map<String, OnnxTensor> inputs = Collections.singletonMap(inputName, input);
         try (OrtSession.Result result = session.run(inputs)) {
             TensorInfo info = (TensorInfo) result.get(0).getInfo();
-            return new FloatOutput(flattenFloat(result.get(0).getValue()), info.getShape());
+            long[] shape = info.getShape();
+            float[] values = flattenFloat(result.get(0).getValue());
+            if (values.length != checkedElementCount(shape)) {
+                throw new IllegalStateException("Float tensor data length does not match its declared shape.");
+            }
+            for (float value : values) {
+                if (!Float.isFinite(value)) {
+                    throw new IllegalStateException("Encoder returned a non-finite feature value.");
+                }
+            }
+            return new FloatOutput(values, shape);
         } finally {
             input.close();
         }
