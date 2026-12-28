@@ -133,3 +133,6 @@ The Android WAV importer has therefore been corrected to select:
 - source rate exactly 16 kHz: preserve the decoded mono samples without resampling.
 
 A focused test checks the complete six-sample output for a three-sample 8 kHz input, distinguishing NumPy's endpoint-inclusive positions from the earlier input/output-ratio stepping. The 8 kHz WAV integration expectation now uses the linear path; 96 kHz and 44.1 kHz downsampling continue to use polyphase. This is a correction to the input-resampling branch selection, not a new speech-quality result. CI verification for this correction is pending.
+
+
+The upsampling correction passed the FACodeC Android POC test suite in run #467 (ID 52266232036). Runs #468 (ID 52266243290) and #469 (ID 52266256456) also completed successfully with the build, dataset audit, Urdu ASR POC and FACodeC POC jobs passing. Run #466 failed because it checked out the intermediate implementation commit before the test expectation was updated to the new direction-specific upsampling path; the subsequent #467 run includes the corrected integration test and passed. Model-inspection and emulator-runtime jobs were skipped in these runs.
