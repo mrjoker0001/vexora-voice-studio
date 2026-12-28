@@ -74,4 +74,39 @@ public final class FacodecInferencePipelineShapeTest {
         }
     }
 
+
+    @Test
+    public void alignsMelInBandMajorOrderWithoutChangingValues() {
+        float[][] mel = {
+                {1.0f, 2.0f, 3.0f},
+                {4.0f, 5.0f, 6.0f}
+        };
+        float[] aligned = FacodecInferencePipeline.alignMel(mel, 3);
+        org.junit.Assert.assertArrayEquals(
+                new float[]{1, 2, 3, 4, 5, 6}, aligned, 0.0f);
+    }
+
+    @Test
+    public void padsShortMelWithUpstreamLogSilenceValuePerBand() {
+        float[][] mel = {
+                {-1.0f, -2.0f},
+                {-3.0f, -4.0f}
+        };
+        float silence = (float) Math.log(1.0e-5);
+        float[] aligned = FacodecInferencePipeline.alignMel(mel, 3);
+        org.junit.Assert.assertArrayEquals(
+                new float[]{-1, -2, silence, -3, -4, silence}, aligned, 0.0f);
+    }
+
+    @Test
+    public void truncatesLongMelIndependentlyForEachBand() {
+        float[][] mel = {
+                {1.0f, 2.0f, 3.0f},
+                {4.0f, 5.0f, 6.0f}
+        };
+        float[] aligned = FacodecInferencePipeline.alignMel(mel, 2);
+        org.junit.Assert.assertArrayEquals(
+                new float[]{1, 2, 4, 5}, aligned, 0.0f);
+    }
+
 }
