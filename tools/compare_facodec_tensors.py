@@ -121,7 +121,7 @@ def compare(reference_path: Path, android_dir: Path, abs_tol: float, rel_tol: fl
         "android_snapshot": str(android_dir),
         "float_atol": abs_tol,
         "float_rtol": rel_tol,
-        "mode": "strict" if strict_pass else "diagnostic",
+        "mode": "tolerance_evaluation_report_only",
         "strict_pass": strict_pass,
         "note": "Synthetic fixtures only; numerical parity is not speech-quality or Pakistani Urdu validation.",
         "tensors": rows,
