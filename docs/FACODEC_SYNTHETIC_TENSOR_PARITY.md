@@ -44,3 +44,8 @@ The default tolerance is diagnostic, not an approved production acceptance thres
 ## Privacy and limitations
 
 Only deterministic synthetic tones are used by this CI path. Do not place personal recordings in CI artifacts. Snapshots and reports have seven-day retention. The emulator is x86_64 software emulation, not a Galaxy A17 ARM64 device. No consented Pakistani Urdu speech has been evaluated by this workflow.
+
+
+## First automated run
+
+The first emulator run is used to validate artifact transport and produce a diagnostic tensor report. A numerical mismatch is expected to remain visible as a report, not be hidden by a green build. The report must be reviewed before any tolerance is promoted to a release gate.
