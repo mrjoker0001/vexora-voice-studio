@@ -5,6 +5,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.zip.GZIPInputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.io.ByteArrayInputStream;
 import org.junit.Test;
 
@@ -165,6 +169,56 @@ public final class FacodecWavAudioTest {
     public void streamingWavWriterRejectsNonFiniteSamples() throws Exception {
         FacodecWavAudio.writePcm16Mono(new ByteArrayOutputStream(),
                 new float[]{0.0f, Float.NaN}, 16000);
+    }
+
+
+    @Test
+    public void scipyPolyphaseCandidateMatchesCompleteReferenceArrays() throws Exception {
+        assertFullResampleFixture("facodec_scipy_resample_44100_to_16000.f32.gz",
+                441, 44100, 16000, 160);
+        assertFullResampleFixture("facodec_scipy_resample_48000_to_16000.f32.gz",
+                480, 48000, 16000, 160);
+        assertFullResampleFixture("facodec_scipy_resample_16000_to_44100.f32.gz",
+                160, 16000, 44100, 441);
+    }
+
+    private static void assertFullResampleFixture(String resource, int inputCount,
+            int inputRate, int outputRate, int expectedCount) throws Exception {
+        float[] input = new float[inputCount];
+        for (int i = 0; i < input.length; i++) {
+            double time = (double) i / inputRate;
+            input[i] = (float) (0.16 * Math.sin(2.0 * Math.PI * 317.0 * time)
+                    + 0.07 * Math.sin(2.0 * Math.PI * 2400.0 * time));
+        }
+        InputStream raw = FacodecWavAudioTest.class.getClassLoader().getResourceAsStream(resource);
+        org.junit.Assert.assertNotNull("Missing SciPy fixture " + resource, raw);
+        byte[] bytes;
+        try (InputStream gzip = new GZIPInputStream(raw);
+                ByteArrayOutputStream decoded = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[1024];
+            int count;
+            while ((count = gzip.read(buffer)) != -1) decoded.write(buffer, 0, count);
+            bytes = decoded.toByteArray();
+        }
+        assertEquals(expectedCount * 4, bytes.length);
+        ByteBuffer referenceBuffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        float[] reference = new float[expectedCount];
+        for (int i = 0; i < reference.length; i++) reference[i] = referenceBuffer.getFloat();
+
+        float[] actual = FacodecWavAudio.resamplePolyphase(input, inputRate, outputRate);
+        assertEquals(expectedCount, actual.length);
+        double squaredError = 0.0;
+        float maxError = 0.0f;
+        for (int i = 0; i < reference.length; i++) {
+            float error = Math.abs(actual[i] - reference[i]);
+            maxError = Math.max(maxError, error);
+            squaredError += (double) error * error;
+        }
+        double rmsError = Math.sqrt(squaredError / reference.length);
+        assertTrue("Maximum full-array error for " + resource + ": " + maxError,
+                maxError <= 2.0e-6f);
+        assertTrue("RMS full-array error for " + resource + ": " + rmsError,
+                rmsError <= 2.0e-7);
     }
 
     private static float[] tone(int rate, double frequency, int count) {
