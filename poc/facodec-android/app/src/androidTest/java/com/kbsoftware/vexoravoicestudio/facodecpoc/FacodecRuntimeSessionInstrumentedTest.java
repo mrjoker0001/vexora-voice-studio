@@ -103,7 +103,6 @@ public final class FacodecRuntimeSessionInstrumentedTest {
                             FacodecInferencePipeline.checkedElementCount(shape), values.length);
                     for (float value : values) assertTrue("Non-finite diagnostic value: " + name, Float.isFinite(value));
                     snapshotWriter.onTensor(name, dtype, shape, values);
-                    snapshotWriter.onLongTensor(name, dtype, shape, values);
                     Log.i(TAG, "Tensor parity capture: " + name + " shape=" + Arrays.toString(shape)
                             + " dtype=" + dtype + " values=" + values.length);
                 }
@@ -112,6 +111,7 @@ public final class FacodecRuntimeSessionInstrumentedTest {
                     assertEquals("INT64", dtype);
                     assertEquals("Tensor shape/value count mismatch: " + name,
                             FacodecInferencePipeline.checkedElementCount(shape), values.length);
+                    snapshotWriter.onLongTensor(name, dtype, shape, values);
                     Log.i(TAG, "Tensor parity capture: " + name + " shape=" + Arrays.toString(shape)
                             + " dtype=" + dtype + " values=" + values.length);
                 }
