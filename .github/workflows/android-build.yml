@@ -279,11 +279,11 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_atd
+          target: google_apis
           profile: pixel_6
-          cores: 4
-          ram-size: 3072M
-          heap-size: 768M
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
           emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
@@ -296,10 +296,9 @@ jobs:
         if: success()
         run: |
           mkdir -p facodec-android-snapshot
-          tar -xf facodec-android-tensor-artifact/facodec-android-tensors.tar -C facodec-android-snapshot
           python tools/compare_facodec_tensors.py \\
             --reference-npz facodec-reference/facodec_reference_tensors.npz \\
-            --android-snapshot-dir facodec-android-snapshot/facodec-tensor-snapshot \\
+            --android-snapshot-dir facodec-android-tensor-artifact/android-snapshot \\
             --report-json facodec-android-tensor-artifact/facodec-tensor-comparison.json
 
       - name: Upload synthetic tensor parity evidence
