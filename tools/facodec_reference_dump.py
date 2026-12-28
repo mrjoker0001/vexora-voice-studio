@@ -28,6 +28,12 @@ MODEL_FILES = {
 }
 ADAPTER_REVISION = "4c34ef6d84de50037f84e74ebf0709b87eb66186"
 MODEL_REVISION = "14d48bc77685c763692015f4518007d30eb4bcb1"
+PINNED_ASSETS = {
+    "encoder": (4979562, "db6c42b9d5e0ad10353ba5a193d7794ba6dfe039c958571ede56c1eb2777a658"),
+    "timbre": (12659511, "7102d36a9621de25a52a46c9b3ec1e7c731429d7140d7de22de8e57d0dcef73f"),
+    "quantizer": (13061686, "0db5c5243d08285f4609e623df202936a4bfab04bf1b338ba275b6e49132f8b2"),
+    "decoder": (38604746, "75316291882b9d14653ffc6da4c3f85ad724fe8a71f40f8096b039cdd09bda69"),
+}
 
 
 def sha256(path: Path) -> str:
@@ -95,6 +101,9 @@ def make_session(model_dir: Path, role: str) -> ort.InferenceSession:
     path = model_dir / MODEL_FILES[role]
     if not path.is_file():
         raise FileNotFoundError(f"Missing {role} graph: {path}")
+    expected_bytes, expected_hash = PINNED_ASSETS[role]
+    if path.stat().st_size != expected_bytes or sha256(path) != expected_hash:
+        raise ValueError(f"{role} graph does not match the pinned model revision and SHA-256.")
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
