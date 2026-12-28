@@ -68,3 +68,10 @@ An isolated Java candidate, `FacodecWavAudio.resamplePolyphase`, now implements 
 Pinned sample fixtures cover 44.1 kHz → 16 kHz, 48 kHz → 16 kHz, 16 kHz → 44.1 kHz, and same-rate identity. The first fixture initially had incorrect expected boundary values and failed; corrected SciPy-derived values were committed, and the subsequent full workflow passed. Additional rate fixtures were added after that run and must pass CI before this candidate is considered validated.
 
 This remains a limited deterministic tone-fixture comparison, not a full waveform corpus or proof of bit-identical SciPy behavior. Before replacing the production resampler, expand to impulse, silence, deterministic noise, short clips, stereo/downmix integration, and multiple speech-like signals; compare full arrays with explicit max/RMS tolerances. Keep the existing path until that gate passes.
+
+
+### Runtime tensor integrity checks
+
+The Android inference pipeline now validates runtime tensor element counts against the ONNX-declared shapes for encoder, timbre, quantizer, and decoder outputs. Encoder/timbre float tensors are rejected if any value is non-finite. Quantizer output must be exactly `[6, 1, source_frames]`; decoder output must be a bounded `[1, 1, samples]` tensor, and its flattened sample count must match the declared shape. Unit tests cover accepted and malformed decoder shapes, including zero, negative, wrong-rank, wrong-channel, and oversized dimensions.
+
+These are defensive correctness checks, not proof of model numerical parity or speech quality. They prevent malformed outputs from silently proceeding into conversion/export.
