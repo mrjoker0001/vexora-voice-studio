@@ -192,8 +192,17 @@ public final class FacodecWavAudioTest {
         }
         InputStream raw = FacodecWavAudioTest.class.getClassLoader().getResourceAsStream(resource);
         org.junit.Assert.assertNotNull("Missing SciPy fixture " + resource, raw);
+        byte[] encoded;
+        try (InputStream source = raw; ByteArrayOutputStream text = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[1024];
+            int count;
+            while ((count = source.read(buffer)) != -1) text.write(buffer, 0, count);
+            encoded = text.toByteArray();
+        }
+        // GitHub text files store the compressed binary fixture as Base64 text.
+        byte[] compressed = java.util.Base64.getDecoder().decode(encoded);
         byte[] bytes;
-        try (InputStream gzip = new GZIPInputStream(raw);
+        try (InputStream gzip = new GZIPInputStream(new ByteArrayInputStream(compressed));
                 ByteArrayOutputStream decoded = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[1024];
             int count;
