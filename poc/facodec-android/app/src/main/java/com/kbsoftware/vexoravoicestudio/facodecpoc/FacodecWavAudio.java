@@ -114,7 +114,7 @@ final class FacodecWavAudio {
         }
         // At the model's native rate, the mono buffer is already the final input; avoid cloning it.
         float[] modelRateSamples = sampleRate == TARGET_RATE
-                ? mono : resampleSinc(mono, sampleRate, TARGET_RATE);
+                ? mono : resamplePolyphase(mono, sampleRate, TARGET_RATE);
         return new Audio(modelRateSamples, sampleRate, channels);
     }
 
