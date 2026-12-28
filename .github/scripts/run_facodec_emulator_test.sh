@@ -77,4 +77,14 @@ echo "===== FACodec Android instrumentation diagnostics ====="
 adb -s emulator-5554 logcat -d -b all -v time > /tmp/facodec-emulator-logcat.txt || true
 grep -E "VEXORA_FACODEC_TEST|FATAL EXCEPTION|AndroidRuntime|Fatal signal|SIGABRT|SIGSEGV|libonnxruntime|onnxruntime|am_crash|am_anr|lowmemorykiller|lmkd|OutOfMemory|Process .*crashed|INSTRUMENTATION_RESULT|INSTRUMENTATION_CODE" /tmp/facodec-emulator-logcat.txt | tail -n 300 || tail -n 300 /tmp/facodec-emulator-logcat.txt
 echo "===== End FACodec Android instrumentation diagnostics ====="
+if [[ "$test_status" -eq 0 ]]; then
+  mkdir -p facodec-android-tensor-artifact
+  adb -s emulator-5554 exec-out run-as com.kbsoftware.vexoravoicestudio.facodecpoc \
+    sh -c 'cd files && tar -cf - facodec-tensor-snapshot' \
+    > facodec-android-tensor-artifact/facodec-android-tensors.tar
+  test -s facodec-android-tensor-artifact/facodec-android-tensors.tar
+  echo "Saved synthetic Android tensor snapshot artifact."
+else
+  echo "Instrumentation failed; no parity snapshot artifact will be exported."
+fi
 exit "$test_status"
