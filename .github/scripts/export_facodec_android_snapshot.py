@@ -5,7 +5,7 @@ import pathlib
 import subprocess
 import sys
 
-PACKAGE = "com.kbsoftware.vexoravoicestudio.facadecpoc"
+PACKAGE = "com.kbsoftware.vexoravoicestudio.facodecpoc"
 REMOTE = "files/facodec-tensor-snapshot"
 EXPECTED_FILES = {
     "source_waveform_16k": ("FLOAT", "source_waveform_16k.f32le"),
