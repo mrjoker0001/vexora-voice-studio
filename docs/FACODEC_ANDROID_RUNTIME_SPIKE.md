@@ -47,7 +47,7 @@ The FACodec Android runtime POC includes a four-graph Java inference pipeline an
 
 - Exact pinned Q8 graph sessions and synthetic inference have passed on an API 35 x86_64 emulator; Galaxy A17 ARM64 validation remains outstanding.
 - WAV import/resampling/export is wired into the isolated lab screen, not the production app. It accepts PCM16 mono/stereo WAV, downmixes stereo, uses a windowed-sinc low-pass resampler to 16 kHz, and exports mono PCM16 WAV. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work.
-- Source/reference alignment and upstream tensor parity remain incomplete. WAV import now uses a windowed-sinc low-pass resampler; its passband and alias-rejection unit tests are being verified in CI.
+- Source/reference alignment and upstream tensor parity remain incomplete. WAV import now uses the SciPy-compatible polyphase path. Full-array SciPy 1.17.0 regression fixtures cover 8 kHz, 16 kHz, 32 kHz, 44.1 kHz, 48 kHz and 96 kHz rate conversions; WAV-import integration tests cover mono 8 kHz/44.1 kHz/96 kHz and stereo 44.1 kHz downmix followed by resampling. Runs #459–#463 passed their active build, dataset, Urdu ASR POC and FACodec POC jobs. These are deterministic regression tests, not speech-quality or device-performance evidence.
 - The inference pipeline independently enforces the 60-second/16 kHz input ceiling and rejects silent, non-finite or out-of-range samples, even if called outside the WAV adapter. Unit tests cover these guards. Decoder output is also restricted to a mono waveform no longer than 65 seconds, with tensor-shape tests.
 - No Urdu word-preservation, voice similarity, naturalness, latency, RAM, thermal or battery result exists.
 - No FACodec weights are committed to the repository or embedded in the production app.
@@ -115,7 +115,7 @@ The first pinned Android emulator attempt did not reach Android boot: ADB repeat
 
 ## PCM WAV adapter (27 Dec 2026)
 
-A pure-Java lab adapter now imports bounded PCM16 RIFF/WAVE files, validates RIFF/chunk boundaries and PCM format, supports mono or stereo input, downmixes stereo to mono, and uses a windowed-sinc low-pass resampler for 8–96 kHz audio to 16 kHz. It exports decoded samples as mono PCM16 WAV without peak normalization and clips only values outside the PCM range. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work. Unit tests cover 44.1 kHz resampling, stereo cancellation/downmix, WAV export round-trip, invalid input, unsupported bit depth, truncated data and RIFF boundary violations. The adapter is wired into the isolated lab screen, not the production app. The windowed-sinc resampler has focused passband/alias-rejection tests; broader speech-sample comparison and on-device performance checks are still required.
+A pure-Java lab adapter now imports bounded PCM16 RIFF/WAVE files, validates RIFF/chunk boundaries and PCM format, supports mono or stereo input, downmixes stereo to mono, and uses the SciPy-compatible Kaiser polyphase resampler for 8–96 kHz audio to 16 kHz. It exports decoded samples as mono PCM16 WAV without peak normalization and clips only values outside the PCM range. Import is capped at 16 MiB and 60 seconds per clip to bound memory and inference work. Unit tests cover 44.1 kHz resampling, stereo cancellation/downmix, WAV export round-trip, invalid input, unsupported bit depth, truncated data and RIFF boundary violations. The adapter is wired into the isolated lab screen, not the production app. The polyphase resampler is covered by full-array synthetic SciPy reference fixtures for the documented sample-rate pairs, plus WAV-import integration tests for mono and stereo inputs. Broader speech-sample comparison and on-device performance checks are still required.
 
 
 ### WAV adapter test correction
@@ -277,3 +277,10 @@ The earlier exact-graph synthetic Android emulator inference in Run #391 succeed
 ## Run #419 emulator result (27 Dec 2026)
 
 GitHub Actions run #419 (`52142098183`) completed successfully with all six jobs passing. In the API 35 x86_64 emulator, each exact pinned Q8 graph session passed. The instrumentation then ran the four-stage conversion pipeline on deterministic synthetic source/reference tones and logged: `conversion returned samples=4000 sourceFrames=20 referenceFrames=28`. The emulator emitted repeated Android system-service startup/ANR diagnostics during its slow software boot, but the FACodec instrumentation completed successfully. These logs do not constitute a speech-quality benchmark or a physical-device result.
+
+
+### Polyphase WAV import and integration tests (28 Dec 2026)
+
+The isolated FACodec WAV importer now uses the Java Kaiser(5.0) polyphase resampler intended to match the pinned SciPy `resample_poly` default path. Full-array synthetic reference tests cover 8 kHz → 16 kHz, 16 kHz → 44.1 kHz, 32 kHz → 16 kHz, 44.1 kHz → 16 kHz, 48 kHz → 16 kHz, and 96 kHz → 16 kHz. WAV-import integration tests compare every imported sample against the expected polyphase result for 44.1 kHz mono, 8 kHz mono, 96 kHz mono, and 44.1 kHz stereo after downmix.
+
+GitHub Actions runs #459–#463 completed successfully. The active build, dataset audit, Urdu ASR POC and FACodeC Android POC jobs passed; model-inspection and emulator-runtime jobs were skipped. This verifies the code and tests in CI, not speech quality or target-device speed. The current app's production voice engine is still separate and does not yet include this experimental FACodec lab conversion pipeline.
