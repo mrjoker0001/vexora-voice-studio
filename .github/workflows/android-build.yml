@@ -69,8 +69,8 @@ jobs:
 
       - name: Run WAV and APK audit unit tests
         run: python -m unittest discover -s tests -v
-      - name: Syntax-check FACodec Python reference dumper
-        run: python -m py_compile tools/facodec_reference_dump.py
+      - name: Syntax-check FACodec Python tensor tools
+        run: python -m py_compile tools/facodec_reference_dump.py tools/compare_facodec_tensors.py
 
   urdu-asr-android-poc:
     runs-on: ubuntu-latest
