@@ -121,13 +121,16 @@ final class FacodecInferencePipeline implements AutoCloseable {
         }
         float[][] mel = FacodecProsodyMel.compute(source16k);
         float[] alignedMel = alignMel(mel, frames);
-        long[] codes = runLong(quantizer, namedInputs(
+        LongOutput quantized = runLongOutput(quantizer, namedInputs(
                 "enc_feats", tensor(encoded.values, new long[]{1, 256, frames}),
                 "mel_20", tensor(alignedMel, new long[]{1, 20, frames})));
-        if (codes.length != 6L * frames) {
-            throw new IllegalStateException("Source quantizer output dimensions are invalid.");
+        long[] codeShape = quantized.shape;
+        if (codeShape.length != 3 || codeShape[0] != 6 || codeShape[1] != 1
+                || codeShape[2] != frames || quantized.values.length != 6L * frames) {
+            throw new IllegalStateException("Source quantizer returned unexpected shape "
+                    + java.util.Arrays.toString(codeShape));
         }
-        return new SourceCodes(codes, frames);
+        return new SourceCodes(quantized.values, frames);
     }
 
     /** Extract only the reference speaker embedding; do not retain its encoder features. */
@@ -173,8 +176,12 @@ final class FacodecInferencePipeline implements AutoCloseable {
     private float[] runFloatWaveform(OrtSession session, Map<String, OnnxTensor> inputs) throws Exception {
         try (OrtSession.Result result = session.run(inputs)) {
             TensorInfo info = (TensorInfo) result.get(0).getInfo();
-            checkedWaveformSamples(info.getShape());
-            return flattenFloat(result.get(0).getValue());
+            int expectedSamples = checkedWaveformSamples(info.getShape());
+            float[] values = flattenFloat(result.get(0).getValue());
+            if (values.length != expectedSamples) {
+                throw new IllegalStateException("Decoder waveform data length does not match tensor shape.");
+            }
+            return values;
         } finally {
             closeInputs(inputs);
         }
@@ -190,18 +197,60 @@ final class FacodecInferencePipeline implements AutoCloseable {
 
     private float[] runFloat(OrtSession session, Map<String, OnnxTensor> inputs) throws Exception {
         try (OrtSession.Result result = session.run(inputs)) {
-            return flattenFloat(result.get(0).getValue());
+            TensorInfo info = (TensorInfo) result.get(0).getInfo();
+            float[] values = flattenFloat(result.get(0).getValue());
+            if (values.length != checkedElementCount(info.getShape())) {
+                throw new IllegalStateException("Float tensor data length does not match its declared shape.");
+            }
+            for (float value : values) {
+                if (!Float.isFinite(value)) {
+                    throw new IllegalStateException("Model returned a non-finite float tensor value.");
+                }
+            }
+            return values;
         } finally {
             closeInputs(inputs);
         }
     }
 
-    private long[] runLong(OrtSession session, Map<String, OnnxTensor> inputs) throws Exception {
+    private static final class LongOutput {
+        final long[] values;
+        final long[] shape;
+        LongOutput(long[] values, long[] shape) {
+            this.values = values;
+            this.shape = shape;
+        }
+    }
+
+    private LongOutput runLongOutput(OrtSession session, Map<String, OnnxTensor> inputs) throws Exception {
         try (OrtSession.Result result = session.run(inputs)) {
-            return flattenLong(result.get(0).getValue());
+            TensorInfo info = (TensorInfo) result.get(0).getInfo();
+            long[] values = flattenLong(result.get(0).getValue());
+            long[] shape = info.getShape();
+            if (values.length != checkedElementCount(shape)) {
+                throw new IllegalStateException("INT64 tensor data length does not match its declared shape.");
+            }
+            return new LongOutput(values, shape);
         } finally {
             closeInputs(inputs);
         }
+    }
+
+    private static long checkedElementCount(long[] shape) {
+        if (shape == null || shape.length == 0) {
+            throw new IllegalStateException("Model returned a scalar or missing tensor shape.");
+        }
+        long count = 1;
+        for (long dimension : shape) {
+            if (dimension < 1 || count > Long.MAX_VALUE / dimension) {
+                throw new IllegalStateException("Model returned an invalid or oversized tensor shape.");
+            }
+            count *= dimension;
+        }
+        if (count > Integer.MAX_VALUE) {
+            throw new IllegalStateException("Model tensor exceeds the supported Java array size.");
+        }
+        return count;
     }
 
     private static float[] flattenFloat(Object value) {
