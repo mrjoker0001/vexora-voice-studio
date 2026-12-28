@@ -90,3 +90,8 @@ The FACodec adapter's tensor element-count guard is now directly unit-tested for
 Three deterministic synthetic fixtures now store the complete SciPy 1.17.0 resample_poly output arrays as compressed little-endian float32 resources. They cover 44.1 kHz → 16 kHz (160 output samples), 48 kHz → 16 kHz (160 samples), and 16 kHz → 44.1 kHz (441 samples). The Android test decodes each complete reference array and compares every sample, gating maximum absolute error at 2e-6 and RMS error at 2e-7.
 
 The Java candidate was independently mirrored against SciPy during fixture preparation; the observed synthetic-array differences were below 8e-8 maximum absolute error for these three cases. The committed Android tests, rather than that local comparison, are the regression gate. These short deterministic multi-tone fixtures materially strengthen coverage over selected point samples, but they are still not speech, full-length audio, or a proof of parity for all supported sample-rate pairs. The production WAV importer remains on the existing windowed-sinc implementation until broader validation and a deliberate migration decision.
+
+
+### Fixture transport and test failure correction
+
+The complete-array fixtures are stored as Base64 text wrapping gzip-compressed little-endian float32 arrays so they remain safe in text-based repository APIs. The first Android test revision passed the text bytes directly to GZIPInputStream, producing a ZipException before any numerical comparison. The test reader has now been corrected to Base64-decode the resource before gzip decompression. This was a fixture transport/reader mismatch, not a resampler parity failure. The corrected test is awaiting its CI run; do not mark full-array parity as passed until that run completes.
