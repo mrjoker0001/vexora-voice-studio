@@ -90,6 +90,10 @@ public final class FacodecRuntimeSessionInstrumentedTest {
                     + " pssKb=" + pssAfterInitKb);
             Log.i(TAG, "Inference test: sessions ready; running conversion");
             long inferenceStartedMs = SystemClock.elapsedRealtime();
+            File snapshotDirectory = new File(InstrumentationRegistry.getInstrumentation()
+                    .getTargetContext().getFilesDir(), "facodec-tensor-snapshot");
+            deleteRecursively(snapshotDirectory);
+            FacodecTensorSnapshotWriter snapshotWriter = new FacodecTensorSnapshotWriter(snapshotDirectory);
             Set<String> observedTensors = new HashSet<>();
             FacodecInferencePipeline.TensorObserver observer = new FacodecInferencePipeline.TensorObserver() {
                 @Override public void onTensor(String name, String dtype, long[] shape, float[] values) {
@@ -98,6 +102,8 @@ public final class FacodecRuntimeSessionInstrumentedTest {
                     assertEquals("Tensor shape/value count mismatch: " + name,
                             FacodecInferencePipeline.checkedElementCount(shape), values.length);
                     for (float value : values) assertTrue("Non-finite diagnostic value: " + name, Float.isFinite(value));
+                    snapshotWriter.onTensor(name, dtype, shape, values);
+                    snapshotWriter.onLongTensor(name, dtype, shape, values);
                     Log.i(TAG, "Tensor parity capture: " + name + " shape=" + Arrays.toString(shape)
                             + " dtype=" + dtype + " values=" + values.length);
                 }
@@ -117,6 +123,8 @@ public final class FacodecRuntimeSessionInstrumentedTest {
                     "source_mel_20", "source_mel_aligned", "source_vq_ids",
                     "reference_encoder_features", "reference_speaker_embedding", "decoder_waveform"));
             assertEquals("All Python-reference stages must be observed", expectedTensors, observedTensors);
+            assertTrue("Tensor snapshot manifest must exist", new File(snapshotDirectory, "manifest.jsonl").isFile());
+            Log.i(TAG, "Tensor parity capture directory: " + snapshotDirectory.getAbsolutePath());
             long pssAfterInferenceKb = Debug.getPss();
             double sumSquares = 0.0;
             float peak = 0.0f;
@@ -144,6 +152,15 @@ public final class FacodecRuntimeSessionInstrumentedTest {
             }
             assertTrue("Decoder output must not be all digital silence", energy > 1.0e-8);
         }
+    }
+
+    private static void deleteRecursively(File file) {
+        if (file == null || !file.exists()) return;
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) deleteRecursively(child);
+        }
+        if (!file.delete()) throw new IllegalStateException("Could not clear prior tensor snapshot: " + file);
     }
 
     private static float[] tone(double seconds, double frequency, float amplitude) {
