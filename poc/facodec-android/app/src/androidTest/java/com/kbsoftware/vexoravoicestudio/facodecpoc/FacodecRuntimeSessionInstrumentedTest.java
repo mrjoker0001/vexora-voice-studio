@@ -90,8 +90,10 @@ public final class FacodecRuntimeSessionInstrumentedTest {
                     + " pssKb=" + pssAfterInitKb);
             Log.i(TAG, "Inference test: sessions ready; running conversion");
             long inferenceStartedMs = SystemClock.elapsedRealtime();
-            File snapshotDirectory = new File(InstrumentationRegistry.getInstrumentation()
-                    .getTargetContext().getFilesDir(), "facodec-tensor-snapshot");
+            File externalFiles = InstrumentationRegistry.getInstrumentation()
+                    .getTargetContext().getExternalFilesDir(null);
+            assertNotNull("App-specific external files directory must be available", externalFiles);
+            File snapshotDirectory = new File(externalFiles, "facodec-tensor-snapshot");
             deleteRecursively(snapshotDirectory);
             FacodecTensorSnapshotWriter snapshotWriter = new FacodecTensorSnapshotWriter(snapshotDirectory);
             Set<String> observedTensors = new HashSet<>();
