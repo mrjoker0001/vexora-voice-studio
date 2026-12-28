@@ -75,3 +75,6 @@ This remains a limited deterministic tone-fixture comparison, not a full wavefor
 The Android inference pipeline now validates runtime tensor element counts against the ONNX-declared shapes for encoder, timbre, quantizer, and decoder outputs. Encoder/timbre float tensors are rejected if any value is non-finite. Quantizer output must be exactly `[6, 1, source_frames]`; decoder output must be a bounded `[1, 1, samples]` tensor, and its flattened sample count must match the declared shape. Unit tests cover accepted and malformed decoder shapes, including zero, negative, wrong-rank, wrong-channel, and oversized dimensions.
 
 These are defensive correctness checks, not proof of model numerical parity or speech quality. They prevent malformed outputs from silently proceeding into conversion/export.
+
+
+The resampler regression suite has been extended with SciPy 1.17.0 reference samples for a centered unit impulse and a constant 0.25 signal, including the boundary regions. The constant fixture deliberately checks edge transients rather than assuming a finite, zero-padded signal remains constant at the boundaries. These are deterministic point-sample checks with a 2e-4 absolute tolerance; they complement, but do not replace, full-array comparisons and broader sample-rate coverage.
