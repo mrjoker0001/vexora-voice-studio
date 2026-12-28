@@ -114,3 +114,10 @@ After that regression coverage passed, the WAV import path was switched from the
 GitHub Actions run #459 (ID 52263244945) verified the migration commit; run #460 (ID 52263257323) verified the integration-test commit. Both completed successfully with build, dataset audit, Urdu ASR Android POC, and FACodeC Android POC jobs passing. Model-inspection and emulator-runtime jobs were skipped in both runs.
 
 This is a verified migration of the isolated FACodeC WAV lab's resampling path, not proof that the complete Python and Android FACodec pipelines are numerically identical. It does not validate natural Pakistani Urdu speech, voice identity, intelligibility, ARM64 native runtime performance, or Galaxy A17 operation. The older windowed-sinc helper should not be described as the active WAV-import path; it remains in the source until a separate safe cleanup confirms there are no remaining callers.
+
+
+### WAV-import integration coverage after migration
+
+Run #463 (workflow ID 52263842325) completed successfully. The FACodeC Android POC unit-test job passed with additional end-to-end WAV-adapter checks for 8 kHz and 96 kHz mono imports and 44.1 kHz stereo downmix followed by polyphase resampling. Each integration test compares every imported output sample to the expected polyphase result generated from the exact decoded PCM16 samples. Runs #461 and #462 also completed successfully; their build, dataset audit, Urdu ASR POC and FACodeC POC jobs passed.
+
+These tests establish the tested adapter wiring and rate/downmix combinations. They do not establish full upstream model parity, long-form speech fidelity, or performance on ARM64 hardware. The opt-in model inspection and emulator runtime jobs were skipped in runs #461–#463.
