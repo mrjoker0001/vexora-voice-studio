@@ -277,7 +277,11 @@ public final class FacodecWavAudioTest {
     @Test
     public void scipyPolyphaseCandidatePreservesSameRateSamples() {
         float[] input = {0.0f, 0.25f, -0.5f, 0.75f, -1.0f};
-        assertArrayEquals(input, FacodecWavAudio.resamplePolyphase(input, 16000, 16000), 0.0f);
+        float[] actual = FacodecWavAudio.resamplePolyphase(input, 16000, 16000);
+        assertEquals(input.length, actual.length);
+        for (int i = 0; i < input.length; i++) {
+            assertEquals("Same-rate sample " + i, input[i], actual[i], 0.0f);
+        }
     }
 
 }
