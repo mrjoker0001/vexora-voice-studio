@@ -255,6 +255,12 @@ jobs:
           name: FACodec-Q8-pinned-model-pack-and-report
           path: facodec-pack
 
+      - name: Download Python synthetic reference tensors
+        uses: actions/download-artifact@v4
+        with:
+          name: FACodec-Python-synthetic-reference-tensors
+          path: facodec-reference
+
       - name: Build FACodec Android POC APK for emulator
         run: gradle --no-daemon -p poc/facodec-android assembleDebug
 
@@ -276,12 +282,27 @@ jobs:
           disable-animations: true
           script: bash .github/scripts/run_facodec_emulator_test.sh
 
-      - name: Upload synthetic Android tensor snapshots
+      - name: Install NumPy for tensor comparison
+        run: python -m pip install --disable-pip-version-check numpy==2.2.6
+
+      - name: Compare Android and Python synthetic tensors (report only)
+        if: success()
+        run: |
+          mkdir -p facodec-android-snapshot
+          tar -xf facodec-android-tensor-artifact/facodec-android-tensors.tar -C facodec-android-snapshot
+          python tools/compare_facodec_tensors.py \\
+            --reference-npz facodec-reference/facodec_reference_tensors.npz \\
+            --android-snapshot-dir facodec-android-snapshot/facodec-tensor-snapshot \\
+            --report-json facodec-android-tensor-artifact/facodec-tensor-comparison.json
+
+      - name: Upload synthetic tensor parity evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: FACodec-Android-synthetic-tensor-snapshots
-          path: facodec-android-tensor-artifact/facodec-android-tensors.tar
+          name: FACodec-Synthetic-Tensor-Parity-Evidence
+          path: |
+            facodec-android-tensor-artifact/
+            facodec-android-snapshot/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -305,6 +326,17 @@ jobs:
 
       - name: Probe ONNX Runtime 1.32 CPU session creation (no inference)
         run: python tools/facodec_ort_session_probe.py facodec-pack
+
+      - name: Generate deterministic Python reference tensors
+        run: python tools/facodec_reference_dump.py --model-dir facodec-pack --output-dir facodec-reference
+
+      - name: Upload Python reference tensors
+        uses: actions/upload-artifact@v4
+        with:
+          name: FACodec-Python-synthetic-reference-tensors
+          path: facodec-reference/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload verified FACodec model pack and inspection report
         uses: actions/upload-artifact@v4
