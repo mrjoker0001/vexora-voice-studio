@@ -67,7 +67,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run WAV and APK audit unit tests
+      - name: Install NumPy for FACodec tensor comparison tests
+        run: python -m pip install --disable-pip-version-check numpy==2.2.6
+
+      - name: Run WAV, APK and FACodec tensor audit unit tests
         run: python -m unittest discover -s tests -v
       - name: Syntax-check FACodec Python tensor tools
         run: python -m py_compile tools/facodec_reference_dump.py tools/compare_facodec_tensors.py
