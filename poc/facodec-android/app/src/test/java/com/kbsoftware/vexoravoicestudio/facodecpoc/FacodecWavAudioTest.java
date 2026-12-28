@@ -443,6 +443,17 @@ public final class FacodecWavAudioTest {
     }
 
     @Test
+    public void upsamplingMatchesNumpyEndpointInclusiveInterpolation() {
+        float[] input = {0.0f, 1.0f, 0.0f};
+        float[] actual = FacodecWavAudio.resampleLinear(input, 8000, 16000);
+        float[] expected = {0.0f, 0.4f, 0.8f, 0.8f, 0.4f, 0.0f};
+        assertEquals(expected.length, actual.length);
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals("numpy.interp output " + i, expected[i], actual[i], 1.0e-6f);
+        }
+    }
+
+    @Test
     public void stereoWavImportDownmixesBeforePolyphaseResampling() throws Exception {
         int rate = 44100;
         short[] interleaved = new short[4410 * 2];
@@ -474,7 +485,9 @@ public final class FacodecWavAudioTest {
             int sample = (short) ((wav[offset] & 255) | ((wav[offset + 1] & 255) << 8));
             pcmDecoded[i] = sample / 32768.0f;
         }
-        float[] expected = FacodecWavAudio.resamplePolyphase(pcmDecoded, rate, 16000);
+        float[] expected = rate > 16000
+                ? FacodecWavAudio.resamplePolyphase(pcmDecoded, rate, 16000)
+                : FacodecWavAudio.resampleLinear(pcmDecoded, rate, 16000);
         FacodecWavAudio.Audio actual = FacodecWavAudio.decode(wav);
         assertEquals(rate, actual.sourceRate);
         assertEquals(1, actual.sourceChannels);
