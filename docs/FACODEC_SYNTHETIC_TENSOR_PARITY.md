@@ -49,3 +49,6 @@ Only deterministic synthetic tones are used by this CI path. Do not place person
 ## First automated run
 
 The first emulator run is used to validate artifact transport and produce a diagnostic tensor report. A numerical mismatch is expected to remain visible as a report, not be hidden by a green build. The report must be reviewed before any tolerance is promoted to a release gate.
+
+
+The workflow trigger is intentionally explicit so model downloads and emulator inference do not run on every ordinary documentation or UI commit.
