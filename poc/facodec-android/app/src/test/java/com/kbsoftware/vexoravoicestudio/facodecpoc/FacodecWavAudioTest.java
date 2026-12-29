@@ -80,7 +80,7 @@ public final class FacodecWavAudioTest {
         };
         FacodecWavAudio.Audio actual = FacodecWavAudio.read(unusual);
         assertEquals(1600, actual.samples16k.length);
-        assertEquals(0.5f, actual.samples16k[400], 0.001f);
+        assertEquals(tone(16000, 440.0, 1600)[50], actual.samples16k[50], 0.0f);
     }
 
     @Test(expected = IOException.class)
