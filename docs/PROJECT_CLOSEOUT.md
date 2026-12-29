@@ -1,0 +1,48 @@
+# VEXORA Voice Studio — project closeout
+
+Updated: 2026-12-29
+
+## Closeout decision
+
+The current repository is being frozen as an engineering foundation / preview build, not declared a finished speech-to-speech voice-conversion product. The core requested feature—natural audio-to-audio conversion of the user's recorded speech into an original fictional Pakistani Urdu female voice while preserving words, timing and delivery—is not yet production-integrated or validated.
+
+Do not market, sell, or describe the current APK as a completed voice converter.
+
+## What is implemented
+
+- Native Android app foundation with offline Android TextToSpeech and optional explicitly enabled Azure Urdu Neural TTS.
+- Local microphone recording, foreground recording service, pause/resume, WAV finalization, playback, clip library, rename/delete/export and batch tooling.
+- Local settings, pitch/rate controls, basic WAV tonal EQ, storage safeguards and privacy-conscious handling.
+- Automated Android builds, APK structural audit, dataset-audit tests and Urdu ASR evaluation/POC.
+- Separate FACodec Android feasibility lab with pinned Q8 graph assets, graph-contract checks, Java preprocessing, WAV import/export, consent confirmation and synthetic audio inference instrumentation.
+- ARM64 and x86_64 ONNX Runtime native-library packaging checks.
+
+## Verified CI status
+
+On 2026-12-29, workflow run #528 completed with five supporting jobs successful:
+- Main Android build and APK structural audit.
+- FACodec Android POC build/tests and ABI library audit.
+- Urdu ASR Android POC.
+- Dataset and tensor-audit Python tests.
+- Pinned FACodec model inspection and Python reference tensor generation.
+
+The FACodec Android emulator job failed before app installation because the Android emulator/system services became unavailable (ADB offline, Package Manager/activity services unavailable, broken pipe). No Android tensor snapshot was exported and no Python-vs-Android numerical parity comparison was produced. This is an infrastructure failure, not proof of a graph mismatch or a successful parity result.
+
+Earlier x86_64 emulator runs executed synthetic FACodec inference, but observed very slow execution and memory use. Those measurements are emulator-only and do not predict ARM64 phone performance.
+
+## Remaining blockers before a true final release
+
+1. Complete numerical parity between the Android pipeline and pinned Python reference across all nine intermediate tensors, including exact INT64 VQ IDs.
+2. Validate inference on physical ARM64 Android devices, including Galaxy A17 and at least one other representative Android device.
+3. Measure real-device latency, peak memory, thermal behavior, battery impact and stability.
+4. Evaluate speech quality with adult Pakistani Urdu speakers who explicitly consent to the source recording, target voice reproduction, evaluation and any intended sharing. Measure word preservation, naturalness, timing/prosody and target-voice similarity; do not fabricate scores.
+5. Optimize the model/runtime if the real-device performance is not acceptable.
+6. Only then integrate a supported conversion path into the main app and prepare a release APK.
+
+## Privacy and cost
+
+No real participant recordings or voice model weights are committed in this repository. The FACodec lab does not automatically upload selected audio. The production app's optional Azure TTS is a separate text-to-speech feature and may incur charges depending on the user's Azure resource and quota; it is not voice conversion.
+
+## Handoff
+
+Keep the repository and current build as the VEXORA Voice Studio foundation. Pause repeated cloud-emulator retries; they have become a poor use of time. Resume the remaining release gates only when a physical ARM64 test device and consented evaluation samples are available.
