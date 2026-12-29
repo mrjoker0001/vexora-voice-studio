@@ -56,7 +56,7 @@ public final class MainActivity extends Activity {
         root.addView(heading);
 
         TextView note = new TextView(this);
-        note.setText("Offline graph inspection and a manual source/reference WAV conversion lab. Select local model files and audio; nothing is automatically downloaded or uploaded.");
+        note.setText("Offline FACodec feasibility lab. Use a clean source recording (at least 0.5 s) and a clear target-voice reference (at least 1 s; 5–15 s of speech is preferable). Avoid silence, music, heavy background noise and clipping. Audio stays on this device; nothing is automatically downloaded or uploaded.");
         note.setTextSize(15);
         root.addView(note);
 
