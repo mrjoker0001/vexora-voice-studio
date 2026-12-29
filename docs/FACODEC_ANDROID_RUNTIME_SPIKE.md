@@ -306,3 +306,10 @@ GitHub Actions Run #525 (run ID `52443574335`, commit `8585c206ac9e04894cb1a5e08
 
 
 The emulator job budget was increased after Run #525: the job timeout is now 70 minutes, the emulator action timeout is 60 minutes, and the emulator boot allowance is 30 minutes. This is a bounded diagnostic retry intended to give the slow hosted Google APIs image enough time to reach instrumentation and complete one inference. It does not change the model, relax any tensor checks, or convert emulator success into a device-validation claim.
+
+
+## Local audio quality preflight (29 Dec 2026)
+
+The isolated FACodec WAV lab now checks source and target-reference audio locally before loading the four ONNX sessions. It rejects missing/too-short clips, non-finite samples, near-silence, clips longer than the 60-second pipeline limit, and heavily clipped recordings. It reports duration, RMS, peak, silence ratio and clipped ratio for both inputs. The checks run on-device and do not upload audio.
+
+The source minimum is 0.5 seconds; target-reference minimum is 1 second. These are basic signal-integrity safeguards, not voice-activity detection, speech recognition, language verification or a measure of naturalness. A tone can pass signal checks while containing no speech, so real speech listening and consented Urdu evaluation remain required. Unit tests cover clean synthetic signals, short/missing clips, silence, non-finite values, clipping and the duration cap. CI startup failure after the initial commits means the new tests are not yet verified by a completed workflow run.
