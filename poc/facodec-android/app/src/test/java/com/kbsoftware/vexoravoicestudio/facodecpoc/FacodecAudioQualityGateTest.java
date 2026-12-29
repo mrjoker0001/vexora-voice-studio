@@ -8,7 +8,7 @@ import org.junit.Test;
 
 public final class FacodecAudioQualityGateTest {
     @Test
-    public void acceptsCleanSpeechLikeSourceAndReferenceSignals() {
+    public void acceptsNonSilentSourceAndReferenceSignals() {
         float[] source = tone(16000, 0.25, 3.0);
         float[] reference = tone(16000, 0.18, 5.0);
         FacodecAudioQualityGate.Metrics sourceMetrics =
