@@ -344,7 +344,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
             inputs.put("enc_feats", tensor(encoded, new long[]{1, 256, frames}));
             inputs.put("mel_20", tensor(mel, new long[]{1, 20, frames}));
             return inputs;
-        } catch (Exception error) {
+        } catch (Exception | Error error) {
             closeInputs(inputs);
             throw error;
         }
@@ -358,14 +358,22 @@ final class FacodecInferencePipeline implements AutoCloseable {
             inputs.put("vq_ids", tensor(codes, new long[]{6, 1, frames}));
             inputs.put("spk_embs", tensor(speaker, new long[]{1, 256}));
             return inputs;
-        } catch (Exception error) {
+        } catch (Exception | Error error) {
             closeInputs(inputs);
             throw error;
         }
     }
 
+    /** Attempt every close even if one native tensor cleanup itself fails. */
     private static void closeInputs(Map<String, OnnxTensor> inputs) {
-        for (OnnxTensor tensor : inputs.values()) if (tensor != null) tensor.close();
+        for (OnnxTensor tensor : inputs.values()) {
+            if (tensor == null) continue;
+            try {
+                tensor.close();
+            } catch (Throwable ignored) {
+                // Continue releasing the remaining native tensors.
+            }
+        }
     }
 
     private static float[] flattenMel(float[][] mel) {
