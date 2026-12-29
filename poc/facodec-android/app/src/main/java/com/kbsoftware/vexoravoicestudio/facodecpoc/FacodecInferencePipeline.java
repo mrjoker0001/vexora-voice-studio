@@ -367,7 +367,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
             if (tensor == null) continue;
             try {
                 tensor.close();
-            } catch (Throwable ignored) {
+            } catch (Exception ignored) {
                 // Continue releasing the remaining native tensors.
             }
         }
