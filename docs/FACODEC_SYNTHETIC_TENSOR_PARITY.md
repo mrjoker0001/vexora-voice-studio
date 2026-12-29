@@ -52,3 +52,7 @@ The first successful emulator run is used to validate artifact transport and pro
 
 
 The workflow trigger is intentionally explicit so model downloads and emulator inference do not run on every ordinary documentation or UI commit.
+
+## Snapshot parser hardening (29 Dec 2026)
+
+The Android snapshot comparator now requires each payload filename to match its tensor name and declared dtype, rejects duplicate payload filenames, and bounds each tensor to 10,000,000 elements using Python integer arithmetic before reading binary data. Regression tests cover oversized dimensions and path-like filenames. These checks protect the diagnostic parser; they do not establish tensor parity.
