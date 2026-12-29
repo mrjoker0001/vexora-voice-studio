@@ -29,7 +29,21 @@ final class FacodecWavAudio {
         byte[] buffer = new byte[32 * 1024];
         long total = 0;
         int count;
-        while ((count = input.read(buffer)) != -1) {
+        while (true) {
+            count = input.read(buffer);
+            if (count < 0) break;
+            if (count == 0) {
+                // InputStream implementations may legally return zero for a non-empty
+                // request. Fall back to a single-byte read to guarantee forward progress.
+                int single = input.read();
+                if (single < 0) break;
+                total++;
+                if (total > MAX_INPUT_BYTES) {
+                    throw new IOException("WAV exceeds the 16 MiB import limit.");
+                }
+                bytes.write(single);
+                continue;
+            }
             total += count;
             if (total > MAX_INPUT_BYTES) throw new IOException("WAV exceeds the 16 MiB import limit.");
             bytes.write(buffer, 0, count);
