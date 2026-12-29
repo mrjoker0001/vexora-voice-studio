@@ -383,6 +383,16 @@ public final class MainActivity extends Activity {
                         partial.delete();
                         throw new IllegalStateException("Imported graph size verification failed.");
                     }
+                    // Re-check the exact pinned bytes after the private-storage copy,
+                    // not only the temporary document-picker staging file.
+                    try {
+                        PinnedFacodecModelIntegrity.verify(partial, role);
+                    } catch (Exception integrityError) {
+                        partial.delete();
+                        throw new IllegalStateException(
+                                "Imported graph failed its final size/SHA-256 verification.",
+                                integrityError);
+                    }
                     File backup = new File(modelDirectory, MODEL_FILES[role] + ".bak");
                     if (!GraphImportTransaction.activate(partial, destination, backup)) {
                         partial.delete();
