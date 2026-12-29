@@ -98,7 +98,7 @@ class FacodecTensorCompareTests(unittest.TestCase):
             entries = [json.loads(line) for line in manifest.read_text().splitlines()]
             entries[0]["shape"] = [2147483647, 2147483647]
             entries[0]["elements"] = 4611686014132420609
-            manifest.write_text("".join(json.dumps(x) + "\\n" for x in entries))
+            manifest.write_text("".join(json.dumps(x) + "\n" for x in entries))
             with self.assertRaisesRegex(ValueError, "10,000,000-element safety limit"):
                 compare(reference, snapshot, 1e-4, 1e-4)
 
@@ -108,7 +108,7 @@ class FacodecTensorCompareTests(unittest.TestCase):
             manifest = snapshot / "manifest.jsonl"
             entries = [json.loads(line) for line in manifest.read_text().splitlines()]
             entries[0]["file"] = "../outside.f32le"
-            manifest.write_text("".join(json.dumps(x) + "\\n" for x in entries))
+            manifest.write_text("".join(json.dumps(x) + "\n" for x in entries))
             with self.assertRaisesRegex(ValueError, "Unsafe, unexpected, or duplicate"):
                 compare(reference, snapshot, 1e-4, 1e-4)
 
