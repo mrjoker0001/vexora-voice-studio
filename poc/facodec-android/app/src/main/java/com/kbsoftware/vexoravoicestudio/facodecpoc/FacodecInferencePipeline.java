@@ -77,6 +77,17 @@ final class FacodecInferencePipeline implements AutoCloseable {
         void onLongTensor(String name, String dtype, long[] shape, long[] values);
     }
 
+    /** Avoid allocating diagnostic tensor copies during ordinary user conversions. */
+    private static void observeFloat(TensorObserver observer, String name, long[] shape, float[] values) {
+        if (observer == NO_OBSERVER) return;
+        observer.onTensor(name, "FLOAT", shape.clone(), values.clone());
+    }
+
+    private static void observeLong(TensorObserver observer, String name, long[] shape, long[] values) {
+        if (observer == NO_OBSERVER) return;
+        observer.onLongTensor(name, "INT64", shape.clone(), values.clone());
+    }
+
     private static final TensorObserver NO_OBSERVER = new TensorObserver() {
         @Override public void onTensor(String name, String dtype, long[] shape, float[] values) {}
         @Override public void onLongTensor(String name, String dtype, long[] shape, long[] values) {}
@@ -90,8 +101,8 @@ final class FacodecInferencePipeline implements AutoCloseable {
         if (observer == null) throw new IllegalArgumentException("Tensor observer is required.");
         validateAudio(source16k, "source");
         validateAudio(reference16k, "reference");
-        observer.onTensor("source_waveform_16k", "FLOAT", new long[]{source16k.length}, source16k.clone());
-        observer.onTensor("reference_waveform_16k", "FLOAT", new long[]{reference16k.length}, reference16k.clone());
+        observeFloat(observer, "source_waveform_16k", new long[]{source16k.length}, source16k);
+        observeFloat(observer, "reference_waveform_16k", new long[]{reference16k.length}, reference16k);
         SourceCodes sourceCodes = encodeAndQuantizeSource(source16k, observer);
         SpeakerEmbedding referenceSpeaker = extractReferenceSpeaker(reference16k, observer);
         int sourceFrames = sourceCodes.frames;
@@ -105,7 +116,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
                 "vq_ids", tensor(sourceVq, new long[]{6, 1, sourceFrames}),
                 "spk_embs", tensor(speaker, new long[]{1, 256})));
         if (waveform.length == 0) throw new IllegalStateException("Decoder returned an empty waveform.");
-        observer.onTensor("decoder_waveform", "FLOAT", new long[]{1, 1, waveform.length}, waveform.clone());
+        observeFloat(observer, "decoder_waveform", new long[]{1, 1, waveform.length}, waveform);
         for (float sample : waveform) {
             if (!Float.isFinite(sample)) throw new IllegalStateException("Decoder returned non-finite audio.");
         }
@@ -136,14 +147,14 @@ final class FacodecInferencePipeline implements AutoCloseable {
         FloatOutput encoded = runFloatOutput(encoder, "wav",
                 tensor(source16k, new long[]{1, 1, source16k.length}));
         int frames = checkedFrames(encoded.shape, "source encoder");
-        observer.onTensor("source_encoder_features", "FLOAT", encoded.shape.clone(), encoded.values.clone());
+        observeFloat(observer, "source_encoder_features", encoded.shape, encoded.values);
         if (encoded.values.length != 256 * frames) {
             throw new IllegalStateException("Source encoder output size does not match its actual tensor shape.");
         }
         float[][] mel = FacodecProsodyMel.compute(source16k);
-        observer.onTensor("source_mel_20", "FLOAT", new long[]{1, 20, mel[0].length}, flattenMel(mel));
+        observeFloat(observer, "source_mel_20", new long[]{1, 20, mel[0].length}, flattenMel(mel));
         float[] alignedMel = alignMel(mel, frames);
-        observer.onTensor("source_mel_aligned", "FLOAT", new long[]{1, 20, frames}, alignedMel.clone());
+        observeFloat(observer, "source_mel_aligned", new long[]{1, 20, frames}, alignedMel);
         LongOutput quantized = runLongOutput(quantizer, namedInputs(
                 "enc_feats", tensor(encoded.values, new long[]{1, 256, frames}),
                 "mel_20", tensor(alignedMel, new long[]{1, 20, frames})));
@@ -153,7 +164,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
             throw new IllegalStateException("Source quantizer returned unexpected shape "
                     + java.util.Arrays.toString(codeShape));
         }
-        observer.onLongTensor("source_vq_ids", "INT64", quantized.shape.clone(), quantized.values.clone());
+        observeLong(observer, "source_vq_ids", quantized.shape, quantized.values);
         return new SourceCodes(quantized.values, frames);
     }
 
@@ -162,7 +173,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
         FloatOutput encoded = runFloatOutput(encoder, "wav",
                 tensor(reference16k, new long[]{1, 1, reference16k.length}));
         int frames = checkedFrames(encoded.shape, "reference encoder");
-        observer.onTensor("reference_encoder_features", "FLOAT", encoded.shape.clone(), encoded.values.clone());
+        observeFloat(observer, "reference_encoder_features", encoded.shape, encoded.values);
         if (encoded.values.length != 256 * frames) {
             throw new IllegalStateException("Reference encoder output size does not match its actual tensor shape.");
         }
@@ -171,7 +182,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
         if (embedding.length != 256) {
             throw new IllegalStateException("Reference timbre embedding dimensions are invalid.");
         }
-        observer.onTensor("reference_speaker_embedding", "FLOAT", new long[]{1, 256}, embedding.clone());
+        observeFloat(observer, "reference_speaker_embedding", new long[]{1, 256}, embedding);
         return new SpeakerEmbedding(embedding, frames);
     }
 
