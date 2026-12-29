@@ -231,7 +231,7 @@ public final class MainActivity extends Activity {
                 });
             } catch (Throwable error) {
                 runOnUiThread(() -> {
-                    status.setText("CONVERSION FAILED\\n" + error.getClass().getSimpleName()
+                    status.setText("CONVERSION FAILED\n" + error.getClass().getSimpleName()
                             + ": " + String.valueOf(error.getMessage()));
                     sourceButton.setEnabled(true);
                     referenceButton.setEnabled(true);
@@ -280,15 +280,15 @@ public final class MainActivity extends Activity {
         } finally {
             if (!complete) wavFile.delete();
         }
-        String report = "CONVERSION: COMPLETE (lab POC)\\n"
-                + "Source: " + sourceRate + " Hz, " + sourceChannels + " channel(s)\\n"
-                + "Reference: " + referenceRate + " Hz, " + referenceChannels + " channel(s)\\n"
-                + "Source quality: " + sourceQuality.summary() + "\\n"
-                + "Reference quality: " + referenceQuality.summary() + "\\n"
-                + "Source frames: " + result.sourceFrames + "\\n"
-                + "Reference frames: " + result.referenceFrames + "\\n"
-                + "Output samples: " + result.waveform.length + "\\n"
-                + "Output: mono PCM16 WAV at 16 kHz\\n"
+        String report = "CONVERSION: COMPLETE (lab POC)\n"
+                + "Source: " + sourceRate + " Hz, " + sourceChannels + " channel(s)\n"
+                + "Reference: " + referenceRate + " Hz, " + referenceChannels + " channel(s)\n"
+                + "Source quality: " + sourceQuality.summary() + "\n"
+                + "Reference quality: " + referenceQuality.summary() + "\n"
+                + "Source frames: " + result.sourceFrames + "\n"
+                + "Reference frames: " + result.referenceFrames + "\n"
+                + "Output samples: " + result.waveform.length + "\n"
+                + "Output: mono PCM16 WAV at 16 kHz\n"
                 + "Synthetic model test only; Urdu speech quality and naturalness are not validated.";
         return new ConversionArtifact(wavFile, report);
     }
