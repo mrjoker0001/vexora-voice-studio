@@ -106,6 +106,13 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(root);
         setContentView(scroll);
+        if (savedInstanceState != null) {
+            String savedSource = savedInstanceState.getString("selected_source_uri");
+            String savedReference = savedInstanceState.getString("selected_reference_uri");
+            if (savedSource != null) sourceUri = Uri.parse(savedSource);
+            if (savedReference != null) referenceUri = Uri.parse(savedReference);
+            updateConversionAvailability();
+        }
 
         worker.execute(() -> {
             String result;
@@ -143,13 +150,13 @@ public final class MainActivity extends Activity {
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (requestCode == PICK_SOURCE) {
-            sourceUri = uri;
+            sourceUri = retainPersistableReadAccess(uri, sourceUri);
             updateConversionAvailability();
             status.setText("Source audio selected. Choose a target voice reference.");
             return;
         }
         if (requestCode == PICK_REFERENCE) {
-            referenceUri = uri;
+            referenceUri = retainPersistableReadAccess(uri, referenceUri);
             updateConversionAvailability();
             status.setText("Target reference selected. Ready for offline conversion.");
             return;
@@ -168,6 +175,31 @@ public final class MainActivity extends Activity {
                 })
                 .setOnCancelListener(dialog -> status.setText("Graph inspection cancelled."))
                 .show();
+    }
+
+    private Uri retainPersistableReadAccess(Uri selected, Uri previous) {
+        if (previous != null && !previous.equals(selected)) {
+            try {
+                getContentResolver().releasePersistableUriPermission(
+                        previous, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException ignored) {
+                // A provider may not have issued a persistable grant for the old URI.
+            }
+        }
+        try {
+            getContentResolver().takePersistableUriPermission(
+                    selected, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException ignored) {
+            // Keep the current Activity's temporary picker grant if persistence is unsupported.
+        }
+        return selected;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        if (sourceUri != null) outState.putString("selected_source_uri", sourceUri.toString());
+        if (referenceUri != null) outState.putString("selected_reference_uri", referenceUri.toString());
+        super.onSaveInstanceState(outState);
     }
 
     private void chooseAudio(int requestCode) {
