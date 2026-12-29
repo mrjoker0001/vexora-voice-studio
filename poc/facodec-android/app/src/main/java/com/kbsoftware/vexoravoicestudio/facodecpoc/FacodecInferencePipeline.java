@@ -112,9 +112,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
         if (sourceVq.length != 6L * sourceFrames || speaker.length != 256) {
             throw new IllegalStateException("Quantizer or timbre output dimensions are invalid.");
         }
-        float[] waveform = runFloatWaveform(decoder, namedInputs(
-                "vq_ids", tensor(sourceVq, new long[]{6, 1, sourceFrames}),
-                "spk_embs", tensor(speaker, new long[]{1, 256})));
+        float[] waveform = runFloatWaveform(decoder, decoderInputs(sourceVq, sourceFrames, speaker));
         if (waveform.length == 0) throw new IllegalStateException("Decoder returned an empty waveform.");
         observeFloat(observer, "decoder_waveform", new long[]{1, 1, waveform.length}, waveform);
         for (float sample : waveform) {
@@ -157,9 +155,8 @@ final class FacodecInferencePipeline implements AutoCloseable {
         }
         float[] alignedMel = alignMel(mel, frames);
         observeFloat(observer, "source_mel_aligned", new long[]{1, 20, frames}, alignedMel);
-        LongOutput quantized = runLongOutput(quantizer, namedInputs(
-                "enc_feats", tensor(encoded.values, new long[]{1, 256, frames}),
-                "mel_20", tensor(alignedMel, new long[]{1, 20, frames})));
+        LongOutput quantized = runLongOutput(quantizer, quantizerInputs(
+                encoded.values, alignedMel, frames));
         long[] codeShape = quantized.shape;
         if (codeShape.length != 3 || codeShape[0] != 6 || codeShape[1] != 1
                 || codeShape[2] != frames || quantized.values.length != 6L * frames) {
@@ -331,18 +328,40 @@ final class FacodecInferencePipeline implements AutoCloseable {
         return out;
     }
 
-    private static OnnxTensor tensor(float[] data, long[] shape) throws Exception {
-        return OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), FloatBuffer.wrap(data), shape);
+    private OnnxTensor tensor(float[] data, long[] shape) throws Exception {
+        return OnnxTensor.createTensor(environment, FloatBuffer.wrap(data), shape);
     }
 
-    private static OnnxTensor tensor(long[] data, long[] shape) throws Exception {
-        return OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), LongBuffer.wrap(data), shape);
+    private OnnxTensor tensor(long[] data, long[] shape) throws Exception {
+        return OnnxTensor.createTensor(environment, LongBuffer.wrap(data), shape);
     }
 
-    private static Map<String, OnnxTensor> namedInputs(Object... pairs) {
-        Map<String, OnnxTensor> map = new LinkedHashMap<>();
-        for (int i = 0; i < pairs.length; i += 2) map.put((String) pairs[i], (OnnxTensor) pairs[i + 1]);
-        return map;
+    /** Build multi-input maps transactionally so a later tensor allocation cannot leak earlier tensors. */
+    private Map<String, OnnxTensor> quantizerInputs(
+            float[] encoded, float[] mel, int frames) throws Exception {
+        Map<String, OnnxTensor> inputs = new LinkedHashMap<>();
+        try {
+            inputs.put("enc_feats", tensor(encoded, new long[]{1, 256, frames}));
+            inputs.put("mel_20", tensor(mel, new long[]{1, 20, frames}));
+            return inputs;
+        } catch (Exception error) {
+            closeInputs(inputs);
+            throw error;
+        }
+    }
+
+    /** Build decoder inputs with the same all-or-cleaned-up ownership rule. */
+    private Map<String, OnnxTensor> decoderInputs(
+            long[] codes, int frames, float[] speaker) throws Exception {
+        Map<String, OnnxTensor> inputs = new LinkedHashMap<>();
+        try {
+            inputs.put("vq_ids", tensor(codes, new long[]{6, 1, frames}));
+            inputs.put("spk_embs", tensor(speaker, new long[]{1, 256}));
+            return inputs;
+        } catch (Exception error) {
+            closeInputs(inputs);
+            throw error;
+        }
     }
 
     private static void closeInputs(Map<String, OnnxTensor> inputs) {
