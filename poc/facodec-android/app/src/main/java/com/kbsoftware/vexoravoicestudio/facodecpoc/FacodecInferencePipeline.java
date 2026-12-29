@@ -176,7 +176,7 @@ final class FacodecInferencePipeline implements AutoCloseable {
         if (encoded.values.length != 256 * frames) {
             throw new IllegalStateException("Reference encoder output size does not match its actual tensor shape.");
         }
-        float[] embedding = runFloat(timbre, namedInputs("enc_feats",
+        float[] embedding = runFloat(timbre, Collections.singletonMap("enc_feats",
                 tensor(encoded.values, new long[]{1, 256, frames})));
         if (embedding.length != 256) {
             throw new IllegalStateException("Reference timbre embedding dimensions are invalid.");
