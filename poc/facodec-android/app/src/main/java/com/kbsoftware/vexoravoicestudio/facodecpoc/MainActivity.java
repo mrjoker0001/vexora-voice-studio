@@ -260,6 +260,11 @@ public final class MainActivity extends Activity {
         final int sourceChannels = source.sourceChannels;
         final int referenceRate = reference.sourceRate;
         final int referenceChannels = reference.sourceChannels;
+        // Reject unusable audio before loading four large ONNX sessions.
+        final FacodecAudioQualityGate.Metrics sourceQuality = FacodecAudioQualityGate.validate(
+                source.samples16k, FacodecAudioQualityGate.Role.SOURCE);
+        final FacodecAudioQualityGate.Metrics referenceQuality = FacodecAudioQualityGate.validate(
+                reference.samples16k, FacodecAudioQualityGate.Role.TARGET_REFERENCE);
         final FacodecInferencePipeline.Conversion result;
         try (FacodecInferencePipeline pipeline = new FacodecInferencePipeline(modelDirectory)) {
             result = pipeline.convert(source.samples16k, reference.samples16k);
@@ -278,6 +283,8 @@ public final class MainActivity extends Activity {
         String report = "CONVERSION: COMPLETE (lab POC)\\n"
                 + "Source: " + sourceRate + " Hz, " + sourceChannels + " channel(s)\\n"
                 + "Reference: " + referenceRate + " Hz, " + referenceChannels + " channel(s)\\n"
+                + "Source quality: " + sourceQuality.summary() + "\\n"
+                + "Reference quality: " + referenceQuality.summary() + "\\n"
                 + "Source frames: " + result.sourceFrames + "\\n"
                 + "Reference frames: " + result.referenceFrames + "\\n"
                 + "Output samples: " + result.waveform.length + "\\n"
