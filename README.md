@@ -1,5 +1,7 @@
 # VEXORA VOICE STUDIO
 
+> **Project status (29 Dec 2026):** Engineering foundation / preview only. The requested audio-to-audio voice conversion is not yet production-ready. See [Project Closeout](docs/PROJECT_CLOSEOUT.md) for verified CI status and remaining release gates.
+
 Private Android voice utility with offline-first fallback and explicitly enabled online AI speech.
 
 ## Target
