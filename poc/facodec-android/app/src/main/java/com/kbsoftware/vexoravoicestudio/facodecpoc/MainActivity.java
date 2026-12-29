@@ -140,7 +140,7 @@ public final class MainActivity extends Activity {
                         + ": " + String.valueOf(error.getMessage());
             }
             final String message = result;
-            runOnUiThread(() -> status.setText(message));
+            postUiIfAlive(() -> status.setText(message));
         });
     }
 
@@ -254,7 +254,7 @@ public final class MainActivity extends Activity {
                 if (previousArtifact != null && !previousArtifact.equals(artifact.wavFile)) {
                     previousArtifact.delete();
                 }
-                runOnUiThread(() -> {
+                postUiIfAlive(() -> {
                     status.setText(artifact.report);
                     exportButton.setEnabled(true);
                     sourceButton.setEnabled(true);
@@ -262,7 +262,7 @@ public final class MainActivity extends Activity {
                     convertButton.setEnabled(true);
                 });
             } catch (Throwable error) {
-                runOnUiThread(() -> {
+                postUiIfAlive(() -> {
                     status.setText("CONVERSION FAILED\n" + error.getClass().getSimpleName()
                             + ": " + String.valueOf(error.getMessage()));
                     sourceButton.setEnabled(true);
@@ -353,7 +353,7 @@ public final class MainActivity extends Activity {
                         + ": " + String.valueOf(error.getMessage());
             }
             final String message = report;
-            runOnUiThread(() -> {
+            postUiIfAlive(() -> {
                 status.setText(message);
                 exportButton.setEnabled(convertedWavFile != null && convertedWavFile.isFile());
             });
@@ -442,7 +442,7 @@ public final class MainActivity extends Activity {
             if (staged != null && staged.exists()) staged.delete();
         }
         final String message = report;
-        runOnUiThread(() -> {
+        postUiIfAlive(() -> {
             status.setText(message);
             inspectButton.setEnabled(true);
             updateConversionAvailability();
@@ -503,6 +503,13 @@ public final class MainActivity extends Activity {
                 file.delete();
             }
         }
+    }
+
+    /** Ignore worker callbacks after this Activity instance has been destroyed. */
+    private void postUiIfAlive(Runnable action) {
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) action.run();
+        });
     }
 
     @Override
