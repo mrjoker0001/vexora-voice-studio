@@ -289,3 +289,12 @@ GitHub Actions runs #459–#463 completed successfully. The active build, datase
 ### Correct upsampling branch from upstream adapter review (28 Dec 2026)
 
 Review of the pinned upstream `voiceclonnx.audio.resample` implementation showed that upsampling does not use `scipy.signal.resample_poly`: it uses `numpy.interp` with endpoint-inclusive `linspace` positions. The Android WAV importer now mirrors this direction split (polyphase for downsampling, endpoint-inclusive linear interpolation for upsampling, identity at 16 kHz). The integration test includes a 8 kHz WAV and a direct small-signal test that checks every interpolated sample. This correction was made after runs #459–#463, so it is not covered by those results; the next CI run is pending.
+
+
+### Emulator parity attempt and single-pass instrumentation (29 Dec 2026)
+
+GitHub Actions Run #522 (run ID `52323486531`) completed with five supporting jobs successful and the emulator-runtime job failed. The API 35 x86_64 Google APIs emulator booted and instrumentation started two tests; the runner reported 1/2 tests completed, then the emulator action timed out after 35 minutes. The Android snapshot export and Python tensor comparison were skipped because no complete snapshot was produced. This is a timeout, not a confirmed graph numerical mismatch or a completed conversion result.
+
+The instrumentation previously opened all four Q8 graphs in a standalone session-contract test and then opened them a second time in the end-to-end conversion test. The end-to-end pipeline already validates every graph contract when it creates its sessions, so the redundant session-only test has been removed. The next opt-in emulator run now performs one session initialization followed by the synthetic conversion and nine-tensor capture. This reduces duplicated model loading; it does not guarantee the software emulator will finish within its hosted-runner time budget.
+
+The Android snapshot is written to app-specific external storage using `getExternalFilesDir(null)`, then pulled by ADB. The parity workflow documentation has been updated to reflect that path. Numerical parity remains unmeasured until a complete Android snapshot is compared with the Python reference. No Urdu speech-quality or physical ARM64 device result is claimed.
