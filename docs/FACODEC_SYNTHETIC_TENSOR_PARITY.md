@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Android emulator instrumentation test and the Python ONNX reference now use the same deterministic 16 kHz synthetic source and reference tones. The workflow exports the Android tensor snapshot from app-private storage, downloads the independently generated Python reference, and compares all nine intermediate stages.
+The Android emulator instrumentation test and the Python ONNX reference use the same deterministic 16 kHz synthetic source and reference tones. The Android test writes its snapshot to app-specific external storage (`getExternalFilesDir(null)`); the workflow pulls that directory with ADB, downloads the independently generated Python reference, and compares all nine intermediate stages.
 
 This is a numerical diagnostics workflow only. It does not validate speech quality, Pakistani Urdu word preservation, speaker similarity, or naturalness.
 
@@ -22,13 +22,13 @@ The Android snapshot stores FLOAT values as little-endian float32 and VQ IDs as 
 When a commit message contains "Run FACodec emulator", GitHub Actions:
 1. Downloads and verifies the four pinned Q8 model graphs.
 2. Creates Python reference tensors with tools/facodec_reference_dump.py.
-3. Builds and runs the Android instrumentation test on the API 35 x86_64 software emulator.
-4. Exports the synthetic Android tensor snapshot from the app-private directory.
-5. Runs tools/compare_facodec_tensors.py and uploads the comparison report plus raw synthetic snapshots as a short-retention artifact.
+3. Builds and runs the Android instrumentation test on the API 35 x86_64 software emulator. The end-to-end test creates all four sessions once and checks their adapter contracts while converting the synthetic source/reference pair.
+4. Pulls the synthetic Android tensor snapshot from app-specific external storage using ADB (no `run-as` package lookup is needed for export).
+5. Runs tools/compare_facodec_tensors.py in report-only mode and uploads the comparison report plus raw synthetic snapshots as a short-retention artifact.
 
 ## Manual comparison
 
-After extracting the Android snapshot tar so that the manifest is at facodec-tensor-snapshot/manifest.jsonl:
+After extracting the Android snapshot artifact so that the manifest is at `android-snapshot/manifest.jsonl` (or copy that directory to `facodec-tensor-snapshot/`):
 
 ~~~bash
 python tools/compare_facodec_tensors.py \
@@ -48,7 +48,7 @@ Only deterministic synthetic tones are used by this CI path. Do not place person
 
 ## First automated run
 
-The first emulator run is used to validate artifact transport and produce a diagnostic tensor report. A numerical mismatch is expected to remain visible as a report, not be hidden by a green build. The report must be reviewed before any tolerance is promoted to a release gate.
+The first successful emulator run is used to validate artifact transport and produce a diagnostic tensor report. A numerical mismatch must remain visible in the report, not be hidden by a green build. The report must be reviewed before any tolerance is promoted to a release gate. A timeout or missing Android snapshot means no numerical comparison has occurred.
 
 
 The workflow trigger is intentionally explicit so model downloads and emulator inference do not run on every ordinary documentation or UI commit.
