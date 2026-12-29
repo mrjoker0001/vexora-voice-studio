@@ -57,6 +57,32 @@ public final class FacodecWavAudioTest {
         }
     }
 
+    @Test
+    public void inputStreamZeroLengthReadStillMakesProgress() throws Exception {
+        byte[] wav = FacodecWavAudio.encodePcm16Mono(tone(16000, 440.0, 1600), 16000);
+        InputStream unusual = new InputStream() {
+            private final ByteArrayInputStream delegate = new ByteArrayInputStream(wav);
+            private boolean firstBulkRead = true;
+
+            @Override
+            public int read() {
+                return delegate.read();
+            }
+
+            @Override
+            public int read(byte[] target, int offset, int length) {
+                if (firstBulkRead) {
+                    firstBulkRead = false;
+                    return 0;
+                }
+                return delegate.read(target, offset, length);
+            }
+        };
+        FacodecWavAudio.Audio actual = FacodecWavAudio.read(unusual);
+        assertEquals(1600, actual.samples16k.length);
+        assertEquals(0.5f, actual.samples16k[400], 0.001f);
+    }
+
     @Test(expected = IOException.class)
     public void rejectsInputStreamLargerThanSixteenMiB() throws Exception {
         byte[] oversized = new byte[(int) FacodecWavAudio.MAX_INPUT_BYTES + 1];
