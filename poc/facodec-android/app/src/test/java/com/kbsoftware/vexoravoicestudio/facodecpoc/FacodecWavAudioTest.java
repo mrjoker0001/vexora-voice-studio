@@ -78,9 +78,13 @@ public final class FacodecWavAudioTest {
                 return delegate.read(target, offset, length);
             }
         };
+        FacodecWavAudio.Audio expected = FacodecWavAudio.decode(wav);
         FacodecWavAudio.Audio actual = FacodecWavAudio.read(unusual);
-        assertEquals(1600, actual.samples16k.length);
-        assertEquals(tone(16000, 440.0, 1600)[50], actual.samples16k[50], 0.0f);
+        assertEquals(expected.samples16k.length, actual.samples16k.length);
+        for (int i = 0; i < expected.samples16k.length; i++) {
+            assertEquals("Zero-length stream read sample " + i,
+                    expected.samples16k[i], actual.samples16k[i], 0.0f);
+        }
     }
 
     @Test(expected = IOException.class)
