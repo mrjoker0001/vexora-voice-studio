@@ -50,3 +50,9 @@ The FACodec Android lab now performs a local source/reference audio preflight be
 ## Handoff
 
 Continue development from this foundation. Avoid repeated cloud-emulator retries until the runner is stable; they have become a poor use of time. Prioritize reliable local/CI unit verification, numerical parity, and physical ARM64 device validation when hardware and consented evaluation samples are available.
+
+## Latest CI checkpoint (29 Dec 2026, workflow #554)
+
+The latest workflow for commit 7a3a98b45d27 completed successfully. The main Android build, FACodec Android POC build/tests, dataset-audit/tensor-comparator tests, and Urdu ASR Android POC all passed. The pinned-model inspection and Android emulator parity jobs were skipped in this run. The zero-length WAV stream regression test now compares recovered samples against the decoded PCM16 WAV reference, avoiding an invalid comparison against pre-quantized source floats.
+
+This is a successful supporting CI checkpoint only. It does not close the nine-stage Python-versus-Android tensor parity gate, prove exact VQ-ID parity, or validate conversion quality/performance on a physical ARM64 phone. The product therefore remains an engineering preview, not a finished voice-conversion release.
