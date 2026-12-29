@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from math import prod
 from pathlib import Path
 import sys
 
@@ -31,6 +32,7 @@ def load_android_snapshot(directory: Path) -> dict[str, tuple[str, tuple[int, ..
     if not manifest_path.is_file():
         raise FileNotFoundError(f"Missing Android snapshot manifest: {manifest_path}")
     result = {}
+    used_files = set()
     for line_number, line in enumerate(manifest_path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
@@ -50,13 +52,17 @@ def load_android_snapshot(directory: Path) -> dict[str, tuple[str, tuple[int, ..
             not isinstance(dim, int) or dim < 1 for dim in shape_value
         ):
             raise ValueError(f"Invalid tensor shape for {name}")
-        if not isinstance(filename, str) or Path(filename).name != filename:
-            raise ValueError(f"Unsafe tensor filename for {name}")
+        expected_suffix = ".i64le" if dtype == "INT64" else ".f32le"
+        if filename != name + expected_suffix or filename in used_files:
+            raise ValueError(f"Unsafe, unexpected, or duplicate tensor filename for {name}")
+        used_files.add(filename)
         path = directory / filename
         if not path.is_file():
             raise FileNotFoundError(f"Missing Android tensor payload: {path}")
         shape = tuple(shape_value)
-        expected_elements = int(np.prod(shape, dtype=np.int64))
+        expected_elements = prod(shape)
+        if expected_elements > 10_000_000:
+            raise ValueError(f"Tensor exceeds the 10,000,000-element safety limit: {name}")
         if entry.get("elements") != expected_elements:
             raise ValueError(f"Element count mismatch in manifest for {name}")
         raw_dtype = "<f4" if dtype == "FLOAT" else "<i8"
