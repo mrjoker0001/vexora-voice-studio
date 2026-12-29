@@ -46,26 +46,23 @@ final class FacodecInferencePipeline implements AutoCloseable {
         File quant = required(modelDirectory, PinnedFacodecModelIntegrity.FILES[2], 2);
         File dec = required(modelDirectory, PinnedFacodecModelIntegrity.FILES[3], 3);
         environment = FacodecOrtRuntime.createOfflineEnvironment();
-        OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-        options.setIntraOpNumThreads(1);
-        options.setInterOpNumThreads(1);
         OrtSession e = null, t = null, q = null, d = null;
-        try {
+        try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
+            options.setIntraOpNumThreads(1);
+            options.setInterOpNumThreads(1);
             e = environment.createSession(enc.getAbsolutePath(), options);
             t = environment.createSession(tim.getAbsolutePath(), options);
             q = environment.createSession(quant.getAbsolutePath(), options);
             d = environment.createSession(dec.getAbsolutePath(), options);
             // Validate while sessions are still local so every partially constructed
-            // session is closed if any graph contract fails.
+            // session is closed if graph validation or SessionOptions cleanup fails.
             validateSession(e, FacodecGraphContract.ENCODER);
             validateSession(t, FacodecGraphContract.TIMBRE);
             validateSession(q, FacodecGraphContract.QUANTIZER);
             validateSession(d, FacodecGraphContract.DECODER);
-        } catch (Exception error) {
+        } catch (Exception | Error error) {
             closeQuietly(d); closeQuietly(q); closeQuietly(t); closeQuietly(e);
             throw error;
-        } finally {
-            options.close();
         }
         encoder = e; timbre = t; quantizer = q; decoder = d;
     }
