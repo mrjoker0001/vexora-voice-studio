@@ -152,7 +152,9 @@ final class FacodecInferencePipeline implements AutoCloseable {
             throw new IllegalStateException("Source encoder output size does not match its actual tensor shape.");
         }
         float[][] mel = FacodecProsodyMel.compute(source16k);
-        observeFloat(observer, "source_mel_20", new long[]{1, 20, mel[0].length}, flattenMel(mel));
+        if (observer != NO_OBSERVER) {
+            observeFloat(observer, "source_mel_20", new long[]{1, 20, mel[0].length}, flattenMel(mel));
+        }
         float[] alignedMel = alignMel(mel, frames);
         observeFloat(observer, "source_mel_aligned", new long[]{1, 20, frames}, alignedMel);
         LongOutput quantized = runLongOutput(quantizer, namedInputs(
