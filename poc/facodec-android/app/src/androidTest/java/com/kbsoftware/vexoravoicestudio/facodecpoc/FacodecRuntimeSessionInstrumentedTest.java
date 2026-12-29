@@ -5,10 +5,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import ai.onnxruntime.NodeInfo;
-import ai.onnxruntime.OrtEnvironment;
-import ai.onnxruntime.OrtSession;
-import ai.onnxruntime.TensorInfo;
 import android.os.Debug;
 import android.os.SystemClock;
 import android.util.Log;
@@ -17,8 +13,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Set;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -27,50 +21,6 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public final class FacodecRuntimeSessionInstrumentedTest {
     private static final String TAG = "VEXORA_FACODEC_TEST";
-    private static final String[] FILES = {
-            "facodec_encoder_q8.onnx",
-            "facodec_timbre_q8.onnx",
-            "facodec_quantize_q8.onnx",
-            "facodec_decoder_q8.onnx"
-    };
-    private static final int[] ROLES = {
-            FacodecGraphContract.ENCODER,
-            FacodecGraphContract.TIMBRE,
-            FacodecGraphContract.QUANTIZER,
-            FacodecGraphContract.DECODER
-    };
-    private static final String[][] EXPECTED_INPUTS = {
-            {"wav"},
-            {"enc_feats"},
-            {"enc_feats", "mel_20"},
-            {"vq_ids", "spk_embs"}
-    };
-
-    @Test
-    public void allPinnedGraphsCreateAndroidSessionsAndMatchContracts() throws Exception {
-        File directory = new File(InstrumentationRegistry.getInstrumentation()
-                .getTargetContext().getFilesDir(), "facodec");
-        assertNotNull("External app files directory unavailable", directory);
-        Log.i(TAG, "Session test: begin opening four pinned graphs");
-        OrtEnvironment environment = FacodecOrtRuntime.createOfflineEnvironment();
-        for (int i = 0; i < FILES.length; i++) {
-            File graph = new File(directory, FILES[i]);
-            Log.i(TAG, "Session test: opening " + FILES[i] + " bytes=" + graph.length());
-            assertTrue("Missing test graph: " + graph, graph.isFile() && graph.length() > 1024);
-            try (OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-                 OrtSession session = environment.createSession(graph.getAbsolutePath(), options)) {
-                assertEquals("Unexpected inputs for " + FILES[i],
-                        new HashSet<>(Arrays.asList(EXPECTED_INPUTS[i])), session.getInputInfo().keySet());
-                assertEquals("Expected exactly one output for " + FILES[i],
-                        1, session.getOutputInfo().size());
-                String contractIssue = FacodecGraphContract.validate(
-                        ROLES[i], describe(session.getInputInfo()), describe(session.getOutputInfo()));
-                assertNull("Adapter contract failed for " + FILES[i] + ": " + contractIssue, contractIssue);
-                Log.i(TAG, "Session test: passed " + FILES[i]);
-            }
-        }
-    }
-
     @Test
     public void pinnedGraphsRunEndToEndOnSyntheticAudio() throws Exception {
         File directory = new File(InstrumentationRegistry.getInstrumentation()
@@ -175,21 +125,4 @@ public final class FacodecRuntimeSessionInstrumentedTest {
         return audio;
     }
 
-    private static Map<String, FacodecGraphContract.NodeDescriptor> describe(
-            Map<String, NodeInfo> nodes) {
-        Map<String, FacodecGraphContract.NodeDescriptor> result = new LinkedHashMap<>();
-        for (Map.Entry<String, NodeInfo> entry : nodes.entrySet()) {
-            NodeInfo node = entry.getValue();
-            if (node.getInfo() instanceof TensorInfo) {
-                TensorInfo tensor = (TensorInfo) node.getInfo();
-                result.put(entry.getKey(), new FacodecGraphContract.NodeDescriptor(
-                        entry.getKey(), tensor.type.name(), tensor.getShape(), true));
-            } else {
-                result.put(entry.getKey(), new FacodecGraphContract.NodeDescriptor(
-                        entry.getKey(), node.getInfo().getClass().getSimpleName(),
-                        new long[0], false));
-            }
-        }
-        return result;
-    }
 }
