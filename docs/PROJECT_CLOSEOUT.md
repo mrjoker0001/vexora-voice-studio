@@ -4,7 +4,7 @@ Updated: 2026-12-29
 
 ## Closeout decision
 
-The current repository is being frozen as an engineering foundation / preview build, not declared a finished speech-to-speech voice-conversion product. The core requested feature—natural audio-to-audio conversion of the user's recorded speech into an original fictional Pakistani Urdu female voice while preserving words, timing and delivery—is not yet production-integrated or validated.
+The current repository remains an engineering foundation / preview build. Development is continuing, but it is not declared a finished speech-to-speech voice-conversion product. The core requested feature—natural audio-to-audio conversion of the user's recorded speech into an original fictional Pakistani Urdu female voice while preserving words, timing and delivery—is not yet production-integrated or validated.
 
 Do not market, sell, or describe the current APK as a completed voice converter.
 
@@ -43,6 +43,10 @@ Earlier x86_64 emulator runs executed synthetic FACodec inference, but observed 
 
 No real participant recordings or voice model weights are committed in this repository. The FACodec lab does not automatically upload selected audio. The production app's optional Azure TTS is a separate text-to-speech feature and may incur charges depending on the user's Azure resource and quota; it is not voice conversion.
 
+## Latest development update (29 Dec 2026)
+
+The FACodec Android lab now performs a local source/reference audio preflight before loading the four ONNX sessions. It checks clip duration, finite samples, near-silence and heavy clipping, and reports RMS/peak/silence/clipping metrics. The check is a signal-integrity gate only; it cannot identify speech or certify naturalness. Unit tests were added for clean synthetic signals, missing/short audio, silence, non-finite values, clipping and the 60-second cap. A standalone Java smoke check passed locally. GitHub Actions runs triggered by the initial commits returned `startup_failure` with no jobs created, so Android Gradle CI verification of this latest change is still pending.
+
 ## Handoff
 
-Keep the repository and current build as the VEXORA Voice Studio foundation. Pause repeated cloud-emulator retries; they have become a poor use of time. Resume the remaining release gates only when a physical ARM64 test device and consented evaluation samples are available.
+Continue development from this foundation. Avoid repeated cloud-emulator retries until the runner is stable; they have become a poor use of time. Prioritize reliable local/CI unit verification, numerical parity, and physical ARM64 device validation when hardware and consented evaluation samples are available.
