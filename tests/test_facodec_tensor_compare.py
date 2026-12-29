@@ -91,6 +91,27 @@ class FacodecTensorCompareTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Python reference dtype mismatch"):
                 compare(reference, snapshot, 1e-4, 1e-4)
 
+    def test_oversized_shape_is_rejected_without_integer_overflow(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, snapshot = self.write_fixture(Path(tmp))
+            manifest = snapshot / "manifest.jsonl"
+            entries = [json.loads(line) for line in manifest.read_text().splitlines()]
+            entries[0]["shape"] = [2147483647, 2147483647]
+            entries[0]["elements"] = 4611686014132420609
+            manifest.write_text("".join(json.dumps(x) + "\\n" for x in entries))
+            with self.assertRaisesRegex(ValueError, "10,000,000-element safety limit"):
+                compare(reference, snapshot, 1e-4, 1e-4)
+
+    def test_tensor_payload_filename_must_match_name_and_dtype(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference, snapshot = self.write_fixture(Path(tmp))
+            manifest = snapshot / "manifest.jsonl"
+            entries = [json.loads(line) for line in manifest.read_text().splitlines()]
+            entries[0]["file"] = "../outside.f32le"
+            manifest.write_text("".join(json.dumps(x) + "\\n" for x in entries))
+            with self.assertRaisesRegex(ValueError, "Unsafe, unexpected, or duplicate"):
+                compare(reference, snapshot, 1e-4, 1e-4)
+
     def test_missing_payload_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             reference, snapshot = self.write_fixture(Path(tmp))
