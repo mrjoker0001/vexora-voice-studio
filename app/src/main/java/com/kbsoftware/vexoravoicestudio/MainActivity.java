@@ -328,6 +328,8 @@ public class MainActivity extends Activity {
         account.setPadding(dp(10),dp(8),dp(10),dp(8));
         account.setBackground(roundedPanel(Color.rgb(30,28,37),Color.rgb(77,62,76),30));
         top.addView(account,new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.END|Gravity.CENTER_VERTICAL));
+        account.setContentDescription("Guest local account. Open account and settings.");
+        account.setOnClickListener(v->{account.animate().alpha(0.65f).setDuration(90).withEndAction(()->{account.animate().alpha(1f).setDuration(140).start();showPage("SETTINGS");}).start();});
         shell.addView(top,new android.widget.LinearLayout.LayoutParams(-1,-2));
 
         pageHost = new android.widget.FrameLayout(this);
