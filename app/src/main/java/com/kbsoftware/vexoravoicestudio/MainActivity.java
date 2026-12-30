@@ -840,10 +840,14 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     private void signOutAccount() {
         if (firebaseAuth != null) firebaseAuth.signOut();
-        preferences.edit().putBoolean("guest_entry_completed", false).apply();
+        // A device biometric gate must never remain enabled after the account it protected is signed out.
+        preferences.edit()
+                .putBoolean("guest_entry_completed", false)
+                .putBoolean("biometric_unlock_enabled", false)
+                .apply();
         if (bottomNavigation != null) bottomNavigation.setVisibility(View.GONE);
         showPage("AUTH");
-        setStatus("Signed out.");
+        setStatus("Signed out. Device biometric unlock was disabled for this account.");
     }
 
     private View buildWelcomeLoginPage(){
