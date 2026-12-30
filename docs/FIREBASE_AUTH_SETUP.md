@@ -16,7 +16,7 @@ The repository intentionally does not contain a Firebase project configuration o
 
 ## Google sign-in
 
-Google provider setup also requires the Firebase project's Google provider to be enabled and a correctly configured OAuth client / web client ID. The Google button remains explicitly marked as not connected until Credential Manager + Firebase credential exchange is implemented and the project owner supplies the real client configuration. It must not collect credentials or pretend a Google sign-in succeeded.
+The app uses Android Credential Manager to request a Google ID token and exchanges it with Firebase Authentication. Google provider setup also requires the Firebase project's Google provider to be enabled and a correctly configured Web OAuth client ID. The app reads the generated `default_web_client_id` resource from the Google Services Gradle plugin. Add the correct SHA-1 and SHA-256 fingerprints in Firebase and test account selection on a physical Android device. Without this configuration the Google action explains the missing setup and does not claim a successful login.
 
 ## Security notes
 
