@@ -30,6 +30,9 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import android.util.Base64;
 import java.io.*;
 import java.util.Locale;
@@ -94,6 +97,7 @@ public class MainActivity extends Activity {
     private Spinner engineModeSpinner;
     private static final String KEY_ALIAS = "VexoraCloudKeyV1";
     private SharedPreferences preferences;
+    private FirebaseAuth firebaseAuth;
     private volatile boolean cloudGenerationInProgress = false;
     private static final long MAX_CLOUD_AUDIO_BYTES = 25L * 1024L * 1024L;
     private static final int SAMPLE_RATE = 44100;
@@ -104,6 +108,9 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         playbackHandler = new Handler(Looper.getMainLooper());
         preferences = getSharedPreferences("vexora_voice_settings", MODE_PRIVATE);
+        try {
+            if (FirebaseApp.initializeApp(this) != null) firebaseAuth = FirebaseAuth.getInstance();
+        } catch (Exception ignored) { firebaseAuth = null; }
         buildUi();
         registerRecordingReceiver();
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
@@ -624,7 +631,7 @@ public class MainActivity extends Activity {
         forgot.setTextSize(11);
         forgot.setGravity(Gravity.END);
         forgot.setPadding(0,dp(12),0,dp(13));
-        forgot.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Password recovery").setMessage("Secure email account recovery is not connected in this preview. No password or email will be sent.").setPositiveButton("OK",null).show());
+        forgot.setOnClickListener(v -> sendPasswordReset(email.getText().toString()));
         card.addView(forgot);
         TextView login=new TextView(this);
         login.setText("LOG IN");
@@ -635,8 +642,16 @@ public class MainActivity extends Activity {
         login.setLetterSpacing(.08f);
         login.setBackground(roundedPanel(Color.rgb(83,78,224),Color.rgb(83,78,224),13));
         login.setPadding(0,dp(16),0,dp(16));
-        login.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Sign-in setup pending").setMessage("Email/password authentication is not connected yet. This screen is a design preview; credentials are not collected or stored. Continue as guest to use the local workspace.").setPositiveButton("OK",null).show());
+        login.setOnClickListener(v -> signInWithEmail(email.getText().toString(), password.getText().toString()));
         card.addView(login,new LinearLayout.LayoutParams(-1,-2));
+        TextView createAccount = new TextView(this);
+        createAccount.setText("Create a new account");
+        createAccount.setTextColor(Color.rgb(77,82,170));
+        createAccount.setGravity(Gravity.CENTER);
+        createAccount.setTextSize(12);
+        createAccount.setPadding(0,dp(14),0,dp(4));
+        createAccount.setOnClickListener(v -> showCreateAccountDialog());
+        card.addView(createAccount,new LinearLayout.LayoutParams(-1,-2));
         addPageGap(card,dp(12));
         TextView biometric=new TextView(this);
         biometric.setText("⌗   CONTINUE WITH FACE ID");
@@ -664,7 +679,7 @@ public class MainActivity extends Activity {
         google.setTypeface(null,1);
         google.setPadding(0,dp(14),0,dp(14));
         google.setBackground(roundedPanel(Color.WHITE,Color.rgb(218,222,239),12));
-        google.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Google sign-in unavailable").setMessage("Google OAuth is not configured in this build. No Google credentials will be requested.").setPositiveButton("OK",null).show());
+        google.setOnClickListener(v -> showAuthProviderSetup("Google sign-in", "Google OAuth client configuration is not present yet. Email/password authentication can be enabled by adding the project Firebase configuration. Google sign-in will be connected in the next authentication step."));
         card.addView(google,new LinearLayout.LayoutParams(-1,-2));
         page.addView(card,new LinearLayout.LayoutParams(-1,-2));
         addPageGap(page,dp(19));
@@ -754,7 +769,12 @@ public class MainActivity extends Activity {
 
         addPageGap(l,20);
         addEyebrow(l,"ACCOUNT SERVICES");
-        l.addView(actionCard("SECURE ACCESS","Google & email sign-in","Account creation and cloud sync are not connected yet. Sign-in will appear only after secure provider configuration is complete.","NOT CONFIGURED",()->new android.app.AlertDialog.Builder(this).setTitle("Secure sign-in").setMessage("Google and email authentication are not configured in this build. Your guest workspace remains available. No credentials are collected or stored by this preview.").setPositiveButton("OK",null).show()));
+        FirebaseUser signedUser = firebaseAuth == null ? null : firebaseAuth.getCurrentUser();
+        if (signedUser != null) {
+            l.addView(actionCard("SIGNED IN", signedUser.getEmail() == null ? "VEXORA account" : signedUser.getEmail(), signedUser.isEmailVerified() ? "Email verified. Your Firebase account session is active." : "Email verification is pending. Verify your address to complete account setup.", "SIGN OUT", () -> signOutAccount()));
+        } else {
+            l.addView(actionCard("SECURE ACCESS","Google & email sign-in", firebaseAuth == null ? "Firebase project configuration is required before real account sign-in can activate." : "Email registration, sign-in, verification and password recovery are available.", firebaseAuth == null ? "SETUP REQUIRED" : "OPEN LOGIN", () -> showPage("AUTH")));
+        }
         addPageGap(l,8);
         addEyebrow(l,"DEVICE & APP");
         l.addView(actionCard("AUDIO","Android voice settings","Manage installed system text-to-speech voices.","OPEN ANDROID SETTINGS",()->openTtsSettings()));
