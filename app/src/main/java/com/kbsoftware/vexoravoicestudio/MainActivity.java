@@ -43,6 +43,11 @@ import java.util.concurrent.Executors;
 import java.text.SimpleDateFormat;
 
 public class MainActivity extends Activity {
+    private android.widget.FrameLayout pageHost;
+    private android.widget.LinearLayout studioContainer;
+    private android.widget.LinearLayout bottomNavigation;
+    private String activePage = "HOME";
+    private final java.util.Map<String, View> pageViews = new java.util.HashMap<>();
     private static final int REQ_MIC = 71;
     private static final int REQ_EXPORT = 72;
     private static final int REQ_BATCH_EXPORT = 73;
@@ -273,7 +278,227 @@ public class MainActivity extends Activity {
         else registerReceiver(recordingReceiver, filter);
     }
 
+
+    // Premium multi-destination application shell. The legacy audio controls are
+    // intentionally hosted only inside the Studio destination, not the Home page.
     private void buildUi() {
+        android.widget.LinearLayout shell = new android.widget.LinearLayout(this);
+        shell.setOrientation(android.widget.LinearLayout.VERTICAL);
+        shell.setBackgroundColor(Color.rgb(13, 14, 20));
+
+        android.widget.FrameLayout top = new android.widget.FrameLayout(this);
+        top.setPadding(dp(22), dp(13), dp(22), dp(8));
+        android.widget.LinearLayout brand = new android.widget.LinearLayout(this);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.TextView mark = new android.widget.TextView(this);
+        mark.setText("V");
+        mark.setGravity(Gravity.CENTER);
+        mark.setTextColor(Color.rgb(22, 20, 25));
+        mark.setTextSize(19);
+        mark.setTypeface(null, 1);
+        mark.setBackground(roundedPanel(Color.rgb(222,190,211), Color.rgb(222,190,211), 13));
+        brand.addView(mark, new android.widget.LinearLayout.LayoutParams(dp(40), dp(40)));
+        android.widget.LinearLayout brandWords = new android.widget.LinearLayout(this);
+        brandWords.setOrientation(android.widget.LinearLayout.VERTICAL);
+        brandWords.setPadding(dp(12), 0, 0, 0);
+        android.widget.TextView word = new android.widget.TextView(this);
+        word.setText("V E X O R A");
+        word.setTextColor(Color.rgb(226,196,214));
+        word.setTextSize(10);
+        word.setLetterSpacing(.22f);
+        brandWords.addView(word);
+        android.widget.TextView sub = new android.widget.TextView(this);
+        sub.setText("VOICE STUDIO");
+        sub.setTextColor(Color.WHITE);
+        sub.setTextSize(17);
+        sub.setTypeface(null, 1);
+        brandWords.addView(sub);
+        brand.addView(brandWords);
+        top.addView(brand, new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.START|Gravity.CENTER_VERTICAL));
+        android.widget.TextView account = new android.widget.TextView(this);
+        account.setText("GUEST  •  LOCAL");
+        account.setTextColor(Color.rgb(195,177,191));
+        account.setTextSize(9);
+        account.setLetterSpacing(.07f);
+        account.setPadding(dp(10),dp(8),dp(10),dp(8));
+        account.setBackground(roundedPanel(Color.rgb(30,28,37),Color.rgb(77,62,76),30));
+        top.addView(account,new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.END|Gravity.CENTER_VERTICAL));
+        shell.addView(top,new android.widget.LinearLayout.LayoutParams(-1,-2));
+
+        pageHost = new android.widget.FrameLayout(this);
+        shell.addView(pageHost,new android.widget.LinearLayout.LayoutParams(-1,0,1f));
+        studioContainer = new android.widget.LinearLayout(this);
+        studioContainer.setOrientation(android.widget.LinearLayout.VERTICAL);
+        studioContainer.setVisibility(View.GONE);
+        pageHost.addView(studioContainer,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        buildLegacyStudioUi();
+
+        android.widget.ScrollView homeScroll = new android.widget.ScrollView(this);
+        android.widget.LinearLayout home = pageColumn();
+        home.setPadding(dp(22),dp(12),dp(22),dp(28));
+        homeScroll.addView(home);
+        addEyebrow(home,"YOUR CREATIVE SPACE");
+        android.widget.TextView headline = pageTitle("Your voice.\nYour signature.");
+        home.addView(headline);
+        android.widget.TextView intro = pageBody("A considered workspace for recording, shaping and creating audio.");
+        intro.setPadding(0,dp(7),0,dp(18));
+        home.addView(intro);
+        android.widget.FrameLayout hero = new android.widget.FrameLayout(this);
+        android.graphics.drawable.GradientDrawable heroBg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(67,48,66),Color.rgb(35,31,43),Color.rgb(22,28,34)});
+        heroBg.setCornerRadius(dp(26));
+        heroBg.setStroke(dp(1),Color.rgb(112,82,105));
+        hero.setBackground(heroBg);
+        hero.setPadding(dp(20),dp(20),dp(20),dp(20));
+        android.widget.LinearLayout heroText = pageColumn();
+        android.widget.TextView tag = pageEyebrow("VOICE WORKSPACE  /  01");
+        heroText.addView(tag);
+        android.widget.TextView heroTitle = pageTitle("Create something\nthat sounds like you.");
+        heroTitle.setTextSize(25);
+        heroTitle.setPadding(0,dp(10),0,dp(8));
+        heroText.addView(heroTitle);
+        android.widget.TextView heroDesc = pageBody("Record or import a clip, explore voice tools and manage your projects.");
+        heroText.addView(heroDesc);
+        android.widget.Button start = premiumButton("OPEN VOICE STUDIO");
+        android.widget.LinearLayout.LayoutParams startLp=new android.widget.LinearLayout.LayoutParams(-1,dp(52));
+        startLp.topMargin=dp(18);
+        heroText.addView(start,startLp);
+        start.setOnClickListener(v->showPage("STUDIO"));
+        hero.addView(heroText,new android.widget.FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+        android.widget.TextView orb = new android.widget.TextView(this);
+        orb.setText("V");
+        orb.setGravity(Gravity.CENTER);
+        orb.setTextSize(43);
+        orb.setTypeface(null,1);
+        orb.setTextColor(Color.rgb(239,216,231));
+        orb.setBackground(roundedPanel(Color.rgb(75,53,74),Color.rgb(167,124,154),100));
+        android.widget.FrameLayout.LayoutParams orbLp=new android.widget.FrameLayout.LayoutParams(dp(78),dp(78),Gravity.END|Gravity.TOP);
+        orbLp.topMargin=dp(6); orbLp.rightMargin=dp(2);
+        hero.addView(orb,orbLp);
+        orb.animate().translationY(dp(7)).setDuration(1900).withEndAction(()->orb.animate().translationY(0).setDuration(1900).start()).start();
+        home.addView(hero,new android.widget.LinearLayout.LayoutParams(-1,-2));
+        addPageGap(home,22);
+        addEyebrow(home,"WORKSPACE");
+        android.widget.LinearLayout cards = pageColumn();
+        cards.addView(actionCard("01","Voice Studio","Recording and audio workspace","OPEN STUDIO",()->showPage("STUDIO")));
+        cards.addView(actionCard("02","Voice Library","Voice profiles and model availability","EXPLORE LIBRARY",()->showPage("LIBRARY")));
+        cards.addView(actionCard("03","Your Projects","Saved clips and export workspace","VIEW PROJECTS",()->showPage("PROJECTS")));
+        cards.addView(actionCard("04","Account & Settings","Preferences, privacy and app controls","OPEN SETTINGS",()->showPage("SETTINGS")));
+        home.addView(cards);
+        android.widget.TextView statusNote=pageBody("ENGINE STATUS  •  Speech-to-speech conversion is experimental and not yet released. Current local recording and TTS tools are labelled separately.");
+        statusNote.setTextSize(11);
+        statusNote.setPadding(dp(3),dp(17),dp(3),0);
+        home.addView(statusNote);
+        pageHost.addView(homeScroll,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        pageViews.put("HOME",homeScroll);
+
+        pageViews.put("STUDIO",studioContainer);
+        pageViews.put("LIBRARY",buildLibraryPage());
+        pageViews.put("PROJECTS",buildProjectsPage());
+        pageViews.put("SETTINGS",buildSettingsPage());
+
+        bottomNavigation = new android.widget.LinearLayout(this);
+        bottomNavigation.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        bottomNavigation.setGravity(Gravity.CENTER);
+        bottomNavigation.setPadding(dp(7),dp(7),dp(7),dp(8));
+        bottomNavigation.setBackground(roundedPanel(Color.rgb(24,23,31),Color.rgb(55,45,57),18));
+        String[][] tabs={{"HOME","⌂"},{"STUDIO","◉"},{"LIBRARY","◇"},{"SETTINGS","⚙"}};
+        for(String[] tab:tabs){
+            android.widget.LinearLayout item=pageColumn();
+            item.setGravity(Gravity.CENTER);
+            android.widget.TextView glyph=new android.widget.TextView(this);
+            glyph.setText(tab[1]); glyph.setTextSize(20); glyph.setGravity(Gravity.CENTER);
+            glyph.setTextColor(Color.rgb(218,187,207));
+            item.addView(glyph);
+            android.widget.TextView label=new android.widget.TextView(this);
+            label.setText(tab[0]); label.setTextSize(8); label.setLetterSpacing(.05f);
+            label.setTextColor(Color.rgb(164,155,169));
+            item.addView(label);
+            item.setPadding(dp(5),dp(3),dp(5),dp(3));
+            item.setOnClickListener(v->showPage(tab[0]));
+            bottomNavigation.addView(item,new android.widget.LinearLayout.LayoutParams(0,-2,1f));
+        }
+        android.widget.LinearLayout.LayoutParams navLp=new android.widget.LinearLayout.LayoutParams(-1,-2);
+        navLp.setMargins(dp(12),dp(5),dp(12),dp(8));
+        shell.addView(bottomNavigation,navLp);
+        setContentView(shell);
+        showPage("HOME");
+    }
+
+    private android.widget.LinearLayout pageColumn(){
+        android.widget.LinearLayout l=new android.widget.LinearLayout(this);
+        l.setOrientation(android.widget.LinearLayout.VERTICAL);
+        return l;
+    }
+    private android.widget.TextView pageTitle(String value){
+        android.widget.TextView t=new android.widget.TextView(this);t.setText(value);t.setTextColor(Color.rgb(249,245,248));t.setTextSize(29);t.setTypeface(null,1);return t;
+    }
+    private android.widget.TextView pageBody(String value){
+        android.widget.TextView t=new android.widget.TextView(this);t.setText(value);t.setTextColor(Color.rgb(184,178,190));t.setTextSize(13);return t;
+    }
+    private android.widget.TextView pageEyebrow(String value){
+        android.widget.TextView t=new android.widget.TextView(this);t.setText(value);t.setTextColor(Color.rgb(223,184,208));t.setTextSize(9);t.setLetterSpacing(.13f);t.setTypeface(null,1);return t;
+    }
+    private void addEyebrow(android.widget.LinearLayout l,String value){l.addView(pageEyebrow(value));}
+    private void addPageGap(android.widget.LinearLayout l,int height){View v=new View(this);l.addView(v,new android.widget.LinearLayout.LayoutParams(1,dp(height)));}
+    private android.widget.Button premiumButton(String label){
+        android.widget.Button b=button(label);b.setTextSize(11);b.setBackground(roundedPanel(Color.rgb(91,64,86),Color.rgb(154,111,143),16));return b;
+    }
+    private android.widget.LinearLayout actionCard(String number,String title,String desc,String action,Runnable click){
+        android.widget.LinearLayout card=pageColumn();card.setPadding(dp(15),dp(14),dp(15),dp(13));
+        card.setBackground(roundedPanel(Color.rgb(27,26,35),Color.rgb(65,54,68),18));
+        android.widget.TextView n=pageEyebrow(number+"  /  VEXORA");
+        card.addView(n);
+        android.widget.TextView h=pageTitle(title);h.setTextSize(18);h.setPadding(0,dp(5),0,dp(3));card.addView(h);
+        card.addView(pageBody(desc));
+        android.widget.TextView a=pageEyebrow(action+"   →");a.setPadding(0,dp(12),0,0);card.addView(a);
+        card.setOnClickListener(v->click.run());
+        android.widget.LinearLayout.LayoutParams lp=new android.widget.LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);
+        card.setElevation(dp(1));
+        return card;
+    }
+    private View buildLibraryPage(){
+        android.widget.ScrollView sc=new android.widget.ScrollView(this);android.widget.LinearLayout l=pageColumn();l.setPadding(dp(22),dp(18),dp(22),dp(24));sc.addView(l);
+        addEyebrow(l,"VOICE LIBRARY");l.addView(pageTitle("Find your sound."));
+        l.addView(pageBody("Manage installed voice profiles and future conversion models."));
+        addPageGap(l,20);
+        l.addView(actionCard("AVAILABLE NOW","System TTS voices","Installed voices provided by your Android device. These are text-to-speech voices, not speech conversion models.","MANAGE IN STUDIO",()->showPage("STUDIO")));
+        l.addView(actionCard("EXPERIMENTAL","FACodec conversion engine","Research prototype only. Natural Urdu speech quality and device performance are not yet approved for release.","VIEW STUDIO STATUS",()->showPage("STUDIO")));
+        return sc;
+    }
+    private View buildProjectsPage(){
+        android.widget.ScrollView sc=new android.widget.ScrollView(this);android.widget.LinearLayout l=pageColumn();l.setPadding(dp(22),dp(18),dp(22),dp(24));sc.addView(l);
+        addEyebrow(l,"PROJECT LIBRARY");l.addView(pageTitle("Your projects."));
+        l.addView(pageBody("Recordings and exports are stored locally on this device."));
+        addPageGap(l,18);
+        l.addView(actionCard("LOCAL AUDIO","Saved voice clips","Open the audio workspace to search, play, rename, export or delete saved clips.","OPEN CLIP MANAGER",()->showPage("STUDIO")));
+        l.addView(pageBody("Cloud sync and cross-device project access are not connected in this preview."));
+        return sc;
+    }
+    private View buildSettingsPage(){
+        android.widget.ScrollView sc=new android.widget.ScrollView(this);android.widget.LinearLayout l=pageColumn();l.setPadding(dp(22),dp(18),dp(22),dp(24));sc.addView(l);
+        addEyebrow(l,"PREFERENCES");l.addView(pageTitle("Account & settings."));
+        l.addView(pageBody("Preview build • Guest workspace"));
+        addPageGap(l,18);
+        l.addView(actionCard("ACCOUNT","Sign-in services","Google and email authentication will be connected after OAuth and backend configuration. No fake login is shown.","ACCOUNT NOT CONNECTED",()->new android.app.AlertDialog.Builder(this).setTitle("Account services").setMessage("Google sign-in and email accounts are not configured in this preview. Local guest mode remains available.").setPositiveButton("OK",null).show()));
+        l.addView(actionCard("AUDIO","Android voice settings","Manage installed system text-to-speech voices.","OPEN ANDROID SETTINGS",()->openTtsSettings()));
+        l.addView(actionCard("PERMISSIONS","Microphone & app access","Review VEXORA microphone and Android app permissions.","APP PERMISSIONS",()->openAppPermissionSettings()));
+        l.addView(actionCard("PRIVACY","Local-first audio","Recording and clips stay on this device unless you explicitly use a configured cloud provider.","PRIVACY DETAILS",()->new android.app.AlertDialog.Builder(this).setTitle("Privacy").setMessage("Local recordings remain on this device. Optional Azure text-to-speech sends text only after confirmation. No account sync is configured.").setPositiveButton("CLOSE",null).show()));
+        return sc;
+    }
+    private void showPage(String page){
+        if(pageHost==null)return;
+        View next=pageViews.get(page);if(next==null)return;
+        View current=pageViews.get(activePage);
+        if(current!=null && current!=next)current.setVisibility(View.GONE);
+        next.setVisibility(View.VISIBLE);
+        next.setAlpha(0.72f);next.setTranslationY(dp(8));
+        next.animate().alpha(1f).translationY(0).setDuration(240).start();
+        activePage=page;
+    }
+
+    private void buildLegacyStudioUi() {
         ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -560,7 +785,7 @@ public class MainActivity extends Activity {
         footer.setTextColor(Color.GRAY);
         footer.setTextSize(11);
         root.addView(footer);
-        setContentView(scroll);
+        studioContainer.addView(scroll, new LinearLayout.LayoutParams(-1, -1));
         refreshClipLibrary();
         updatePermissionStatus();
     }
