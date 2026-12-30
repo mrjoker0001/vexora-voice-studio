@@ -1520,7 +1520,7 @@ public class MainActivity extends Activity {
                 }
             }
             if (recordingElapsed != null) recordingElapsed.setText("00:00  •  STARTING");
-            if (recordingMeter != null) recordingMeter.setProgress(0);
+            if (recordingMeter != null) recordingMeter.setRecordingState(true, false);
             setStatus("Starting the foreground recording engine…");
         } catch (RuntimeException error) {
             recording = false;
