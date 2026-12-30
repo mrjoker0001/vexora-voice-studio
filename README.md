@@ -4,6 +4,10 @@
 
 Private Android voice utility with offline-first fallback and explicitly enabled online AI speech.
 
+## Product redesign
+
+The premium multi-screen product architecture, authentication requirements, visual principles and honest AI release gates are defined in [Product Redesign Blueprint](docs/PRODUCT_REDESIGN_BLUEPRINT.md). The current APK remains an engineering prototype until those gates are met.
+
 ## Target
 - Package: com.kbsoftware.vexoravoicestudio
 - Minimum Android: API 29
