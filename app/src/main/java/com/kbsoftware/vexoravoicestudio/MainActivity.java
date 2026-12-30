@@ -45,6 +45,7 @@ import java.text.SimpleDateFormat;
 public class MainActivity extends Activity {
     private android.widget.FrameLayout pageHost;
     private android.widget.ScrollView studioScroll;
+    private final java.util.Map<String, View> studioSectionPages = new java.util.HashMap<>();
     private android.widget.LinearLayout studioContainer;
     private android.widget.LinearLayout bottomNavigation;
     private String activePage = "HOME";
@@ -826,32 +827,48 @@ public class MainActivity extends Activity {
         footer.setTextColor(Color.GRAY);
         footer.setTextSize(11);
         root.addView(footer);
+        splitStudioIntoPages(root);
         studioContainer.addView(scroll, new LinearLayout.LayoutParams(-1, -1));
         refreshClipLibrary();
         updatePermissionStatus();
     }
 
 
-    private void scrollToStudioSection(String label) {
-        if(studioScroll==null || studioScroll.getChildCount()==0)return;
-        View root=studioScroll.getChildAt(0);
-        View target=findStudioSection(root,label);
-        if(target!=null){
-            studioScroll.smoothScrollTo(0,Math.max(0,target.getTop()-dp(14)));
-            target.setScaleX(0.985f);target.setScaleY(0.985f);
-            target.animate().scaleX(1f).scaleY(1f).setDuration(260).start();
-        }
-    }
-    private View findStudioSection(View view,String label){
-        if(view.getTag() instanceof String && label.equals(view.getTag()))return view;
-        if(view instanceof android.view.ViewGroup){
-            android.view.ViewGroup group=(android.view.ViewGroup)view;
-            for(int i=0;i<group.getChildCount();i++){
-                View found=findStudioSection(group.getChildAt(i),label);
-                if(found!=null)return found;
+    private void splitStudioIntoPages(LinearLayout root) {
+        java.util.ArrayList<View> children=new java.util.ArrayList<>();
+        for(int i=0;i<root.getChildCount();i++) children.add(root.getChildAt(i));
+        if(children.size()<6)return;
+        LinearLayout host=pageColumn();
+        LinearLayout current=null;
+        String active=null;
+        for(int i=5;i<children.size();i++){
+            View child=children.get(i);
+            Object tag=child.getTag();
+            if(tag instanceof String){
+                String heading=(String)tag;
+                if(heading.startsWith("01  "))active="TEXT TO VOICE";
+                else if(heading.startsWith("02  "))active="RECORD";
+                else if(heading.startsWith("03  "))active="CLIPS";
+                else if(heading.startsWith("04  "))active="SETTINGS";
+                if(active!=null && !studioSectionPages.containsKey(active)){
+                    current=pageColumn(); current.setPadding(0,dp(5),0,dp(18));
+                    studioSectionPages.put(active,current); host.addView(current,new LinearLayout.LayoutParams(-1,-2));
+                }
             }
+            if(current!=null)current.addView(child);
         }
-        return null;
+        if(host.getChildCount()==0)return;
+        for(View child:children)root.removeView(child);
+        for(int i=0;i<5;i++)root.addView(children.get(i));
+        root.addView(host,new LinearLayout.LayoutParams(-1,-2));
+        for(int i=0;i<host.getChildCount();i++)host.getChildAt(i).setVisibility(i==0?View.VISIBLE:View.GONE);
+    }
+    private void scrollToStudioSection(String label) {
+        if(studioScroll==null)return;
+        View target=studioSectionPages.get(label); if(target==null)return;
+        for(View page:studioSectionPages.values())page.setVisibility(page==target?View.VISIBLE:View.GONE);
+        studioScroll.smoothScrollTo(0,0); target.setAlpha(0.78f); target.setTranslationY(dp(8));
+        target.animate().alpha(1f).translationY(0).setDuration(260).start();
     }
 
     private void populateVoiceProfiles() {
