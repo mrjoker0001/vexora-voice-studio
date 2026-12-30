@@ -1062,7 +1062,18 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
             l.addView(actionCard("SECURE ACCESS","Google & email sign-in", firebaseAuth == null ? "Firebase project configuration is required before real account sign-in can activate." : "Email registration, sign-in, verification and password recovery are available.", firebaseAuth == null ? "SETUP REQUIRED" : "OPEN LOGIN", () -> showPage("AUTH")));
         }
         addPageGap(l,8);
-        l.addView(actionCard("DEVICE SECURITY","Biometric unlock","Use your phone's enrolled fingerprint or supported face authentication to unlock an already signed-in VEXORA account on this device.","SET UP BIOMETRICS",() -> startBiometricUnlock(true)));
+        boolean biometricEnabled = preferences.getBoolean("biometric_unlock_enabled", false);
+        l.addView(actionCard("DEVICE SECURITY","Biometric unlock",
+                biometricEnabled ? "Biometric unlock is enabled on this device. It protects the next app launch after a verified account sign-in." :
+                        "Use your device fingerprint or supported face authentication to unlock an already signed-in VEXORA account.",
+                biometricEnabled ? "DISABLE BIOMETRICS" : "SET UP BIOMETRICS",
+                () -> {
+                    if (preferences.getBoolean("biometric_unlock_enabled", false)) {
+                        preferences.edit().putBoolean("biometric_unlock_enabled", false).apply();
+                        setStatus("Biometric unlock disabled.");
+                        showPage("SETTINGS");
+                    } else startBiometricUnlock(true);
+                }));
         addPageGap(l,8);
         addEyebrow(l,"DEVICE & APP");
         l.addView(actionCard("AUDIO","Android voice settings","Manage installed system text-to-speech voices.","OPEN ANDROID SETTINGS",()->openTtsSettings()));
