@@ -945,7 +945,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         biometric.setTypeface(null,1);
         biometric.setPadding(0,dp(14),0,dp(14));
         biometric.setBackground(roundedPanel(Color.rgb(246,247,253),Color.rgb(218,222,239),12));
-        biometric.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Biometric sign-in").setMessage("Biometric account sign-in will be available after secure account authentication is configured.").setPositiveButton("OK",null).show());
+        biometric.setOnClickListener(v -> startBiometricUnlock(false));
         card.addView(biometric,new LinearLayout.LayoutParams(-1,-2));
         addPageGap(card,dp(17));
         TextView or=new TextView(this);
@@ -1008,6 +1008,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         android.widget.LinearLayout l=pageColumn();
         l.setPadding(dp(22),dp(18),dp(22),dp(28));
         sc.addView(l);
+        FirebaseUser signedUser = firebaseAuth == null ? null : firebaseAuth.getCurrentUser();
         addEyebrow(l,"PREFERENCES  /  YOUR WORKSPACE");
         l.addView(pageTitle("Account & settings."));
         l.addView(pageBody("Manage your local workspace, audio preferences and privacy."));
@@ -1019,7 +1020,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         android.widget.LinearLayout accountTop=new android.widget.LinearLayout(this);
         accountTop.setGravity(Gravity.CENTER_VERTICAL);
         android.widget.TextView avatar=new android.widget.TextView(this);
-        avatar.setText("G");
+        avatar.setText(signedUser == null ? "G" : "V");
         avatar.setTextColor(Color.rgb(31,25,34));
         avatar.setTextSize(23);
         avatar.setTypeface(null,1);
@@ -1028,21 +1029,23 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         accountTop.addView(avatar,new android.widget.LinearLayout.LayoutParams(dp(48),dp(48)));
         android.widget.LinearLayout identity=pageColumn();
         identity.setPadding(dp(12),0,0,0);
-        android.widget.TextView guestTitle=pageTitle("Guest workspace");
+        android.widget.TextView guestTitle=pageTitle(signedUser == null ? "Guest workspace" :
+                (signedUser.getDisplayName() == null || signedUser.getDisplayName().trim().isEmpty() ? "VEXORA account" : signedUser.getDisplayName()));
         guestTitle.setTextSize(18);
         identity.addView(guestTitle);
-        android.widget.TextView guestMeta=pageBody("LOCAL DEVICE  •  NOT SIGNED IN");
+        android.widget.TextView guestMeta=pageBody(signedUser == null ? "LOCAL DEVICE  •  NOT SIGNED IN" :
+                (signedUser.getEmail() == null ? "VERIFIED ACCOUNT" : signedUser.getEmail()));
         guestMeta.setTextSize(9);
         guestMeta.setLetterSpacing(.07f);
         identity.addView(guestMeta);
         accountTop.addView(identity,new android.widget.LinearLayout.LayoutParams(0,-2,1f));
         accountPanel.addView(accountTop);
         addPageGap(accountPanel,14);
-        android.widget.TextView localNote=pageBody("Your recordings and saved clips are available on this device. Account sync is not active, so your local library is not being uploaded.");
+        android.widget.TextView localNote=pageBody("Your recordings and saved clips remain on this device. Signing in does not automatically upload audio or enable cloud sync.");
         accountPanel.addView(localNote);
         addPageGap(accountPanel,14);
         android.widget.TextView guestStatus=new android.widget.TextView(this);
-        guestStatus.setText("  ✓  GUEST MODE ACTIVE");
+        guestStatus.setText(signedUser == null ? "  ✓  GUEST MODE ACTIVE" : "  ✓  FIREBASE ACCOUNT SIGNED IN");
         guestStatus.setTextColor(Color.rgb(224,198,215));
         guestStatus.setTextSize(10);
         guestStatus.setTypeface(null,1);
@@ -1053,7 +1056,6 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
         addPageGap(l,20);
         addEyebrow(l,"ACCOUNT SERVICES");
-        FirebaseUser signedUser = firebaseAuth == null ? null : firebaseAuth.getCurrentUser();
         if (signedUser != null) {
             l.addView(actionCard("SIGNED IN", signedUser.getEmail() == null ? "VEXORA account" : signedUser.getEmail(), signedUser.isEmailVerified() ? "Email verified. Your Firebase account session is active." : "Email verification is pending. Verify your address to complete account setup.", "SIGN OUT", () -> signOutAccount()));
         } else {
