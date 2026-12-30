@@ -938,7 +938,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         card.addView(createAccount,new LinearLayout.LayoutParams(-1,-2));
         addPageGap(card,dp(12));
         TextView biometric=new TextView(this);
-        biometric.setText("⌗   CONTINUE WITH FACE ID");
+        biometric.setText("⌗   USE DEVICE BIOMETRIC UNLOCK");
         biometric.setGravity(Gravity.CENTER);
         biometric.setTextColor(Color.rgb(65,69,110));
         biometric.setTextSize(11);
