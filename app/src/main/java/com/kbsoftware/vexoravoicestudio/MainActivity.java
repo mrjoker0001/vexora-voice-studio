@@ -852,7 +852,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
     private View buildWelcomeLoginPage(){
         android.widget.FrameLayout root=new android.widget.FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(13,24,76));
+        root.setBackgroundColor(Color.rgb(14,15,21));
         LoginWaveBackdrop backdrop=new LoginWaveBackdrop(this);
         root.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
         ScrollView scroll=new ScrollView(this);
@@ -862,7 +862,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         page.setPadding(dp(25),dp(34),dp(25),dp(24));
         scroll.addView(page);
         TextView brand=pageEyebrow("V E X O R A   /   VOICE STUDIO");
-        brand.setTextColor(Color.rgb(232,224,255));
+        brand.setTextColor(Color.rgb(229,211,181));
         brand.setGravity(Gravity.CENTER);
         page.addView(brand);
         TextView title=pageTitle("Welcome Back");
@@ -871,16 +871,17 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         title.setPadding(0,dp(18),0,dp(8));
         page.addView(title);
         TextView intro=pageBody("Sign in to continue to your voice workspace.");
-        intro.setTextColor(Color.rgb(204,211,239));
+        intro.setTextColor(Color.rgb(190,183,178));
         intro.setGravity(Gravity.CENTER);
         page.addView(intro);
         addPageGap(page,dp(25));
         LinearLayout card=pageColumn();
         card.setPadding(dp(20),dp(22),dp(20),dp(20));
-        card.setBackground(roundedPanel(Color.rgb(250,250,255),Color.rgb(220,225,255),22));
+        card.setBackground(roundedPanel(Color.rgb(247,242,232),Color.rgb(132,111,87),22));
+        card.setElevation(dp(16));
         TextView emailLabel=new TextView(this);
         emailLabel.setText("EMAIL ADDRESS");
-        emailLabel.setTextColor(Color.rgb(61,67,105));
+        emailLabel.setTextColor(Color.rgb(79,70,61));
         emailLabel.setTextSize(10);
         emailLabel.setTypeface(null,1);
         emailLabel.setLetterSpacing(.08f);
@@ -891,14 +892,14 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         email.setHint("you@example.com");
         email.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         email.setPadding(dp(14),0,dp(14),0);
-        email.setBackground(roundedPanel(Color.rgb(241,243,252),Color.rgb(224,227,242),12));
+        email.setBackground(roundedPanel(Color.rgb(239,234,224),Color.rgb(220,210,193),12));
         LinearLayout.LayoutParams fieldLp=new LinearLayout.LayoutParams(-1,dp(51));
         fieldLp.topMargin=dp(7);
         card.addView(email,fieldLp);
         addPageGap(card,dp(15));
         TextView passwordLabel=new TextView(this);
         passwordLabel.setText("PASSWORD");
-        passwordLabel.setTextColor(Color.rgb(61,67,105));
+        passwordLabel.setTextColor(Color.rgb(79,70,61));
         passwordLabel.setTextSize(10);
         passwordLabel.setTypeface(null,1);
         passwordLabel.setLetterSpacing(.08f);
@@ -909,17 +910,17 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         password.setHint("Enter your password");
         password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         password.setPadding(dp(14),0,dp(14),0);
-        password.setBackground(roundedPanel(Color.rgb(241,243,252),Color.rgb(224,227,242),12));
+        password.setBackground(roundedPanel(Color.rgb(239,234,224),Color.rgb(220,210,193),12));
         LinearLayout.LayoutParams passLp=new LinearLayout.LayoutParams(-1,dp(51));
         passLp.topMargin=dp(7);
-        password.setTextColor(Color.rgb(35,39,67));
-        password.setHintTextColor(Color.rgb(133,137,163));
+        password.setTextColor(Color.rgb(43,39,34));
+        password.setHintTextColor(Color.rgb(132,121,106));
         password.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
         password.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         card.addView(password,passLp);
         TextView togglePassword=new TextView(this);
         togglePassword.setText("SHOW PASSWORD");
-        togglePassword.setTextColor(Color.rgb(77,82,170));
+        togglePassword.setTextColor(Color.rgb(137,102,63));
         togglePassword.setTextSize(10);
         togglePassword.setGravity(Gravity.END);
         togglePassword.setPadding(0,dp(9),0,dp(2));
@@ -934,7 +935,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         card.addView(togglePassword,new LinearLayout.LayoutParams(-1,-2));
         TextView forgot=new TextView(this);
         forgot.setText("Forgot password?");
-        forgot.setTextColor(Color.rgb(77,82,170));
+        forgot.setTextColor(Color.rgb(137,102,63));
         forgot.setTextSize(11);
         forgot.setGravity(Gravity.END);
         forgot.setPadding(0,dp(12),0,dp(13));
@@ -947,13 +948,13 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         login.setTextSize(13);
         login.setTypeface(null,1);
         login.setLetterSpacing(.08f);
-        login.setBackground(roundedPanel(Color.rgb(83,78,224),Color.rgb(83,78,224),13));
+        login.setBackground(roundedPanel(Color.rgb(143,108,65),Color.rgb(143,108,65),13));
         login.setPadding(0,dp(16),0,dp(16));
         login.setOnClickListener(v -> signInWithEmail(email.getText().toString(), password.getText().toString()));
         card.addView(login,new LinearLayout.LayoutParams(-1,-2));
         TextView createAccount = new TextView(this);
         createAccount.setText("Create a new account");
-        createAccount.setTextColor(Color.rgb(77,82,170));
+        createAccount.setTextColor(Color.rgb(137,102,63));
         createAccount.setGravity(Gravity.CENTER);
         createAccount.setTextSize(12);
         createAccount.setPadding(0,dp(14),0,dp(4));
@@ -963,17 +964,17 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         TextView biometric=new TextView(this);
         biometric.setText("⌗   USE DEVICE BIOMETRIC UNLOCK");
         biometric.setGravity(Gravity.CENTER);
-        biometric.setTextColor(Color.rgb(65,69,110));
+        biometric.setTextColor(Color.rgb(82,71,56));
         biometric.setTextSize(11);
         biometric.setTypeface(null,1);
         biometric.setPadding(0,dp(14),0,dp(14));
-        biometric.setBackground(roundedPanel(Color.rgb(246,247,253),Color.rgb(218,222,239),12));
+        biometric.setBackground(roundedPanel(Color.rgb(243,238,227),Color.rgb(218,205,182),12));
         biometric.setOnClickListener(v -> startBiometricUnlock(false));
         card.addView(biometric,new LinearLayout.LayoutParams(-1,-2));
         addPageGap(card,dp(17));
         TextView or=new TextView(this);
         or.setText("OR CONTINUE WITH");
-        or.setTextColor(Color.rgb(120,123,150));
+        or.setTextColor(Color.rgb(132,118,99));
         or.setTextSize(9);
         or.setGravity(Gravity.CENTER);
         card.addView(or);
@@ -981,11 +982,11 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         TextView google=new TextView(this);
         google.setText("G     Continue with Google");
         google.setGravity(Gravity.CENTER);
-        google.setTextColor(Color.rgb(48,52,83));
+        google.setTextColor(Color.rgb(54,46,38));
         google.setTextSize(12);
         google.setTypeface(null,1);
         google.setPadding(0,dp(14),0,dp(14));
-        google.setBackground(roundedPanel(Color.WHITE,Color.rgb(218,222,239),12));
+        google.setBackground(roundedPanel(Color.WHITE,Color.rgb(218,205,182),12));
         google.setOnClickListener(v -> startGoogleSignIn());
         card.addView(google,new LinearLayout.LayoutParams(-1,-2));
         page.addView(card,new LinearLayout.LayoutParams(-1,-2));
@@ -998,17 +999,17 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         guest.setTypeface(null,1);
         guest.setLetterSpacing(.07f);
         guest.setPadding(dp(16),dp(15),dp(16),dp(15));
-        guest.setBackground(roundedPanel(Color.rgb(42,57,122),Color.rgb(105,122,210),14));
+        guest.setBackground(roundedPanel(Color.rgb(47,39,46),Color.rgb(132,104,75),14));
         guest.setOnClickListener(v->{preferences.edit().putBoolean("guest_entry_completed",true).apply();if(bottomNavigation!=null)bottomNavigation.setVisibility(View.VISIBLE);showPage("HOME");});
         page.addView(guest,new LinearLayout.LayoutParams(-1,-2));
         TextView privacy=pageBody("Guest mode stays on this device. No account is created and cloud sync is off.");
-        privacy.setTextColor(Color.rgb(201,208,235));
+        privacy.setTextColor(Color.rgb(188,179,165));
         privacy.setGravity(Gravity.CENTER);
         privacy.setTextSize(10);
         privacy.setPadding(dp(8),dp(13),dp(8),0);
         page.addView(privacy);
         TextView footer=pageBody("DEVELOPED BY KB SOFTWARE GROUP");
-        footer.setTextColor(Color.rgb(164,177,220));
+        footer.setTextColor(Color.rgb(153,133,106));
         footer.setTextSize(9);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0,dp(22),0,0);
@@ -1024,7 +1025,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         LoginWaveBackdrop(android.content.Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
         @Override protected void onAttachedToWindow(){super.onAttachedToWindow();animator=android.animation.ValueAnimator.ofFloat(0f,1f);animator.setDuration(9000);animator.setRepeatCount(android.animation.ValueAnimator.INFINITE);animator.addUpdateListener(a->{phase=(float)a.getAnimatedValue()*6.28318f;invalidate();});animator.start();}
         @Override protected void onDetachedFromWindow(){if(animator!=null){animator.cancel();animator=null;}super.onDetachedFromWindow();}
-        @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight();int[] colors={Color.rgb(21,38,111),Color.rgb(44,59,160),Color.rgb(99,91,219),Color.rgb(130,117,232)};for(int layer=0;layer<4;layer++){android.graphics.Path path=new android.graphics.Path();float base=h*(.09f+layer*.047f);path.moveTo(0,base);for(int x=0;x<=w;x+=dp(5)){float y=(float)(base+Math.sin(x/w*5.2+phase+layer*.72)*h*(.025+layer*.004)+Math.sin(x/w*2.1-phase*.55)*h*.012);path.lineTo(x,y);}path.lineTo(w,0);path.lineTo(0,0);path.close();wavePaint.setColor(colors[layer]);wavePaint.setAlpha(105-layer*13);canvas.drawPath(path,wavePaint);}}
+        @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight();int[] colors={Color.rgb(17,18,25),Color.rgb(35,29,37),Color.rgb(75,54,67),Color.rgb(133,99,72)};for(int layer=0;layer<4;layer++){android.graphics.Path path=new android.graphics.Path();float base=h*(.09f+layer*.047f);path.moveTo(0,base);for(int x=0;x<=w;x+=dp(5)){float y=(float)(base+Math.sin(x/w*5.2+phase+layer*.72)*h*(.025+layer*.004)+Math.sin(x/w*2.1-phase*.55)*h*.012);path.lineTo(x,y);}path.lineTo(w,0);path.lineTo(0,0);path.close();wavePaint.setColor(colors[layer]);wavePaint.setAlpha(105-layer*13);canvas.drawPath(path,wavePaint);}}
     }
     private View buildSettingsPage(){
         android.widget.ScrollView sc=new android.widget.ScrollView(this);
