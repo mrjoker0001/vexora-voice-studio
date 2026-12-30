@@ -1,5 +1,10 @@
 plugins { id 'com.android.application' }
 
+// Apply Google Services only when the owner supplies the real Firebase app config.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}
+
 android {
     namespace 'com.kbsoftware.vexoravoicestudio'
     compileSdk 35
@@ -10,4 +15,9 @@ android {
         versionCode 1
         versionName '0.1.0'
     }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:34.5.0')
+    implementation 'com.google.firebase:firebase-auth'
 }
