@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
     private Button recordButton;
     private Button pauseRecordButton;
     private TextView recordingElapsed;
-    private ProgressBar recordingMeter;
+    private RecordingWaveformView recordingMeter;
     private volatile boolean recordingPaused = false;
     private android.content.BroadcastReceiver recordingReceiver;
     private File wavFile;
@@ -227,17 +227,19 @@ public class MainActivity extends Activity {
                     recordingElapsed.setText(formatRecordingTime(seconds) + suffix);
                 }
                 if ("METER".equals(state) && recordingMeter != null)
-                    recordingMeter.setProgress(intent.getIntExtra(RecordingForegroundService.EXTRA_LEVEL, 0));
+                    recordingMeter.setLevel(intent.getIntExtra(RecordingForegroundService.EXTRA_LEVEL, 0));
                 if ("PAUSED".equals(state)) {
                     recordingPaused = true;
+                    if (recordingMeter != null) recordingMeter.setRecordingState(false, true);
                     if (pauseRecordButton != null) {
                         pauseRecordButton.setText("RESUME RECORDING");
                         pauseRecordButton.setEnabled(true);
                     }
-                    if (recordingMeter != null) recordingMeter.setProgress(0);
+                    if (recordingMeter != null) recordingMeter.setRecordingState(false, true);
                 } else if ("RECORDING".equals(state)) {
                     recording = true;
                     recordingPaused = false;
+                    if (recordingMeter != null) recordingMeter.setRecordingState(true, false);
                     if (recordButton != null) {
                         recordButton.setText("STOP & SAVE RECORDING");
                         recordButton.setEnabled(true);
@@ -268,7 +270,7 @@ public class MainActivity extends Activity {
                         pauseRecordButton.setText("HOLD RECORDING");
                         pauseRecordButton.setEnabled(false);
                     }
-                    if (recordingMeter != null) recordingMeter.setProgress(0);
+                    if (recordingMeter != null) recordingMeter.setRecordingState(true, false);
                     refreshClipLibrary();
                 }
             }
@@ -441,6 +443,20 @@ public class MainActivity extends Activity {
         showPage("HOME");
     }
 
+    private final class RecordingWaveformView extends View {
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final float[] history=new float[64];
+        private int cursor=0; private float level=0.08f; private float phase=0f;
+        private boolean active=false, held=false; private android.animation.ValueAnimator animator;
+        RecordingWaveformView(android.content.Context c){super(c);setBackground(roundedPanel(Color.rgb(25,24,33),Color.rgb(72,57,73),18));setPadding(dp(12),dp(8),dp(12),dp(8));}
+        void setLevel(int value){level=Math.max(0.035f,Math.min(1f,value/100f));history[cursor++%history.length]=level;invalidate();}
+        void setRecordingState(boolean recording,boolean paused){active=recording;held=paused;if(!recording){level=paused?0.035f:0.06f;}invalidate();}
+        @Override protected void onAttachedToWindow(){super.onAttachedToWindow();animator=android.animation.ValueAnimator.ofFloat(0f,1f);animator.setDuration(1600);animator.setRepeatCount(android.animation.ValueAnimator.INFINITE);animator.addUpdateListener(a->{phase=(float)a.getAnimatedValue()*6.28318f;invalidate();});animator.start();}
+        @Override protected void onDetachedFromWindow(){if(animator!=null){animator.cancel();animator=null;}super.onDetachedFromWindow();}
+        @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float w=getWidth()-getPaddingLeft()-getPaddingRight();float h=getHeight()-getPaddingTop()-getPaddingBottom();float mid=getPaddingTop()+h/2f;int n=48;float gap=dp(3);float bw=(w-gap*(n-1))/n;
+            for(int i=0;i<n;i++){float hist=history[(cursor+i)%history.length];float wave=(float)(0.12+0.22*Math.abs(Math.sin(i*.47+phase)));float amp=active?Math.max(wave,level*(.48f+.52f*(float)Math.abs(Math.sin(i*.31+phase)))):(held?.08f:wave*.55f);float bar=Math.max(dp(3),h*Math.min(.88f,amp));float x=getPaddingLeft()+i*(bw+gap);paint.setColor(active?Color.rgb(229,190,215):Color.rgb(133,104,130));paint.setAlpha(held?95:Math.min(235,125+(int)(hist*100)));c.drawRoundRect(x,mid-bar/2,x+bw,mid+bar/2,bw,bw,paint);}
+        }
+    }
     private final class SoundWaveArt extends View {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private float phase=0f;
@@ -693,12 +709,11 @@ public class MainActivity extends Activity {
         recordingElapsed.setGravity(Gravity.CENTER);
         recordingElapsed.setPadding(0, dp(14), 0, dp(8));
         root.addView(recordingElapsed, new LinearLayout.LayoutParams(-1, -2));
-        recordingMeter = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        recordingMeter.setMax(100);
-        recordingMeter.setProgress(0);
-        recordingMeter.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(222,190,211)));
-        recordingMeter.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(54,48,62)));
-        root.addView(recordingMeter, new LinearLayout.LayoutParams(-1, dp(7)));
+        recordingMeter = new RecordingWaveformView(this);
+        LinearLayout.LayoutParams recordingWaveLp = new LinearLayout.LayoutParams(-1, dp(92));
+        recordingWaveLp.topMargin = dp(8);
+        recordingWaveLp.bottomMargin = dp(8);
+        root.addView(recordingMeter, recordingWaveLp);
         addGap(root, 12);
         recordButton = button("START RECORDING");
         root.addView(recordButton);
@@ -1064,6 +1079,7 @@ public class MainActivity extends Activity {
         if (RecordingForegroundService.isActive && RecordingForegroundService.stopping) {
             recording = true;
             recordingPaused = false;
+            if (recordingMeter != null) recordingMeter.setRecordingState(true, false);
             if (recordButton != null) {
                 recordButton.setText("SAVING RECORDING…");
                 recordButton.setEnabled(false);
@@ -1079,6 +1095,7 @@ public class MainActivity extends Activity {
         } else if (RecordingForegroundService.isActive && RecordingForegroundService.recordingActive) {
             recording = true;
             recordingPaused = RecordingForegroundService.paused;
+            if (recordingMeter != null) recordingMeter.setRecordingState(!recordingPaused, recordingPaused);
             if (recordButton != null) {
                 recordButton.setText("STOP & SAVE RECORDING");
                 recordButton.setEnabled(true);
