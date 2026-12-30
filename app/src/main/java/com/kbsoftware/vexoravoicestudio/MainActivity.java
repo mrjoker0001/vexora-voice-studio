@@ -908,7 +908,26 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         password.setBackground(roundedPanel(Color.rgb(241,243,252),Color.rgb(224,227,242),12));
         LinearLayout.LayoutParams passLp=new LinearLayout.LayoutParams(-1,dp(51));
         passLp.topMargin=dp(7);
+        password.setTextColor(Color.rgb(35,39,67));
+        password.setHintTextColor(Color.rgb(133,137,163));
+        password.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
+        password.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         card.addView(password,passLp);
+        TextView togglePassword=new TextView(this);
+        togglePassword.setText("SHOW PASSWORD");
+        togglePassword.setTextColor(Color.rgb(77,82,170));
+        togglePassword.setTextSize(10);
+        togglePassword.setGravity(Gravity.END);
+        togglePassword.setPadding(0,dp(9),0,dp(2));
+        togglePassword.setOnClickListener(v -> {
+            int cursor = password.getSelectionStart();
+            boolean hidden = password.getTransformationMethod() instanceof android.text.method.PasswordTransformationMethod;
+            password.setTransformationMethod(hidden ? android.text.method.HideReturnsTransformationMethod.getInstance() :
+                    android.text.method.PasswordTransformationMethod.getInstance());
+            togglePassword.setText(hidden ? "HIDE PASSWORD" : "SHOW PASSWORD");
+            if (cursor >= 0) password.setSelection(Math.min(cursor, password.length()));
+        });
+        card.addView(togglePassword,new LinearLayout.LayoutParams(-1,-2));
         TextView forgot=new TextView(this);
         forgot.setText("Forgot password?");
         forgot.setTextColor(Color.rgb(77,82,170));
