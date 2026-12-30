@@ -362,6 +362,10 @@ public class MainActivity extends Activity {
         heroText.addView(heroTitle);
         android.widget.TextView heroDesc = pageBody("Record or import a clip, explore voice tools and manage your projects.");
         heroText.addView(heroDesc);
+        SoundWaveArt waveArt = new SoundWaveArt(this);
+        android.widget.LinearLayout.LayoutParams waveLp = new android.widget.LinearLayout.LayoutParams(-1, dp(54));
+        waveLp.topMargin = dp(13);
+        heroText.addView(waveArt, waveLp);
         android.widget.Button start = premiumButton("OPEN VOICE STUDIO");
         android.widget.LinearLayout.LayoutParams startLp=new android.widget.LinearLayout.LayoutParams(-1,dp(52));
         startLp.topMargin=dp(18);
@@ -437,6 +441,31 @@ public class MainActivity extends Activity {
         showPage("HOME");
     }
 
+    private final class SoundWaveArt extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private float phase=0f;
+        private android.animation.ValueAnimator animator;
+        SoundWaveArt(android.content.Context context){super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        @Override protected void onAttachedToWindow(){super.onAttachedToWindow();
+            animator=android.animation.ValueAnimator.ofFloat(0f,(float)(Math.PI*2));
+            animator.setDuration(5200);animator.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            animator.addUpdateListener(a->{phase=(float)a.getAnimatedValue();invalidate();});animator.start();
+        }
+        @Override protected void onDetachedFromWindow(){if(animator!=null){animator.cancel();animator=null;}super.onDetachedFromWindow();}
+        @Override protected void onDraw(android.graphics.Canvas canvas){
+            super.onDraw(canvas);int count=43;float gap=dp(3);float barW=Math.max(dp(2),(getWidth()-gap*(count-1))/count);
+            float mid=getHeight()/2f;
+            for(int i=0;i<count;i++){
+                float envelope=(float)(0.22+0.78*Math.pow(Math.sin(Math.PI*(i+1)/(count+1)),0.7));
+                float rhythm=(float)(0.45+0.55*Math.abs(Math.sin(i*0.49+phase*1.3)));
+                float h=Math.max(dp(5),getHeight()*0.82f*envelope*rhythm);
+                float left=i*(barW+gap);
+                paint.setShader(new android.graphics.LinearGradient(left,mid-h/2,left,mid+h/2,Color.rgb(222,183,207),Color.rgb(145,105,137),android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(left,mid-h/2,left+barW,mid+h/2,barW,barW,paint);
+            }
+            paint.setShader(null);
+        }
+    }
     private android.widget.LinearLayout pageColumn(){
         android.widget.LinearLayout l=new android.widget.LinearLayout(this);
         l.setOrientation(android.widget.LinearLayout.VERTICAL);
