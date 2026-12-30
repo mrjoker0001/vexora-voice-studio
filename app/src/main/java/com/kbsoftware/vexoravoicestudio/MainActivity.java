@@ -44,6 +44,7 @@ import java.text.SimpleDateFormat;
 
 public class MainActivity extends Activity {
     private android.widget.FrameLayout pageHost;
+    private android.widget.ScrollView studioScroll;
     private android.widget.LinearLayout studioContainer;
     private android.widget.LinearLayout bottomNavigation;
     private String activePage = "HOME";
@@ -462,7 +463,12 @@ public class MainActivity extends Activity {
         android.widget.TextView h=pageTitle(title);h.setTextSize(18);h.setPadding(0,dp(5),0,dp(3));card.addView(h);
         card.addView(pageBody(desc));
         android.widget.TextView a=pageEyebrow(action+"   →");a.setPadding(0,dp(12),0,0);card.addView(a);
-        card.setOnClickListener(v->click.run());
+        card.setOnClickListener(v->{
+            card.animate().scaleX(0.985f).scaleY(0.985f).setDuration(85).withEndAction(()->{
+                card.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+                click.run();
+            }).start();
+        });
         android.widget.LinearLayout.LayoutParams lp=new android.widget.LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);
         card.setElevation(dp(1));
         return card;
@@ -509,6 +515,7 @@ public class MainActivity extends Activity {
 
     private void buildLegacyStudioUi() {
         ScrollView scroll = new ScrollView(this);
+        studioScroll = scroll;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(22), dp(28), dp(22), dp(24));
@@ -551,7 +558,32 @@ public class MainActivity extends Activity {
         brandText.addView(sub);
         brandPanel.addView(brandText, new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(brandPanel, new LinearLayout.LayoutParams(-1, -2));
-        addGap(root, 22);
+        addGap(root, 14);
+        TextView studioEyebrow = pageEyebrow("STUDIO WORKFLOW  /  SELECT A TOOL");
+        root.addView(studioEyebrow);
+        android.widget.HorizontalScrollView studioNavScroll = new android.widget.HorizontalScrollView(this);
+        studioNavScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout studioNav = new LinearLayout(this);
+        studioNav.setOrientation(LinearLayout.HORIZONTAL);
+        studioNav.setPadding(0,dp(8),0,dp(7));
+        String[][] studioSections={{"TEXT TO VOICE","01  TEXT TO VOICE"},{"RECORD","02  MICROPHONE RECORDING"},{"CLIPS","03  VOICE CLIPS LIBRARY"},{"SETTINGS","04  PERMISSIONS & CALL SETTINGS"}};
+        for(String[] entry:studioSections){
+            TextView chip=new TextView(this);
+            chip.setText(entry[0]);
+            chip.setTextColor(Color.rgb(235,211,226));
+            chip.setTextSize(9);
+            chip.setTypeface(null,1);
+            chip.setLetterSpacing(.04f);
+            chip.setPadding(dp(13),dp(11),dp(13),dp(11));
+            chip.setBackground(roundedPanel(Color.rgb(39,32,43),Color.rgb(91,69,88),22));
+            LinearLayout.LayoutParams chipLp=new LinearLayout.LayoutParams(-2,-2);
+            chipLp.rightMargin=dp(7);
+            studioNav.addView(chip,chipLp);
+            chip.setOnClickListener(v->scrollToStudioSection(entry[1]));
+        }
+        studioNavScroll.addView(studioNav);
+        root.addView(studioNavScroll,new LinearLayout.LayoutParams(-1,-2));
+        addGap(root, 9);
         section(root, "01  TEXT TO VOICE");
         textInput = new EditText(this);
         textInput.setHint("Yahan Urdu ya Roman Urdu text likhein…");
@@ -799,6 +831,29 @@ public class MainActivity extends Activity {
         updatePermissionStatus();
     }
 
+
+    private void scrollToStudioSection(String label) {
+        if(studioScroll==null || studioScroll.getChildCount()==0)return;
+        View root=studioScroll.getChildAt(0);
+        View target=findStudioSection(root,label);
+        if(target!=null){
+            studioScroll.smoothScrollTo(0,Math.max(0,target.getTop()-dp(14)));
+            target.setScaleX(0.985f);target.setScaleY(0.985f);
+            target.animate().scaleX(1f).scaleY(1f).setDuration(260).start();
+        }
+    }
+    private View findStudioSection(View view,String label){
+        if(view.getTag() instanceof String && label.equals(view.getTag()))return view;
+        if(view instanceof android.view.ViewGroup){
+            android.view.ViewGroup group=(android.view.ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                View found=findStudioSection(group.getChildAt(i),label);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+
     private void populateVoiceProfiles() {
         if (tts == null || voiceSpinner == null) return;
         Set<Voice> voices = tts.getVoices();
@@ -1038,6 +1093,7 @@ public class MainActivity extends Activity {
     private void section(LinearLayout root, String s) {
         TextView t = new TextView(this);
         t.setText(s);
+        t.setTag(s);
         t.setTextColor(Color.rgb(224,190,213));
         t.setTextSize(11);
         t.setLetterSpacing(.10f);
