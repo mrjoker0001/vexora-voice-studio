@@ -552,14 +552,66 @@ public class MainActivity extends Activity {
         return sc;
     }
     private View buildSettingsPage(){
-        android.widget.ScrollView sc=new android.widget.ScrollView(this);android.widget.LinearLayout l=pageColumn();l.setPadding(dp(22),dp(18),dp(22),dp(24));sc.addView(l);
-        addEyebrow(l,"PREFERENCES");l.addView(pageTitle("Account & settings."));
-        l.addView(pageBody("Preview build • Guest workspace"));
+        android.widget.ScrollView sc=new android.widget.ScrollView(this);
+        android.widget.LinearLayout l=pageColumn();
+        l.setPadding(dp(22),dp(18),dp(22),dp(28));
+        sc.addView(l);
+        addEyebrow(l,"PREFERENCES  /  YOUR WORKSPACE");
+        l.addView(pageTitle("Account & settings."));
+        l.addView(pageBody("Manage your local workspace, audio preferences and privacy."));
         addPageGap(l,18);
-        l.addView(actionCard("ACCOUNT","Sign-in services","Google and email authentication will be connected after OAuth and backend configuration. No fake login is shown.","ACCOUNT NOT CONNECTED",()->new android.app.AlertDialog.Builder(this).setTitle("Account services").setMessage("Google sign-in and email accounts are not configured in this preview. Local guest mode remains available.").setPositiveButton("OK",null).show()));
+
+        android.widget.LinearLayout accountPanel=pageColumn();
+        accountPanel.setPadding(dp(17),dp(17),dp(17),dp(17));
+        accountPanel.setBackground(roundedPanel(Color.rgb(35,29,39),Color.rgb(112,83,104),22));
+        android.widget.LinearLayout accountTop=new android.widget.LinearLayout(this);
+        accountTop.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.TextView avatar=new android.widget.TextView(this);
+        avatar.setText("G");
+        avatar.setTextColor(Color.rgb(31,25,34));
+        avatar.setTextSize(23);
+        avatar.setTypeface(null,1);
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(roundedPanel(Color.rgb(224,192,211),Color.rgb(224,192,211),18));
+        accountTop.addView(avatar,new android.widget.LinearLayout.LayoutParams(dp(48),dp(48)));
+        android.widget.LinearLayout identity=pageColumn();
+        identity.setPadding(dp(12),0,0,0);
+        android.widget.TextView guestTitle=pageTitle("Guest workspace");
+        guestTitle.setTextSize(18);
+        identity.addView(guestTitle);
+        android.widget.TextView guestMeta=pageBody("LOCAL DEVICE  •  NOT SIGNED IN");
+        guestMeta.setTextSize(9);
+        guestMeta.setLetterSpacing(.07f);
+        identity.addView(guestMeta);
+        accountTop.addView(identity,new android.widget.LinearLayout.LayoutParams(0,-2,1f));
+        accountPanel.addView(accountTop);
+        addPageGap(accountPanel,14);
+        android.widget.TextView localNote=pageBody("Your recordings and saved clips are available on this device. Account sync is not active, so your local library is not being uploaded.");
+        accountPanel.addView(localNote);
+        addPageGap(accountPanel,14);
+        android.widget.TextView guestStatus=new android.widget.TextView(this);
+        guestStatus.setText("  ✓  GUEST MODE ACTIVE");
+        guestStatus.setTextColor(Color.rgb(224,198,215));
+        guestStatus.setTextSize(10);
+        guestStatus.setTypeface(null,1);
+        guestStatus.setPadding(dp(11),dp(9),dp(11),dp(9));
+        guestStatus.setBackground(roundedPanel(Color.rgb(48,39,50),Color.rgb(103,78,98),18));
+        accountPanel.addView(guestStatus,new android.widget.LinearLayout.LayoutParams(-2,-2));
+        l.addView(accountPanel,new android.widget.LinearLayout.LayoutParams(-1,-2));
+
+        addPageGap(l,20);
+        addEyebrow(l,"ACCOUNT SERVICES");
+        l.addView(actionCard("SECURE ACCESS","Google & email sign-in","Account creation and cloud sync are not connected yet. Sign-in will appear only after secure provider configuration is complete.","NOT CONFIGURED",()->new android.app.AlertDialog.Builder(this).setTitle("Secure sign-in").setMessage("Google and email authentication are not configured in this build. Your guest workspace remains available. No credentials are collected or stored by this preview.").setPositiveButton("OK",null).show()));
+        addPageGap(l,8);
+        addEyebrow(l,"DEVICE & APP");
         l.addView(actionCard("AUDIO","Android voice settings","Manage installed system text-to-speech voices.","OPEN ANDROID SETTINGS",()->openTtsSettings()));
         l.addView(actionCard("PERMISSIONS","Microphone & app access","Review VEXORA microphone and Android app permissions.","APP PERMISSIONS",()->openAppPermissionSettings()));
         l.addView(actionCard("PRIVACY","Local-first audio","Recording and clips stay on this device unless you explicitly use a configured cloud provider.","PRIVACY DETAILS",()->new android.app.AlertDialog.Builder(this).setTitle("Privacy").setMessage("Local recordings remain on this device. Optional Azure text-to-speech sends text only after confirmation. No account sync is configured.").setPositiveButton("CLOSE",null).show()));
+        android.widget.TextView footer=pageBody("VEXORA VOICE STUDIO  •  DEVELOPED BY KB SOFTWARE GROUP");
+        footer.setTextSize(9);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(0,dp(22),0,dp(5));
+        l.addView(footer);
         return sc;
     }
     private void showPage(String page){
