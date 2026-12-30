@@ -98,6 +98,7 @@ public class MainActivity extends Activity {
     private static final String KEY_ALIAS = "VexoraCloudKeyV1";
     private SharedPreferences preferences;
     private FirebaseAuth firebaseAuth;
+    private TextView accountBadge;
     private volatile boolean cloudGenerationInProgress = false;
     private static final long MAX_CLOUD_AUDIO_BYTES = 25L * 1024L * 1024L;
     private static final int SAMPLE_RATE = 44100;
@@ -328,6 +329,7 @@ public class MainActivity extends Activity {
         brand.addView(brandWords);
         top.addView(brand, new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.START|Gravity.CENTER_VERTICAL));
         android.widget.TextView account = new android.widget.TextView(this);
+        accountBadge = account;
         account.setText("GUEST  •  LOCAL");
         account.setTextColor(Color.rgb(195,177,191));
         account.setTextSize(9);
@@ -337,7 +339,12 @@ public class MainActivity extends Activity {
         top.addView(account,new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.END|Gravity.CENTER_VERTICAL));
         account.setContentDescription("Guest local account. Open account and settings.");
         account.setOnClickListener(v->{account.animate().alpha(0.65f).setDuration(90).withEndAction(()->{account.animate().alpha(1f).setDuration(140).start();showPage("SETTINGS");}).start();});
-        boolean guestEnteredBefore=preferences.getBoolean("guest_entry_completed",false);
+        boolean guestEnteredBefore=preferences.getBoolean("guest_entry_completed",false) ||
+                (firebaseAuth != null && firebaseAuth.getCurrentUser() != null && firebaseAuth.getCurrentUser().isEmailVerified());
+        if (firebaseAuth != null && firebaseAuth.getCurrentUser() != null && firebaseAuth.getCurrentUser().isEmailVerified()) {
+            FirebaseUser user = firebaseAuth.getCurrentUser();
+            account.setText("SIGNED IN  •  " + (user.getEmail() == null ? "ACCOUNT" : user.getEmail()));
+        }
         if(!guestEnteredBefore)account.setVisibility(View.GONE);
         shell.addView(top,new android.widget.LinearLayout.LayoutParams(-1,-2));
 
@@ -562,6 +569,154 @@ public class MainActivity extends Activity {
         l.addView(pageBody("Cloud sync and cross-device project access are not connected in this preview."));
         return sc;
     }
+    private void showAuthProviderSetup(String provider, String detail) {
+        new android.app.AlertDialog.Builder(this).setTitle(provider)
+                .setMessage(detail)
+                .setPositiveButton("OK", null).show();
+    }
+
+    private void signInWithEmail(String emailValue, String passwordValue) {
+        String email = emailValue == null ? "" : emailValue.trim();
+        if (firebaseAuth == null) {
+            showAuthProviderSetup("Account setup required",
+                    "Real sign-in is wired to Firebase Authentication, but this app build has no Firebase project configuration yet. Add app/google-services.json from the VEXORA Firebase project to activate it. Your password is not stored.");
+            return;
+        }
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() ||
+                passwordValue == null || passwordValue.isEmpty()) {
+            showAuthProviderSetup("Check your details", "Enter a valid email address and password.");
+            return;
+        }
+        setStatus("Signing in securely…");
+        firebaseAuth.signInWithEmailAndPassword(email, passwordValue)
+                .addOnCompleteListener(this, task -> {
+                    if (!task.isSuccessful()) {
+                        String message = task.getException() == null ? "Please check your details and try again."
+                                : task.getException().getLocalizedMessage();
+                        showAuthProviderSetup("Sign-in failed", message == null ? "Please try again." : message);
+                        setStatus("Sign-in failed.");
+                        return;
+                    }
+                    FirebaseUser user = firebaseAuth.getCurrentUser();
+                    if (user != null && !user.isEmailVerified()) {
+                        user.sendEmailVerification();
+                        new android.app.AlertDialog.Builder(this)
+                                .setTitle("Verify your email")
+                                .setMessage("A verification link has been sent to " + user.getEmail() +
+                                        ". Verify your email, then sign in again.")
+                                .setPositiveButton("OK", (d, w) -> {
+                                    firebaseAuth.signOut();
+                                    showPage("AUTH");
+                                }).show();
+                        return;
+                    }
+                    enterSignedInWorkspace();
+                });
+    }
+
+    private void showCreateAccountDialog() {
+        if (firebaseAuth == null) {
+            showAuthProviderSetup("Firebase setup required",
+                    "Account registration is implemented, but it needs the VEXORA Firebase project configuration file app/google-services.json before it can create real accounts.");
+            return;
+        }
+        LinearLayout fields = pageColumn();
+        fields.setPadding(dp(8), dp(8), dp(8), dp(4));
+        EditText email = new EditText(this);
+        email.setSingleLine(true);
+        email.setHint("Email address");
+        email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        fields.addView(email, new LinearLayout.LayoutParams(-1, dp(52)));
+        EditText password = new EditText(this);
+        password.setSingleLine(true);
+        password.setHint("Password (at least 8 characters)");
+        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        fields.addView(password, new LinearLayout.LayoutParams(-1, dp(52)));
+        EditText confirm = new EditText(this);
+        confirm.setSingleLine(true);
+        confirm.setHint("Confirm password");
+        confirm.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        fields.addView(confirm, new LinearLayout.LayoutParams(-1, dp(52)));
+        new android.app.AlertDialog.Builder(this).setTitle("Create your VEXORA account")
+                .setMessage("Your password is handled by Firebase Authentication and is never saved in app preferences.")
+                .setView(fields).setNegativeButton("CANCEL", null)
+                .setPositiveButton("CREATE ACCOUNT", (dialog, which) -> {
+                    String address = email.getText().toString().trim();
+                    String secret = password.getText().toString();
+                    String repeated = confirm.getText().toString();
+                    if (!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()) {
+                        showAuthProviderSetup("Invalid email", "Enter a valid email address."); return;
+                    }
+                    if (secret.length() < 8) {
+                        showAuthProviderSetup("Password too short", "Use at least 8 characters."); return;
+                    }
+                    if (!secret.equals(repeated)) {
+                        showAuthProviderSetup("Passwords do not match", "Enter the same password in both fields."); return;
+                    }
+                    setStatus("Creating your secure account…");
+                    firebaseAuth.createUserWithEmailAndPassword(address, secret)
+                            .addOnCompleteListener(this, task -> {
+                                if (!task.isSuccessful()) {
+                                    String error = task.getException() == null ? "Please try again."
+                                            : task.getException().getLocalizedMessage();
+                                    showAuthProviderSetup("Account creation failed", error == null ? "Please try again." : error);
+                                    setStatus("Account creation failed.");
+                                    return;
+                                }
+                                FirebaseUser user = firebaseAuth.getCurrentUser();
+                                if (user != null) user.sendEmailVerification()
+                                        .addOnCompleteListener(this, sent -> {
+                                            firebaseAuth.signOut();
+                                            new android.app.AlertDialog.Builder(this)
+                                                    .setTitle("Verify your email")
+                                                    .setMessage("Your account has been created. " +
+                                                            (sent.isSuccessful() ? "A verification link was sent to " + address + "." :
+                                                                    "The account exists, but the verification email could not be sent. Use Forgot Password or try again after checking your connection.") +
+                                                            " Verify the address before signing in.")
+                                                    .setPositiveButton("OK", (d, w) -> showPage("AUTH")).show();
+                                        });
+                            });
+                }).show();
+    }
+
+    private void sendPasswordReset(String emailValue) {
+        String email = emailValue == null ? "" : emailValue.trim();
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            showAuthProviderSetup("Password recovery", "Enter your account email in the email field first.");
+            return;
+        }
+        if (firebaseAuth == null) {
+            showAuthProviderSetup("Firebase setup required", "Password reset becomes active when the VEXORA Firebase project configuration is added.");
+            return;
+        }
+        firebaseAuth.sendPasswordResetEmail(email).addOnCompleteListener(this, task ->
+                showAuthProviderSetup(task.isSuccessful() ? "Check your inbox" : "Reset request failed",
+                        task.isSuccessful() ? "If an account exists for " + email + ", Firebase has sent a password reset link."
+                                : "Could not send the reset email. Check the address and connection, then try again."));
+    }
+
+    private void enterSignedInWorkspace() {
+        preferences.edit().putBoolean("guest_entry_completed", true).apply();
+        if (bottomNavigation != null) bottomNavigation.setVisibility(View.VISIBLE);
+        if (accountBadge != null) {
+            FirebaseUser user = firebaseAuth == null ? null : firebaseAuth.getCurrentUser();
+            accountBadge.setText(user == null ? "ACCOUNT" : "SIGNED IN  •  " +
+                    (user.getDisplayName() == null || user.getDisplayName().trim().isEmpty()
+                            ? user.getEmail() : user.getDisplayName()));
+            accountBadge.setVisibility(View.VISIBLE);
+        }
+        setStatus("Signed in securely.");
+        showPage("HOME");
+    }
+
+    private void signOutAccount() {
+        if (firebaseAuth != null) firebaseAuth.signOut();
+        preferences.edit().putBoolean("guest_entry_completed", false).apply();
+        if (bottomNavigation != null) bottomNavigation.setVisibility(View.GONE);
+        showPage("AUTH");
+        setStatus("Signed out.");
+    }
+
     private View buildWelcomeLoginPage(){
         android.widget.FrameLayout root=new android.widget.FrameLayout(this);
         root.setBackgroundColor(Color.rgb(13,24,76));
