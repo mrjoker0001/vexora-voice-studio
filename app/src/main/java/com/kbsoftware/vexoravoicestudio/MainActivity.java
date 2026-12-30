@@ -330,6 +330,8 @@ public class MainActivity extends Activity {
         top.addView(account,new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.END|Gravity.CENTER_VERTICAL));
         account.setContentDescription("Guest local account. Open account and settings.");
         account.setOnClickListener(v->{account.animate().alpha(0.65f).setDuration(90).withEndAction(()->{account.animate().alpha(1f).setDuration(140).start();showPage("SETTINGS");}).start();});
+        boolean guestEnteredBefore=preferences.getBoolean("guest_entry_completed",false);
+        if(!guestEnteredBefore)account.setVisibility(View.GONE);
         shell.addView(top,new android.widget.LinearLayout.LayoutParams(-1,-2));
 
         pageHost = new android.widget.FrameLayout(this);
@@ -417,6 +419,7 @@ public class MainActivity extends Activity {
         pageViews.put("LIBRARY",buildLibraryPage());
         pageViews.put("PROJECTS",buildProjectsPage());
         pageViews.put("SETTINGS",buildSettingsPage());
+        pageViews.put("AUTH",buildWelcomeLoginPage());
 
         bottomNavigation = new android.widget.LinearLayout(this);
         bottomNavigation.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -442,8 +445,9 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout.LayoutParams navLp=new android.widget.LinearLayout.LayoutParams(-1,-2);
         navLp.setMargins(dp(12),dp(5),dp(12),dp(8));
         shell.addView(bottomNavigation,navLp);
+        if(!guestEnteredBefore)bottomNavigation.setVisibility(View.GONE);
         setContentView(shell);
-        showPage("HOME");
+        showPage(guestEnteredBefore?"HOME":"AUTH");
     }
 
     private final class PlaybackWaveformView extends View {
@@ -550,6 +554,26 @@ public class MainActivity extends Activity {
         l.addView(actionCard("LOCAL AUDIO","Saved voice clips","Open the audio workspace to search, play, rename, export or delete saved clips.","OPEN CLIP MANAGER",()->showPage("STUDIO")));
         l.addView(pageBody("Cloud sync and cross-device project access are not connected in this preview."));
         return sc;
+    }
+    private View buildWelcomeLoginPage(){
+        ScrollView sc=new ScrollView(this); LinearLayout l=pageColumn();
+        l.setGravity(Gravity.CENTER_HORIZONTAL); l.setPadding(dp(24),dp(28),dp(24),dp(28)); sc.addView(l);
+        TextView mark=new TextView(this); mark.setText("V"); mark.setGravity(Gravity.CENTER); mark.setTextSize(34); mark.setTypeface(null,1); mark.setTextColor(Color.rgb(29,23,31)); mark.setBackground(roundedPanel(Color.rgb(224,192,211),Color.rgb(224,192,211),24));
+        l.addView(mark,new LinearLayout.LayoutParams(dp(76),dp(76))); addPageGap(l,22);
+        TextView brand=pageEyebrow("V E X O R A  /  VOICE STUDIO"); brand.setGravity(Gravity.CENTER); l.addView(brand);
+        TextView title=pageTitle("Your voice.\\nYour space."); title.setGravity(Gravity.CENTER); title.setTextSize(31); title.setPadding(0,dp(12),0,dp(8)); l.addView(title);
+        TextView intro=pageBody("Sign in to your workspace, or continue locally and start creating."); intro.setGravity(Gravity.CENTER); l.addView(intro); addPageGap(l,26);
+        LinearLayout panel=pageColumn(); panel.setPadding(dp(18),dp(19),dp(18),dp(18)); panel.setBackground(roundedPanel(Color.rgb(31,28,38),Color.rgb(91,69,88),22));
+        TextView welcome=pageTitle("Welcome back"); welcome.setTextSize(20); panel.addView(welcome); addPageGap(panel,6);
+        panel.addView(pageBody("Secure account access will be enabled after authentication setup.")); addPageGap(panel,18);
+        TextView google=pageBody("G    Continue with Google  •  NOT CONFIGURED"); google.setGravity(Gravity.CENTER); google.setTextSize(12); google.setTypeface(null,1); google.setPadding(dp(10),dp(16),dp(10),dp(16)); google.setBackground(roundedPanel(Color.rgb(43,40,49),Color.rgb(75,69,80),13));
+        google.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Google sign-in unavailable").setMessage("Google authentication is not configured in this build. Continue in guest mode for now; no credentials will be requested.").setPositiveButton("OK",null).show()); panel.addView(google,new LinearLayout.LayoutParams(-1,-2));
+        addPageGap(panel,12); TextView email=pageBody("Email sign-in  •  Coming after secure account setup"); email.setGravity(Gravity.CENTER); email.setTextSize(11); panel.addView(email);
+        addPageGap(panel,18); TextView guest=new TextView(this); guest.setText("CONTINUE AS GUEST"); guest.setGravity(Gravity.CENTER); guest.setTextSize(12); guest.setTypeface(null,1); guest.setLetterSpacing(.07f); guest.setTextColor(Color.rgb(31,25,34)); guest.setPadding(dp(15),dp(16),dp(15),dp(16)); guest.setBackground(roundedPanel(Color.rgb(224,192,211),Color.rgb(224,192,211),14));
+        guest.setOnClickListener(v->{preferences.edit().putBoolean("guest_entry_completed",true).apply(); if(bottomNavigation!=null)bottomNavigation.setVisibility(View.VISIBLE); showPage("HOME");}); panel.addView(guest,new LinearLayout.LayoutParams(-1,-2));
+        l.addView(panel,new LinearLayout.LayoutParams(-1,-2)); addPageGap(l,18);
+        TextView privacy=pageBody("Guest mode keeps recordings on this device. No account is created and cloud sync is off."); privacy.setGravity(Gravity.CENTER); privacy.setTextSize(10); l.addView(privacy);
+        TextView footer=pageBody("DEVELOPED BY KB SOFTWARE GROUP"); footer.setGravity(Gravity.CENTER); footer.setTextSize(9); footer.setPadding(0,dp(24),0,0); l.addView(footer); return sc;
     }
     private View buildSettingsPage(){
         android.widget.ScrollView sc=new android.widget.ScrollView(this);
