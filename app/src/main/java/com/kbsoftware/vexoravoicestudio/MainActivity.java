@@ -376,7 +376,16 @@ public class MainActivity extends Activity {
         android.widget.FrameLayout.LayoutParams orbLp=new android.widget.FrameLayout.LayoutParams(dp(78),dp(78),Gravity.END|Gravity.TOP);
         orbLp.topMargin=dp(6); orbLp.rightMargin=dp(2);
         hero.addView(orb,orbLp);
-        orb.animate().translationY(dp(7)).setDuration(1900).withEndAction(()->orb.animate().translationY(0).setDuration(1900).start()).start();
+        android.animation.ObjectAnimator floatMotion = android.animation.ObjectAnimator.ofFloat(orb, "translationY", dp(-5), dp(7));
+        floatMotion.setDuration(2600);
+        floatMotion.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        floatMotion.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        floatMotion.start();
+        android.animation.ObjectAnimator glowMotion = android.animation.ObjectAnimator.ofFloat(orb, "alpha", 0.82f, 1f);
+        glowMotion.setDuration(2100);
+        glowMotion.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        glowMotion.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        glowMotion.start();
         home.addView(hero,new android.widget.LinearLayout.LayoutParams(-1,-2));
         addPageGap(home,22);
         addEyebrow(home,"WORKSPACE");
