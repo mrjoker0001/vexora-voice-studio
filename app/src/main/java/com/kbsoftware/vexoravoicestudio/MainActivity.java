@@ -33,6 +33,9 @@ import android.security.keystore.KeyProperties;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
 import android.util.Base64;
 import java.io.*;
 import java.util.Locale;
@@ -45,7 +48,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.text.SimpleDateFormat;
 
-public class MainActivity extends Activity {
+public class MainActivity extends androidx.fragment.app.FragmentActivity {
     private android.widget.FrameLayout pageHost;
     private android.widget.ScrollView studioScroll;
     private final java.util.Map<String, View> studioSectionPages = new java.util.HashMap<>();
@@ -113,6 +116,13 @@ public class MainActivity extends Activity {
             if (FirebaseApp.initializeApp(this) != null) firebaseAuth = FirebaseAuth.getInstance();
         } catch (Exception ignored) { firebaseAuth = null; }
         buildUi();
+        if (firebaseAuth != null && firebaseAuth.getCurrentUser() != null &&
+                firebaseAuth.getCurrentUser().isEmailVerified() &&
+                preferences.getBoolean("biometric_unlock_enabled", false)) {
+            if (bottomNavigation != null) bottomNavigation.setVisibility(View.GONE);
+            showPage("AUTH");
+            startBiometricUnlock(false);
+        }
         registerRecordingReceiver();
         File musicDir = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
         if (musicDir != null) wavFile = null;
@@ -709,6 +719,51 @@ public class MainActivity extends Activity {
         showPage("HOME");
     }
 
+    private void startBiometricUnlock(boolean enableAfterSuccess) {
+        FirebaseUser user = firebaseAuth == null ? null : firebaseAuth.getCurrentUser();
+        if (user == null || !user.isEmailVerified()) {
+            showAuthProviderSetup("Sign in first", "Biometric unlock protects an existing verified VEXORA account. Sign in and verify your email first.");
+            return;
+        }
+        final int authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG |
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+        BiometricManager manager = BiometricManager.from(this);
+        int availability = manager.canAuthenticate(authenticators);
+        if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
+            showAuthProviderSetup("Biometrics unavailable",
+                    "Set up a secure screen lock and an enrolled fingerprint or supported face unlock in Android settings, then try again.");
+            return;
+        }
+        BiometricPrompt prompt = new BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        if (enableAfterSuccess) {
+                            preferences.edit().putBoolean("biometric_unlock_enabled", true).apply();
+                            setStatus("Biometric unlock enabled on this device.");
+                        } else {
+                            if (bottomNavigation != null) bottomNavigation.setVisibility(View.VISIBLE);
+                            setStatus("VEXORA unlocked.");
+                            showPage("HOME");
+                        }
+                    }
+                    @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
+                        super.onAuthenticationError(errorCode, errString);
+                        setStatus("Biometric authentication was not completed.");
+                    }
+                    @Override public void onAuthenticationFailed() {
+                        super.onAuthenticationFailed();
+                        setStatus("Biometric did not match. Try again.");
+                    }
+                });
+        BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(enableAfterSuccess ? "Enable VEXORA biometric unlock" : "Unlock VEXORA Voice Studio")
+                .setSubtitle("Confirm with your device biometrics or screen-lock credential")
+                .setAllowedAuthenticators(authenticators)
+                .build();
+        prompt.authenticate(info);
+    }
+
     private void signOutAccount() {
         if (firebaseAuth != null) firebaseAuth.signOut();
         preferences.edit().putBoolean("guest_entry_completed", false).apply();
@@ -930,6 +985,8 @@ public class MainActivity extends Activity {
         } else {
             l.addView(actionCard("SECURE ACCESS","Google & email sign-in", firebaseAuth == null ? "Firebase project configuration is required before real account sign-in can activate." : "Email registration, sign-in, verification and password recovery are available.", firebaseAuth == null ? "SETUP REQUIRED" : "OPEN LOGIN", () -> showPage("AUTH")));
         }
+        addPageGap(l,8);
+        l.addView(actionCard("DEVICE SECURITY","Biometric unlock","Use your phone's enrolled fingerprint or supported face authentication to unlock an already signed-in VEXORA account on this device.","SET UP BIOMETRICS",() -> startBiometricUnlock(true)));
         addPageGap(l,8);
         addEyebrow(l,"DEVICE & APP");
         l.addView(actionCard("AUDIO","Android voice settings","Manage installed system text-to-speech voices.","OPEN ANDROID SETTINGS",()->openTtsSettings()));
