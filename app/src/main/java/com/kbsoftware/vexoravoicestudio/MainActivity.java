@@ -36,6 +36,15 @@ import com.google.firebase.auth.FirebaseUser;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialException;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.firebase.auth.GoogleAuthProvider;
 import android.util.Base64;
 import java.io.*;
 import java.util.Locale;
@@ -719,6 +728,71 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         showPage("HOME");
     }
 
+    private void startGoogleSignIn() {
+        if (firebaseAuth == null) {
+            showAuthProviderSetup("Google sign-in setup required",
+                    "Add the VEXORA Firebase app configuration and enable Google in Firebase Authentication before Google sign-in can connect.");
+            return;
+        }
+        int clientIdResource = getResources().getIdentifier("default_web_client_id", "string", getPackageName());
+        if (clientIdResource == 0) {
+            showAuthProviderSetup("Google OAuth setup required",
+                    "The Firebase configuration has no generated Web OAuth client ID. Configure the Google provider and OAuth client in Firebase Console, then rebuild.");
+            return;
+        }
+        String serverClientId = getString(clientIdResource);
+        if (serverClientId == null || serverClientId.trim().isEmpty()) {
+            showAuthProviderSetup("Google OAuth setup required", "The Web OAuth client ID is missing from the Firebase configuration.");
+            return;
+        }
+        setStatus("Connecting to Google securely…");
+        GetGoogleIdOption googleOption = new GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(serverClientId)
+                .setAutoSelectEnabled(false)
+                .build();
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(googleOption)
+                .build();
+        CredentialManager manager = CredentialManager.create(this);
+        manager.getCredentialAsync(this, request, null, ContextCompat.getMainExecutor(this),
+                new androidx.credentials.CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override public void onResult(GetCredentialResponse response) {
+                        Credential credential = response.getCredential();
+                        if (!(credential instanceof CustomCredential) ||
+                                !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                            setStatus("Google did not return a supported sign-in credential.");
+                            showAuthProviderSetup("Google sign-in incomplete", "Please choose a Google account and try again.");
+                            return;
+                        }
+                        try {
+                            GoogleIdTokenCredential googleCredential =
+                                    GoogleIdTokenCredential.createFrom(((CustomCredential) credential).getData());
+                            com.google.firebase.auth.AuthCredential firebaseCredential =
+                                    GoogleAuthProvider.getCredential(googleCredential.getIdToken(), null);
+                            firebaseAuth.signInWithCredential(firebaseCredential).addOnCompleteListener(MainActivity.this, task -> {
+                                if (task.isSuccessful()) enterSignedInWorkspace();
+                                else {
+                                    String message = task.getException() == null ? "Google account sign-in failed."
+                                            : task.getException().getLocalizedMessage();
+                                    showAuthProviderSetup("Google sign-in failed", message == null ? "Please try again." : message);
+                                    setStatus("Google sign-in failed.");
+                                }
+                            });
+                        } catch (Exception e) {
+                            showAuthProviderSetup("Google sign-in failed", "The Google credential could not be read. Please try again.");
+                            setStatus("Google credential could not be read.");
+                        }
+                    }
+                    @Override public void onError(GetCredentialException e) {
+                        String message = e.getMessage();
+                        showAuthProviderSetup("Google sign-in cancelled or unavailable",
+                                message == null ? "No account was signed in. Please try again." : message);
+                        setStatus("Google sign-in was not completed.");
+                    }
+                });
+    }
+
     private void startBiometricUnlock(boolean enableAfterSuccess) {
         FirebaseUser user = firebaseAuth == null ? null : firebaseAuth.getCurrentUser();
         if (user == null || !user.isEmailVerified()) {
@@ -889,7 +963,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         google.setTypeface(null,1);
         google.setPadding(0,dp(14),0,dp(14));
         google.setBackground(roundedPanel(Color.WHITE,Color.rgb(218,222,239),12));
-        google.setOnClickListener(v -> showAuthProviderSetup("Google sign-in", "Google OAuth client configuration is not present yet. Email/password authentication can be enabled by adding the project Firebase configuration. Google sign-in will be connected in the next authentication step."));
+        google.setOnClickListener(v -> startGoogleSignIn());
         card.addView(google,new LinearLayout.LayoutParams(-1,-2));
         page.addView(card,new LinearLayout.LayoutParams(-1,-2));
         addPageGap(page,dp(19));
