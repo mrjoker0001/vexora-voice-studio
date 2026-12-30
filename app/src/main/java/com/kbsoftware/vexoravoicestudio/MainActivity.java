@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
     private MediaPlayer player;
     private SeekBar playbackSeekBar;
     private TextView playbackTime;
+    private PlaybackWaveformView playbackWaveform;
     private Button playbackToggleButton;
     private Handler playbackHandler;
     private Runnable playbackUpdater;
@@ -443,6 +444,17 @@ public class MainActivity extends Activity {
         showPage("HOME");
     }
 
+    private final class PlaybackWaveformView extends View {
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private float progress=0f,phase=0f;private android.animation.ValueAnimator animator;
+        PlaybackWaveformView(android.content.Context c){super(c);setBackground(roundedPanel(Color.rgb(25,24,33),Color.rgb(72,57,73),14));}
+        void setProgress(float value){progress=Math.max(0f,Math.min(1f,value));invalidate();}
+        @Override protected void onAttachedToWindow(){super.onAttachedToWindow();animator=android.animation.ValueAnimator.ofFloat(0f,6.28318f);animator.setDuration(6500);animator.setRepeatCount(android.animation.ValueAnimator.INFINITE);animator.addUpdateListener(a->{phase=(float)a.getAnimatedValue();invalidate();});animator.start();}
+        @Override protected void onDetachedFromWindow(){if(animator!=null){animator.cancel();animator=null;}super.onDetachedFromWindow();}
+        @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);int n=68;float pad=dp(12),gap=dp(2);float w=getWidth()-2*pad;float bw=(w-gap*(n-1))/n;float mid=getHeight()/2f;float h=getHeight()-dp(18);
+            for(int i=0;i<n;i++){float shape=(float)(.13+.78*Math.abs(Math.sin(i*.31)*Math.cos(i*.083)));float pulse=(float)(.9+.1*Math.sin(phase+i*.19));float bar=Math.max(dp(3),h*shape*pulse);float x=pad+i*(bw+gap);paint.setColor(i/(float)n<=progress?Color.rgb(225,188,213):Color.rgb(91,77,94));paint.setAlpha(i/(float)n<=progress?240:160);c.drawRoundRect(x,mid-bar/2,x+bw,mid+bar/2,bw,bw,paint);}
+        }
+    }
     private final class RecordingWaveformView extends View {
         private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final float[] history=new float[64];
@@ -746,6 +758,7 @@ public class MainActivity extends Activity {
                     try {
                         int duration = player.getDuration();
                         updatePlaybackTime((int) (duration * (progress / 1000f)), duration);
+                        if(playbackWaveform!=null)playbackWaveform.setProgress(progress/1000f);
                     } catch (Exception ignored) {}
                 }
             }
@@ -1741,8 +1754,11 @@ public class MainActivity extends Activity {
                     if (playing) {
                         int duration = player.getDuration();
                         int position = player.getCurrentPosition();
-                        if (!userSeekingPlayback && playbackSeekBar != null && duration > 0)
-                            playbackSeekBar.setProgress((int) (position * 1000L / duration));
+                        if (!userSeekingPlayback && playbackSeekBar != null && duration > 0) {
+                            int progress=(int)(position*1000L/duration);
+                            playbackSeekBar.setProgress(progress);
+                            if(playbackWaveform!=null)playbackWaveform.setProgress(progress/1000f);
+                        }
                         updatePlaybackTime(position, duration);
                     }
                 } catch (Exception ignored) {}
