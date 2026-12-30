@@ -749,6 +749,21 @@ public class MainActivity extends Activity {
         playbackTime.setTextColor(Color.LTGRAY);
         playbackTime.setTextSize(12);
         root.addView(playbackTime);
+        playbackWaveform = new PlaybackWaveformView(this);
+        LinearLayout.LayoutParams waveformLp = new LinearLayout.LayoutParams(-1, dp(58));
+        waveformLp.topMargin = dp(8);
+        waveformLp.bottomMargin = dp(3);
+        root.addView(playbackWaveform, waveformLp);
+        playbackWaveform.setOnTouchListener((view,event)->{
+            if(event.getAction()==android.view.MotionEvent.ACTION_DOWN || event.getAction()==android.view.MotionEvent.ACTION_MOVE || event.getAction()==android.view.MotionEvent.ACTION_UP){
+                float fraction=Math.max(0f,Math.min(1f,event.getX()/Math.max(1f,view.getWidth())));
+                if(playbackSeekBar!=null)playbackSeekBar.setProgress((int)(fraction*1000));
+                if(player!=null && event.getAction()==android.view.MotionEvent.ACTION_UP){try{player.seekTo((int)(player.getDuration()*fraction));}catch(Exception ignored){}}
+                playbackWaveform.setProgress(fraction);
+                return true;
+            }
+            return true;
+        });
         playbackSeekBar = new SeekBar(this);
         playbackSeekBar.setMax(1000);
         root.addView(playbackSeekBar);
