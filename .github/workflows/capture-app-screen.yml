@@ -26,7 +26,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Install Android SDK and emulator
-        run: sdkmanager "platforms;android-30" "build-tools;30.0.3" "emulator"
+        run: sdkmanager "platforms;android-30" "build-tools;30.0.3" "emulator" "system-images;android-30;google_apis;x86_64"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -40,8 +40,8 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
-          arch: x86
-          target: default
+          arch: x86_64
+          target: google_apis
           profile: pixel_2
           cores: 2
           ram-size: 2048M
